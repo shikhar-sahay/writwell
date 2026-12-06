@@ -31,12 +31,12 @@ fn version_matches_the_package_version() {
 }
 
 #[test]
-fn status_discloses_the_m2_scope() {
+fn status_discloses_the_m3_scope() {
     let output = invoke(&["status"]);
 
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).expect("UTF-8 status");
-    assert!(text.contains("M2"));
+    assert!(text.contains("M3"));
     assert!(text.contains("MCP 2026-07-28"));
 }
 

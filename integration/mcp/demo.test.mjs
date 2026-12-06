@@ -23,10 +23,31 @@ const referenceEntry = fileURLToPath(new URL("node_modules/@modelcontextprotocol
 const template = new URL("fixtures/gateway.json", import.meta.url);
 const contract = readFileSync(new URL("fixtures/contract.yaml", import.meta.url), "utf8");
 
-function cli(fixture, command) {
-  return spawnSync(binary, ["gateway", command, "--config", fixture.configPath], {
-    encoding: "utf8", timeout: 12_000, cwd: fixture.root,
-  });
+function command(fixture, args, options = {}) {
+  return spawnSync(binary, args, { encoding: "utf8", timeout: 12_000, cwd: fixture.root, ...options });
+}
+
+function operator(fixture, args, options = {}) {
+  const { credential, ...processOptions } = options;
+  return command(fixture, [
+    "operator", "--config", fixture.configPath,
+    ...(credential ? ["--credential-file", credential] : []), ...args,
+  ], processOptions);
+}
+
+function initialize(fixture) {
+  if (fixture.initialized) return;
+  const db = command(fixture, ["storage", "init", "--config", fixture.configPath]);
+  assert.equal(db.status, 0, db.stderr);
+  assert.equal(JSON.parse(db.stdout).consumed, 0);
+  const owner = operator(fixture, ["init"]);
+  assert.equal(owner.status, 0, owner.stderr);
+  fixture.initialized = true;
+}
+
+function cli(fixture, method) {
+  if (method === "serve") initialize(fixture);
+  return command(fixture, ["gateway", method, "--config", fixture.configPath]);
 }
 
 function setup(t, edits = {}) {
@@ -78,6 +99,7 @@ function setup(t, edits = {}) {
 }
 
 async function connect(_t, fixture) {
+  initialize(fixture);
   const client = new Client({ name: "writwell-integration", version: "1.0.0" }, {
     versionNegotiation: { mode: { pin: revision } },
   });
@@ -102,8 +124,15 @@ function request(id, method, params = {}) {
   };
 }
 
-function raw(_t, fixture) {
-  const child = spawn(binary, ["gateway", "serve", "--config", fixture.configPath], {
+function raw(_t, fixture, checkpoint) {
+  initialize(fixture);
+  const harness = fileURLToPath(new URL("../../target/debug/examples/m3_checkpoint" +
+    (process.platform === "win32" ? ".exe" : ""), import.meta.url));
+  const executable = checkpoint ? harness : binary;
+  const args = checkpoint
+    ? [fixture.configPath, checkpoint, join(fixture.root, "checkpoint")]
+    : ["gateway", "serve", "--config", fixture.configPath];
+  const child = spawn(executable, args, {
     cwd: fixture.root, stdio: ["pipe", "pipe", "pipe"],
   });
   child.stdin.on("error", () => {});

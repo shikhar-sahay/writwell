@@ -1,8 +1,15 @@
 //! Trusted tool binding and stdio gateway lifecycle.
 
 pub mod config;
+mod durable;
+mod operator;
+
+pub use operator::{OperatorCommand, initialize_operator, operator_call};
+pub use writwell_storage::{Entries, ReviewAction};
 mod gateway;
 mod schema;
 mod upstream;
 
+#[cfg(feature = "test-checkpoints")]
+pub use gateway::{Checkpoint, serve_observed};
 pub use gateway::{GatewayError, inspect, serve};

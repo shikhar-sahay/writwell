@@ -1,5 +1,6 @@
 use crate::{
     config::{Config, Limits, Logging},
+    operator::{self, OperatorServer, Shared},
     schema::{BoundTool, Candidate, CheckedCall, SchemaError},
     upstream::{Upstream, UpstreamError},
 };
@@ -9,20 +10,20 @@ use std::{
     error::Error,
     fmt,
     io::Write,
-    num::NonZeroUsize,
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, mpsc},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
     io::{AsyncBufRead, AsyncWrite},
     time::timeout,
 };
-use writwell_contract::{ReasonCode, Reservation, ReservationOutcome, Session, SessionStore};
+use writwell_contract::ReasonCode;
 use writwell_core::{ContractDigest, ServerId, SessionId, Timestamp};
 use writwell_mcp::{
     FrameReader, Incoming, Method, Object, RpcError, discovery, parse_client, server_result,
     write_frame,
 };
+use writwell_storage::{Authorization, Input, Outcome, Reservation};
 
 #[derive(Debug)]
 pub struct GatewayError(String);
@@ -36,7 +37,7 @@ impl fmt::Display for GatewayError {
 impl Error for GatewayError {}
 
 #[derive(Clone, Copy)]
-struct Clock {
+pub(crate) struct Clock {
     origin: Instant,
     unix: u64,
 }
@@ -48,7 +49,7 @@ impl Clock {
         Some(Self { origin, unix })
     }
 
-    fn now(self) -> Option<Timestamp> {
+    pub(crate) fn now(self) -> Option<Timestamp> {
         self.unix
             .checked_add(self.origin.elapsed().as_secs())
             .map(Timestamp)
@@ -59,7 +60,7 @@ impl Clock {
 struct Fault {
     code: i32,
     message: &'static str,
-    outcome: Option<&'static str>,
+    data: Option<Value>,
 }
 
 impl Fault {
@@ -67,25 +68,28 @@ impl Fault {
         Self {
             code,
             message,
-            outcome: None,
+            data: None,
         }
     }
     fn unknown(message: &'static str) -> Self {
         Self {
             code: -32035,
             message,
-            outcome: Some("execution_unknown"),
+            data: Some(json!({"outcome":"execution_unknown"})),
         }
     }
     fn message(self, id: Value) -> Value {
         let mut error = RpcError::new(Some(id), self.code, self.message);
-        error.data = self.outcome.map(|state| json!({"outcome":state}));
+        error.data = self.data;
         error.into_message()
     }
 }
 
 struct Gateway {
-    session: Arc<Session>,
+    authority: Shared,
+    operator: Option<OperatorServer>,
+    storage_failed: bool,
+    checkpoint: fn(Checkpoint),
     session_id: SessionId,
     digest: ContractDigest,
     clock: Clock,
@@ -96,43 +100,37 @@ struct Gateway {
     diagnostics: Option<mpsc::SyncSender<Value>>,
 }
 
-/// Owned exactly once. Private construction requires a successful session reservation.
+/// An owned permit exists only after both durable commits.
 pub(crate) struct Permit {
     call: CheckedCall,
-    reservation: Reservation,
+    _reservation: Reservation,
 }
 
 impl Permit {
-    fn issue(
-        session: &Session,
-        call: CheckedCall,
-        at: Timestamp,
-    ) -> Result<Self, (Fault, Option<ReasonCode>)> {
-        let state_error = |_| (Fault::new(-32032, "Session state unavailable"), None);
-        let revision = session.snapshot().map_err(state_error)?.revision();
-        match session
-            .reserve(&call.request, revision, at)
-            .map_err(state_error)?
-        {
-            ReservationOutcome::Reserved(reservation) => Ok(Self { call, reservation }),
-            ReservationOutcome::Rejected(decision) => {
-                let reason = decision.reason();
-                let fault = match reason {
-                    ReasonCode::ApprovalRequired => Fault::new(-32031, "Approval required"),
-                    ReasonCode::BudgetExhausted => Fault::new(-32033, "Session budget exhausted"),
-                    ReasonCode::SessionExpired
-                    | ReasonCode::SessionTerminated
-                    | ReasonCode::EvaluationTimeBeforeState
-                    | ReasonCode::ContractMismatch => Fault::new(-32032, "Session is inactive"),
-                    _ => Fault::new(-32030, "Policy denied tool call"),
-                };
-                Err((fault, Some(reason)))
-            }
-        }
-    }
-
     pub(crate) fn into_call(self) -> CheckedCall {
         self.call
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Checkpoint {
+    BeforeReservation,
+    ReservationCommitted,
+    OutcomeObserved,
+}
+
+fn session_fault() -> Fault {
+    Fault::new(-32032, "Durable session state unavailable")
+}
+
+fn deny(reason: ReasonCode) -> Fault {
+    match reason {
+        ReasonCode::BudgetExhausted => Fault::new(-32033, "Session budget exhausted"),
+        ReasonCode::SessionExpired
+        | ReasonCode::SessionTerminated
+        | ReasonCode::EvaluationTimeBeforeState
+        | ReasonCode::ContractMismatch => Fault::new(-32032, "Session is inactive"),
+        _ => Fault::new(-32030, "Policy denied tool call"),
     }
 }
 
@@ -160,7 +158,16 @@ pub async fn serve(
     reader: impl AsyncBufRead + Unpin,
     writer: impl AsyncWrite + Unpin,
 ) -> Result<(), GatewayError> {
-    let (mut gateway, result) = establish(config).await?;
+    serve_observed(config, reader, writer, |_| {}).await
+}
+
+pub async fn serve_observed(
+    config: Config,
+    reader: impl AsyncBufRead + Unpin,
+    writer: impl AsyncWrite + Unpin,
+    checkpoint: fn(Checkpoint),
+) -> Result<(), GatewayError> {
+    let (mut gateway, result) = establish(config, checkpoint).await?;
     if let Err(error) = result {
         let _ = gateway.shutdown().await;
         return Err(error);
@@ -170,22 +177,20 @@ pub async fn serve(
     outcome.and(reaped)
 }
 
-async fn establish(config: Config) -> Result<(Gateway, Result<(), GatewayError>), GatewayError> {
-    let settings = config.settings;
+async fn establish(
+    config: Config,
+    checkpoint: fn(Checkpoint),
+) -> Result<(Gateway, Result<(), GatewayError>), GatewayError> {
     let clock =
         Clock::start().ok_or_else(|| GatewayError("trusted runtime clock unavailable".into()))?;
     let digest = config.contract.digest();
-    let session = SessionStore::new(NonZeroUsize::MIN)
-        .create(
-            config.contract,
-            settings.session_id.clone(),
-            clock
-                .now()
-                .ok_or_else(|| GatewayError("trusted runtime clock exceeded range".into()))?,
-        )
-        .map_err(|error| GatewayError(error.to_string()))?;
+    let authority = Arc::new(Mutex::new(config.open_authority().map_err(GatewayError)?));
+    let settings = config.settings;
     let mut gateway = Gateway {
-        session,
+        authority,
+        operator: None,
+        storage_failed: false,
+        checkpoint,
         session_id: settings.session_id,
         digest,
         clock,
@@ -259,6 +264,24 @@ async fn establish(config: Config) -> Result<(Gateway, Result<(), GatewayError>)
                 "bound catalog exceeds downstream response limit".into(),
             ));
         }
+        let now = clock
+            .now()
+            .ok_or_else(|| GatewayError("trusted runtime clock unavailable".into()))?;
+        gateway
+            .authority
+            .lock()
+            .map_err(|_| GatewayError("durable session unavailable".into()))?
+            .recover(now)
+            .map_err(|error| GatewayError(error.to_string()))?;
+        let security = settings
+            .security
+            .as_ref()
+            .ok_or_else(|| GatewayError("durable security configuration required".into()))?;
+        gateway.operator = Some(
+            operator::listen(security, gateway.authority.clone(), clock)
+                .await
+                .map_err(GatewayError)?,
+        );
         Ok(())
     })
     .await
@@ -352,7 +375,11 @@ impl Gateway {
             .sequence
             .checked_add(1)
             .ok_or_else(|| Fault::new(-32603, "Gateway request limit reached"))?;
-        let request_id = format!("gateway-{}", self.sequence)
+        if self.storage_failed {
+            return Err(session_fault());
+        }
+        let nonce = operator::random().map_err(|_| session_fault())?;
+        let request_id = format!("req-{}", operator::hex(&nonce[..24]))
             .parse()
             .map_err(|_| Fault::new(-32603, "Unable to allocate request identity"))?;
         let Some(binding) = self.bindings.get(name) else {
@@ -384,98 +411,134 @@ impl Gateway {
             sequence: self.sequence,
             generation: call.generation,
         };
-        let at = self
-            .clock
-            .now()
-            .ok_or_else(|| Fault::new(-32032, "Trusted clock unavailable"))?;
-        let permit = match Permit::issue(&self.session, call, at) {
-            Ok(permit) => permit,
-            Err((fault, reason)) => {
-                trace.write(
-                    "rejected_before_reservation",
-                    reason,
-                    self.session
-                        .snapshot()
-                        .ok()
-                        .map(|state| state.reserved_dispatches()),
+        let at = self.clock.now().ok_or_else(session_fault)?;
+        (self.checkpoint)(Checkpoint::BeforeReservation);
+        let decision = self
+            .authority
+            .lock()
+            .map_err(|_| session_fault())?
+            .authorize(
+                Input {
+                    request: &call.request,
+                    exposed_tool: name,
+                    fingerprint: &call.fingerprint,
+                    arguments: &call.arguments,
+                },
+                at,
+            )
+            .map_err(|_| session_fault())?;
+        let reservation = match decision {
+            Authorization::Reserved(reservation) => reservation,
+            Authorization::Pending { id, expires } => {
+                let mut fault = Fault::new(
+                    -32031,
+                    "Approval required; resubmit the exact call after operator approval",
                 );
+                fault.data = Some(json!({"challenge":id,"expires_at":expires}));
                 return Err(fault);
             }
+            Authorization::Denied(reason) => {
+                trace.write("rejected_before_reservation", Some(reason), None);
+                return Err(deny(reason));
+            }
+            Authorization::ApprovalUnavailable | Authorization::Duplicate => {
+                return Err(Fault::new(
+                    -32030,
+                    "Request is terminal or has already reserved execution",
+                ));
+            }
         };
-        let state = self
-            .session
-            .snapshot()
-            .map_err(|_| Fault::new(-32032, "Session state unavailable"))?;
-        let reserved = Some(state.reserved_dispatches());
-        trace.write("reserved", None, reserved);
-        let now = self
-            .clock
-            .now()
-            .ok_or_else(|| Fault::new(-32032, "Trusted clock unavailable"))?;
-        if now >= state.expires_at()
-            || state.terminated_at().is_some()
-            || state.revision() != permit.reservation.session_revision
-            || permit.reservation.contract_digest != self.digest
-            || permit.reservation.session_id != self.session_id
-            || permit.reservation.request_id != permit.call.request.id
-        {
-            trace.write("reserved_without_dispatch", None, reserved);
-            return Err(Fault::new(-32032, "Session changed before dispatch"));
-        }
-
-        if process.check_binding(&permit.call).is_err() {
-            trace.write("reserved_without_dispatch", None, reserved);
+        let id = reservation.id().to_owned();
+        let used = Some(reservation.consumed());
+        trace.write("reserved", None, used);
+        (self.checkpoint)(Checkpoint::ReservationCommitted);
+        let now = self.clock.now().ok_or_else(session_fault)?;
+        if process.check_binding(&call).is_err() {
+            let _ = finish(&self.authority, &id, Outcome::StoppedBeforeSend, now);
             let _ = process.shutdown().await;
             return Err(Fault::new(-32034, "Upstream unavailable"));
         }
-        trace.write("dispatch_attempted", None, reserved);
-        let mut guard = DispatchTrace {
-            trace: &trace,
-            reserved,
+        let attempted = self
+            .authority
+            .lock()
+            .map_err(|_| session_fault())?
+            .attempt(&reservation, now);
+        if attempted.is_err() {
+            let _ = finish(&self.authority, &id, Outcome::StoppedBeforeSend, now);
+            return Err(session_fault());
+        }
+        let permit = Permit {
+            call,
+            _reservation: reservation,
+        };
+        trace.write("dispatch_attempted", None, used);
+        let mut guard = PendingOutcome {
+            authority: &self.authority,
+            id: &id,
+            clock: self.clock,
             finished: false,
         };
         let dispatched = process.dispatch(permit).await;
-        guard.finished = true;
-        match dispatched {
+        let (reply, outcome, label, retire) = match dispatched {
             Ok(raw) => match binding.checked_result(raw) {
-                Some(result) => {
-                    let stage = if result.get("isError") == Some(&json!(true)) {
-                        "upstream_tool_error"
-                    } else {
-                        "upstream_success"
-                    };
-                    trace.write(stage, None, reserved);
-                    Ok(result)
+                Some(result) if result.get("isError") == Some(&json!(true)) => {
+                    (Ok(result), Outcome::ToolError, "upstream_tool_error", false)
                 }
-                None => {
-                    trace.write("invalid_upstream_result", None, reserved);
-                    let _ = process.shutdown().await;
-                    Err(Fault::unknown("Invalid upstream result"))
-                }
+                Some(result) => (Ok(result), Outcome::Success, "upstream_success", false),
+                None => (
+                    Err(Fault::unknown("Invalid upstream result")),
+                    Outcome::ProtocolError,
+                    "invalid_upstream_result",
+                    true,
+                ),
             },
-            Err(error) => {
-                let label = match error {
-                    UpstreamError::Timeout => "timeout",
-                    UpstreamError::Protocol => "upstream_protocol_error",
-                    UpstreamError::RemoteError => "upstream_rpc_error",
-                    UpstreamError::InputRequired => "unsupported_input_required",
-                    _ => "upstream_connection_lost",
-                };
-                trace.write(label, None, reserved);
-                let _ = process.shutdown().await;
-                Err(Fault::unknown(match error {
-                    UpstreamError::Timeout => "Upstream request timed out",
-                    UpstreamError::InputRequired => "Upstream continuation unsupported",
-                    _ => "Upstream execution outcome unknown",
-                }))
-            }
+            Err(UpstreamError::Timeout) => (
+                Err(Fault::unknown("Upstream request timed out")),
+                Outcome::TimedOut,
+                "timeout",
+                true,
+            ),
+            Err(UpstreamError::InputRequired) => (
+                Err(Fault::unknown("Upstream continuation unsupported")),
+                Outcome::ProtocolError,
+                "unsupported_input_required",
+                true,
+            ),
+            Err(UpstreamError::Protocol | UpstreamError::RemoteError) => (
+                Err(Fault::unknown("Upstream execution outcome unknown")),
+                Outcome::ProtocolError,
+                "upstream_protocol_error",
+                true,
+            ),
+            Err(_) => (
+                Err(Fault::unknown("Upstream execution outcome unknown")),
+                Outcome::ConnectionUnknown,
+                "upstream_connection_lost",
+                true,
+            ),
+        };
+        (self.checkpoint)(Checkpoint::OutcomeObserved);
+        guard.finished = true;
+        if self
+            .clock
+            .now()
+            .is_none_or(|time| finish(&self.authority, &id, outcome, time).is_err())
+        {
+            self.storage_failed = true;
+            let _ = process.shutdown().await;
+            return Err(Fault::unknown(
+                "Durable execution outcome could not be recorded",
+            ));
         }
+        trace.write(label, None, used);
+        if retire {
+            let _ = process.shutdown().await;
+        }
+        reply
     }
 
     async fn shutdown(&mut self) -> Result<(), GatewayError> {
-        if let (Some(at), Ok(state)) = (self.clock.now(), self.session.snapshot()) {
-            let _ = self.session.terminate(state.revision(), at);
-        }
+        self.operator.take();
         let mut failed = false;
         for upstream in self.upstreams.values_mut() {
             failed |= upstream.shutdown().await.is_err();
@@ -538,22 +601,33 @@ fn diagnostics(logging: Logging) -> Option<mpsc::SyncSender<Value>> {
     Some(sender)
 }
 
-struct DispatchTrace<'a> {
-    trace: &'a Trace<'a>,
-    reserved: Option<u32>,
+struct PendingOutcome<'a> {
+    authority: &'a Shared,
+    id: &'a str,
+    clock: Clock,
     finished: bool,
 }
 
-impl Drop for DispatchTrace<'_> {
+impl Drop for PendingOutcome<'_> {
     fn drop(&mut self) {
-        if !self.finished {
-            self.trace.write(
-                "cancelled_or_disconnected_execution_unknown",
-                None,
-                self.reserved,
-            );
+        if !self.finished
+            && let Some(now) = self.clock.now()
+        {
+            let _ = finish(self.authority, self.id, Outcome::CancelledUnknown, now);
         }
     }
+}
+
+fn finish(
+    authority: &Shared,
+    id: &str,
+    outcome: Outcome,
+    at: Timestamp,
+) -> Result<(), writwell_storage::StorageError> {
+    authority
+        .lock()
+        .map_err(|_| writwell_storage::StorageError::State)?
+        .finish(id, outcome, at)
 }
 
 struct Trace<'a> {
@@ -574,75 +648,6 @@ impl Trace<'_> {
                 "session_id":self.session,"contract_digest":self.digest,"generation":self.generation,
                 "reason":reason,"reserved_dispatches":reserved,
             }));
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use writwell_contract::compile;
-    use writwell_core::{Classification, DataFlow, Request, Selector};
-
-    const POLICY: &[u8] = include_bytes!("../../../contracts/examples/local-read.yaml");
-
-    fn session() -> Arc<Session> {
-        SessionStore::new(NonZeroUsize::MIN)
-            .create(
-                Arc::new(compile(POLICY).unwrap()),
-                "tests".parse().unwrap(),
-                Timestamp(10),
-            )
-            .unwrap()
-    }
-
-    fn call(resource: &str) -> CheckedCall {
-        CheckedCall {
-            request: Request {
-                id: "internal-1".parse().unwrap(),
-                selector: Selector {
-                    server: "project-fs".parse().unwrap(),
-                    tool: "read_text_file".parse().unwrap(),
-                    action: "read".parse().unwrap(),
-                    resource: resource.parse().unwrap(),
-                },
-                flow: DataFlow::Local {
-                    classification: Classification::Internal,
-                },
-            },
-            generation: 2,
-            fingerprint: "test".into(),
-            arguments: json!({"path": resource}),
-        }
-    }
-
-    #[test]
-    fn matching_reservation_is_the_only_source_of_a_permit() {
-        let session = session();
-        let Err((_, reason)) = Permit::issue(&session, call("notes/private.txt"), Timestamp(10))
-        else {
-            panic!("explicit denial produced a permit");
-        };
-        assert_eq!(reason, Some(ReasonCode::ExplicitDeny));
-        let permit = Permit::issue(&session, call("notes/overview.txt"), Timestamp(11)).unwrap();
-        assert_eq!(permit.reservation.session_revision, 1);
-        assert_eq!(permit.reservation.request_id, permit.call.request.id);
-        assert_eq!(
-            permit.into_call().arguments,
-            json!({"path":"notes/overview.txt"})
-        );
-        assert!(Permit::issue(&session, call("notes/overview.txt"), Timestamp(12)).is_err());
-        assert_eq!(session.snapshot().unwrap().reserved_dispatches(), 1);
-    }
-
-    #[test]
-    fn terminated_or_expired_session_cannot_issue_a_permit() {
-        let terminated = session();
-        terminated.terminate(0, Timestamp(11)).unwrap();
-        let expired = session();
-        for test in [&terminated, &expired] {
-            assert!(Permit::issue(test, call("notes/overview.txt"), Timestamp(3610)).is_err());
-            assert_eq!(test.snapshot().unwrap().reserved_dispatches(), 0);
         }
     }
 }

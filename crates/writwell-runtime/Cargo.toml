@@ -10,10 +10,20 @@ serde.workspace = true
 serde_json.workspace = true
 jsonschema = { version = "0.64", default-features = false }
 sha2 = { version = "0.11", default-features = false }
-tokio = { version = "1", features = ["rt", "process", "time", "sync", "macros"] }
+tokio = { version = "1", features = ["rt", "process", "time", "sync", "macros", "net"] }
 writwell-contract.workspace = true
 writwell-core.workspace = true
+writwell-storage = { path = "../writwell-storage" }
+getrandom = "0.4"
+hmac = "0.13"
 writwell-mcp = { path = "../writwell-mcp" }
+
+[features]
+test-checkpoints = ["tokio/io-std"]
+
+[[example]]
+name = "m3_checkpoint"
+required-features = ["test-checkpoints"]
 
 [lints]
 workspace = true

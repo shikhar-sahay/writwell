@@ -1,5 +1,6 @@
 mod contract;
 mod gateway;
+mod operator;
 
 use std::env;
 use std::ffi::OsStr;
@@ -16,13 +17,15 @@ Commands:
   status          Display the current development milestone
   contract        Validate, inspect, digest or evaluate a contract
   gateway         Validate, inspect or serve an MCP stdio gateway
+  storage         Explicitly initialize durable authorization
+  operator        Manage local credentials and review requests
 
 Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M2 — Real MCP Gateway
-The local stdio gateway enforces contracts for pinned MCP 2026-07-28 tools.
+M3 — Durable Authorization, Approvals & Recovery
+The local MCP 2026-07-28 gateway uses durable authorization and operator approvals.
 Offline contract commands remain available.";
 
 fn main() -> ExitCode {
@@ -43,6 +46,12 @@ fn run() -> io::Result<ExitCode> {
     }
     if argument.as_deref() == Some(OsStr::new("gateway")) {
         return gateway::run(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("storage")) {
+        return operator::storage(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("operator")) {
+        return operator::operator(args.collect());
     }
     if args.next().is_some() {
         return usage_error("expected a single option or command");

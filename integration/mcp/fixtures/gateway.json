@@ -52,5 +52,16 @@
     "shutdown_ms": 1500,
     "max_in_flight": 1
   },
-  "logging": "outcomes"
+  "logging": "outcomes",
+  "security": {
+    "version": "writwell.security/v1alpha1",
+    "database": "security/writwell.sqlite",
+    "credential": "security/operator.credential",
+    "endpoint": "127.0.0.1:0",
+    "approval_seconds": 45,
+    "max_records": 256,
+    "resume": "require_existing",
+    "durability": "wal_full",
+    "recovery": "mark_unknown"
+  }
 }

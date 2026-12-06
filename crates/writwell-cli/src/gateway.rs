@@ -15,7 +15,7 @@ Usage:
 
 validate checks local configuration and contract without starting processes.
 inspect starts operator-configured processes to discover candidate fingerprints.
-serve reserves authorized budget before forwarding eligible tool calls.";
+serve requires explicitly initialized durable state and commits authorization before forwarding tool calls.";
 
 pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {

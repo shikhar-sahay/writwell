@@ -1,0 +1,204 @@
+use std::{
+    ffi::OsString,
+    io::{self, BufRead, Read, Write},
+    path::Path,
+    process::ExitCode,
+};
+use writwell_core::RequestId;
+use writwell_runtime::{
+    Entries, OperatorCommand, ReviewAction, config::Config, initialize_operator, operator_call,
+};
+
+const HELP: &str = "Writwell local operator commands
+
+  writwell storage init --config <path>
+  writwell operator --config <path> init|rotate|status
+  writwell operator --config <path> sessions inspect|terminate
+  writwell operator --config <path> approvals list [offset]
+  writwell operator --config <path> approvals show|approve|deny|revoke <id>
+  writwell operator --config <path> executions list [offset]
+  writwell operator --config <path> executions show <id>
+
+Use --credential-file <path> after the configuration path to select a private credential file for online commands.
+Approval requires typing APPROVE followed by the challenge ID after reviewing the request.";
+
+pub(crate) fn storage(args: Vec<OsString>) -> io::Result<ExitCode> {
+    if help(&args) {
+        return help_output();
+    }
+    let [command, flag, path] = args.as_slice() else {
+        return report(Err("expected storage init --config <path>".into()), 2);
+    };
+    if command != "init" || flag != "--config" {
+        return report(Err("expected storage init --config <path>".into()), 2);
+    }
+    let result = Config::load(Path::new(path))
+        .map_err(|error| error.to_string())
+        .and_then(|config| config.initialize_storage());
+    report(result, 3)
+}
+
+pub(crate) fn operator(args: Vec<OsString>) -> io::Result<ExitCode> {
+    if help(&args) {
+        return help_output();
+    }
+    let [flag, path, rest @ ..] = args.as_slice() else {
+        return report(Err("expected operator --config <path> <command>".into()), 2);
+    };
+    if flag != "--config" {
+        return report(Err("expected operator --config <path> <command>".into()), 2);
+    }
+    let config = match Config::load(Path::new(path)) {
+        Ok(config) => config,
+        Err(error) => return report(Err(error.to_string()), 3),
+    };
+    let (credential, rest) = match rest {
+        [flag, location, rest @ ..] if flag == "--credential-file" => {
+            (Some(Path::new(location)), rest)
+        }
+        _ => (None, rest),
+    };
+    let text: Option<Vec<_>> = rest.iter().map(|value| value.to_str()).collect();
+    let Some(text) = text else {
+        return report(Err("invalid operator command".into()), 2);
+    };
+    if let [command @ ("init" | "rotate")] = text.as_slice() {
+        if credential.is_some() {
+            return report(
+                Err("initialization and rotation use the configured credential path".into()),
+                2,
+            );
+        }
+        return report(initialize_operator(&config, *command == "rotate"), 3);
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let result = match parse(&text) {
+        Ok(Invocation::Command(command)) => {
+            runtime.block_on(operator_call(&config, credential, command))
+        }
+        Ok(Invocation::Review(id, action)) => review(&runtime, &config, credential, id, action)?,
+        Err(error) => return report(Err(error), 2),
+    };
+    report(result, 1)
+}
+
+enum Invocation {
+    Command(OperatorCommand),
+    Review(RequestId, ReviewAction),
+}
+
+fn parse(args: &[&str]) -> Result<Invocation, String> {
+    let invalid = || "invalid operator command; see operator --help".to_owned();
+    let command = match args {
+        ["status"] | ["sessions", "inspect"] => OperatorCommand::Status,
+        ["sessions", "terminate"] => OperatorCommand::Terminate,
+        [kind @ ("approvals" | "executions"), "list", rest @ ..] => {
+            let offset = match rest {
+                [] => 0,
+                [offset] => offset.parse().map_err(|_| invalid())?,
+                _ => return Err(invalid()),
+            };
+            OperatorCommand::List {
+                entries: entries(kind),
+                offset,
+            }
+        }
+        [kind @ ("approvals" | "executions"), "show", id] => OperatorCommand::Show {
+            entries: entries(kind),
+            id: id.parse().map_err(|_| invalid())?,
+        },
+        ["approvals", action @ ("approve" | "deny" | "revoke"), id] => {
+            let action = match *action {
+                "approve" => ReviewAction::Approve,
+                "deny" => ReviewAction::Deny,
+                _ => ReviewAction::Revoke,
+            };
+            return Ok(Invocation::Review(
+                id.parse().map_err(|_| invalid())?,
+                action,
+            ));
+        }
+        _ => return Err(invalid()),
+    };
+    Ok(Invocation::Command(command))
+}
+
+fn entries(kind: &str) -> Entries {
+    if kind == "approvals" {
+        Entries::Approvals
+    } else {
+        Entries::Executions
+    }
+}
+
+fn review(
+    runtime: &tokio::runtime::Runtime,
+    config: &Config,
+    credential: Option<&Path>,
+    id: RequestId,
+    action: ReviewAction,
+) -> io::Result<Result<serde_json::Value, String>> {
+    let command = OperatorCommand::Show {
+        entries: Entries::Approvals,
+        id: id.clone(),
+    };
+    let details = match runtime.block_on(operator_call(config, credential, command)) {
+        Ok(details) => details,
+        Err(error) => return Ok(Err(error)),
+    };
+    let Some(digest) = details["digest"].as_str() else {
+        return Ok(Err("missing exact review digest".into()));
+    };
+    if matches!(action, ReviewAction::Approve) {
+        {
+            let mut stderr = io::stderr().lock();
+            serde_json::to_writer_pretty(&mut stderr, &details).map_err(io::Error::other)?;
+            writeln!(
+                stderr,
+                "\nApproval authorizes one real upstream action for this exact request."
+            )?;
+            writeln!(stderr, "Type APPROVE {id} to confirm.")?;
+            stderr.flush()?;
+        }
+        let mut line = String::new();
+        io::stdin().lock().take(256).read_line(&mut line)?;
+        if line.trim_end_matches(['\n', '\r']) != format!("APPROVE {id}") {
+            return Ok(Err("approval confirmation did not match".into()));
+        }
+    }
+    Ok(runtime.block_on(operator_call(
+        config,
+        credential,
+        OperatorCommand::Review {
+            id,
+            digest: digest.to_owned(),
+            action,
+        },
+    )))
+}
+
+fn help(args: &[OsString]) -> bool {
+    args.len() == 1 && (args[0] == "--help" || args[0] == "-h")
+}
+
+fn help_output() -> io::Result<ExitCode> {
+    writeln!(io::stdout().lock(), "{HELP}")?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn report(result: Result<serde_json::Value, String>, code: u8) -> io::Result<ExitCode> {
+    match result {
+        Ok(value) => {
+            let mut out = io::stdout().lock();
+            serde_json::to_writer_pretty(&mut out, &value).map_err(io::Error::other)?;
+            writeln!(out)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(error) => {
+            writeln!(io::stderr().lock(), "writwell: {error}")?;
+            Ok(ExitCode::from(code))
+        }
+    }
+}

@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
     error::Error,
@@ -31,7 +31,7 @@ pub struct Config {
     pub(crate) contract: Arc<CompiledContract>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
     version: ConfigVersion,
@@ -41,15 +41,16 @@ pub(crate) struct Settings {
     pub(crate) bindings: Vec<BindingConfig>,
     pub(crate) limits: Limits,
     pub(crate) logging: Logging,
+    pub(crate) security: Option<crate::durable::Security>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 enum ConfigVersion {
     #[serde(rename = "writwell.gateway/v1alpha1")]
     V1,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpstreamConfig {
     pub(crate) id: ServerId,
@@ -59,7 +60,7 @@ pub struct UpstreamConfig {
     pub(crate) inherit_environment: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct BindingConfig {
     pub(crate) name: String,
@@ -71,7 +72,7 @@ pub(crate) struct BindingConfig {
     pub(crate) fingerprint: String,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Flow {
     Local {
@@ -100,7 +101,7 @@ impl From<&Flow> for DataFlow {
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Limits {
     pub(crate) request_bytes: usize,
@@ -128,7 +129,7 @@ impl Limits {
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Logging {
     Off,
@@ -139,7 +140,9 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let bytes = read_file(path, MAX_CONFIG_BYTES)?;
         let directory = path.parent().unwrap_or_else(|| Path::new("."));
-        Self::parse(&bytes, directory)
+        let directory =
+            crate::durable::resolve_base(directory).map_err(|error| ConfigError(error.into()))?;
+        Self::parse(&bytes, &directory)
     }
 
     fn parse(bytes: &[u8], directory: &Path) -> Result<Self, ConfigError> {
@@ -147,6 +150,11 @@ impl Config {
         let mut settings: Settings =
             serde_json::from_value(tree).map_err(|error| ConfigError(error.to_string()))?;
         settings.validate()?;
+        if let Some(security) = settings.security.as_mut() {
+            security
+                .resolve(directory)
+                .map_err(|error| ConfigError(error.into()))?;
+        }
         let bytes = read_file(&directory.join(&settings.contract), MAX_CONTRACT_BYTES)?;
         let contract = compile(&bytes).map_err(|error| ConfigError(error.to_string()))?;
         Ok(Self {

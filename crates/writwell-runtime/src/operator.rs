@@ -1,0 +1,440 @@
+//! Bounded, mutually authenticated loopback operator transport.
+
+use crate::{config::Config, durable::Security, gateway::Clock};
+use hmac::{Hmac, KeyInit, Mac};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    fmt::Write,
+    fs,
+    net::{Ipv4Addr, SocketAddrV4},
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncBufRead, AsyncWrite, BufReader},
+    net::{TcpListener, TcpStream},
+    task::{JoinHandle, JoinSet},
+    time::timeout,
+};
+use writwell_core::{RequestId, Timestamp};
+use writwell_mcp::{FrameReader, strict_json, write_frame};
+use writwell_storage::{Authority, Entries, ReviewAction, create_private_file, read_private_file};
+
+const FRAME: usize = 65_536;
+const TIME: Duration = Duration::from_secs(4);
+
+type Key = [u8; 32];
+pub(crate) type Shared = Arc<Mutex<Authority>>;
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "operation", deny_unknown_fields, rename_all = "snake_case")]
+pub enum OperatorCommand {
+    Status,
+    List {
+        entries: Entries,
+        offset: u32,
+    },
+    Show {
+        entries: Entries,
+        id: RequestId,
+    },
+    Review {
+        id: RequestId,
+        digest: String,
+        action: ReviewAction,
+    },
+    Terminate,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hello {
+    nonce: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HelloReply {
+    nonce: String,
+    proof: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Signed {
+    body: Value,
+    proof: String,
+}
+
+type Mac256 = Hmac<Sha256>;
+
+fn mac(key: &Key, role: &[u8], client: &Key, server: &Key, body: &[u8]) -> Mac256 {
+    let mut padded = [0; 64];
+    padded[..32].copy_from_slice(key);
+    let mut signer = Mac256::new((&padded).into());
+    signer.update(b"writwell.operator.v1\0");
+    signer.update(role);
+    signer.update(client);
+    signer.update(server);
+    signer.update(body);
+    signer
+}
+
+pub(crate) fn random() -> Result<Key, String> {
+    let mut bytes = [0; 32];
+    getrandom::fill(&mut bytes).map_err(|_| "operating-system random source unavailable")?;
+    Ok(bytes)
+}
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    let mut result = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(result, "{byte:02x}");
+    }
+    result
+}
+
+fn unhex(text: &str) -> Result<Key, String> {
+    if text.len() != 64
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+    {
+        return Err("invalid operator protocol field".into());
+    }
+    let mut bytes = [0; 32];
+    for (index, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[2 * index..2 * index + 2], 16)
+            .map_err(|_| "invalid operator protocol field")?;
+    }
+    Ok(bytes)
+}
+
+fn verifier(secret: &Key) -> Key {
+    let mut hash = Sha256::new();
+    hash.update(b"writwell.operator-credential.v1\0");
+    hash.update(secret);
+    hash.finalize().into()
+}
+
+fn key_from_file(path: &Path) -> Result<Key, String> {
+    let bytes = read_private_file(path, 32).map_err(|error| error.to_string())?;
+    let secret: Key = bytes
+        .try_into()
+        .map_err(|_| "invalid operator credential file")?;
+    Ok(verifier(&secret))
+}
+
+fn equal_key(actual: &Key, expected: &Key) -> bool {
+    let nonce = [0; 32];
+    let tag = mac(actual, b"rotate", &nonce, &nonce, b"")
+        .finalize()
+        .into_bytes();
+    mac(expected, b"rotate", &nonce, &nonce, b"")
+        .verify_slice(&tag)
+        .is_ok()
+}
+
+pub fn initialize_operator(config: &Config, rotate: bool) -> Result<Value, String> {
+    let security = config.durable()?;
+    let mut authority = config.open_authority()?;
+    if !rotate {
+        if authority
+            .verifier()
+            .map_err(|error| error.to_string())?
+            .is_some()
+        {
+            return Err("operator already initialized".into());
+        }
+        create_private_file(&security.credential, &random()?).map_err(|error| error.to_string())?;
+        authority
+            .set_verifier(key_from_file(&security.credential)?, false)
+            .map_err(|error| error.to_string())?;
+    } else {
+        let expected = authority
+            .verifier()
+            .map_err(|error| error.to_string())?
+            .ok_or("operator not initialized")?;
+        let staged = security.credential.with_extension("credential-rotation");
+        match fs::symlink_metadata(&staged) {
+            Ok(_) if equal_key(&key_from_file(&staged)?, &expected) => {
+                fs::rename(staged, &security.credential)
+                    .map_err(|_| "cannot install staged credential")?;
+                return Ok(json!({"operator":"rotated"}));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if !equal_key(&key_from_file(&security.credential)?, &expected) {
+                    return Err("operator credential does not authenticate".into());
+                }
+                create_private_file(&staged, &random()?).map_err(|error| error.to_string())?;
+            }
+            Err(_) => return Err("cannot inspect staged credential".into()),
+        }
+        if !equal_key(&key_from_file(&security.credential)?, &expected) {
+            return Err("operator credential does not authenticate".into());
+        }
+        authority
+            .set_verifier(key_from_file(&staged)?, true)
+            .map_err(|error| error.to_string())?;
+        fs::rename(staged, &security.credential)
+            .map_err(|_| "cannot install staged credential; rerun rotation offline")?;
+    }
+    Ok(json!({"operator":if rotate {"rotated"} else {"initialized"}}))
+}
+
+pub(crate) struct OperatorServer(JoinHandle<()>);
+
+impl Drop for OperatorServer {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+pub(crate) async fn listen(
+    security: &Security,
+    authority: Shared,
+    clock: Clock,
+) -> Result<OperatorServer, String> {
+    let key = authority
+        .lock()
+        .map_err(|_| "durable state unavailable")?
+        .verifier()
+        .map_err(|error| error.to_string())?
+        .ok_or("initialize the operator credential before serving")?;
+    // An interrupted credential replacement must be finalized offline before serving.
+    if !equal_key(&key_from_file(&security.credential)?, &key) {
+        return Err("operator credential and durable verifier differ".into());
+    }
+    let listener = TcpListener::bind(security.endpoint)
+        .await
+        .map_err(|_| "cannot bind local operator endpoint")?;
+    let address = listener
+        .local_addr()
+        .map_err(|_| "cannot read operator endpoint")?;
+    let scratch = security
+        .database
+        .with_file_name(format!(".operator-{}", hex(&random()?[..12])));
+    create_private_file(&scratch, address.to_string().as_bytes())
+        .map_err(|error| error.to_string())?;
+    if fs::rename(&scratch, security.locator()).is_err() {
+        let _ = fs::remove_file(&scratch);
+        return Err("cannot publish local operator endpoint".into());
+    }
+    // Only the operator endpoint is advertised on stderr. Stdout remains MCP.
+    let _ = std::io::Write::write_all(
+        &mut std::io::stderr().lock(),
+        format!("writwell operator listening on {address}\n").as_bytes(),
+    );
+    let task = tokio::spawn(async move {
+        let mut tasks = JoinSet::new();
+        loop {
+            tokio::select! {
+                Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
+                accepted = listener.accept() => {
+                    let Ok((socket,remote)) = accepted else { break; };
+                    if remote.ip().is_loopback() && tasks.len() < 8 {
+                        let authority = authority.clone();
+                        tasks.spawn(async move {
+                            let _ = timeout(TIME,handle(socket,key,authority,clock,address.to_string())).await;
+                        });
+                    }
+                }
+            }
+        }
+    });
+    Ok(OperatorServer(task))
+}
+
+async fn handle(
+    socket: TcpStream,
+    key: Key,
+    authority: Shared,
+    clock: Clock,
+    endpoint: String,
+) -> Result<(), String> {
+    let (rx, mut tx) = socket.into_split();
+    let mut rx = FrameReader::new(BufReader::new(rx), FRAME);
+    let hello: Hello = receive(&mut rx).await?;
+    let client = unhex(&hello.nonce)?;
+    let server = random()?;
+    let proof = hex(&mac(&key, b"hello", &client, &server, b"")
+        .finalize()
+        .into_bytes());
+    send(
+        &mut tx,
+        &HelloReply {
+            nonce: hex(&server),
+            proof,
+        },
+    )
+    .await?;
+    let packet: Signed = receive(&mut rx).await?;
+    verify(&packet, &key, b"request", &client, &server)?;
+    let command = serde_json::from_value::<OperatorCommand>(packet.body)
+        .map_err(|_| "invalid operator command")?;
+    let time = clock.now().ok_or("trusted clock unavailable")?;
+    let result = {
+        let mut db = authority.lock().map_err(|_| "durable state unavailable")?;
+        execute(&mut db, command, time, endpoint)
+    };
+    let body = match result {
+        Ok(value) => json!({"ok":true,"result":value}),
+        Err(error) => json!({"ok":false,"error":error.to_string()}),
+    };
+    send(&mut tx, &signed(body, &key, b"response", &client, &server)).await
+}
+
+fn execute(
+    authority: &mut Authority,
+    command: OperatorCommand,
+    now: Timestamp,
+    endpoint: String,
+) -> Result<Value, writwell_storage::StorageError> {
+    match command {
+        OperatorCommand::Status => {
+            let mut status = authority.status(now)?;
+            status["operator_endpoint"] = json!(endpoint);
+            Ok(status)
+        }
+        OperatorCommand::List { entries, offset } => authority.list(entries, offset, now),
+        OperatorCommand::Show { entries, id } => authority.show(entries, &id, now),
+        OperatorCommand::Review { id, digest, action } => {
+            authority.review(&id, &digest, action, now)
+        }
+        OperatorCommand::Terminate => {
+            authority.terminate(now)?;
+            Ok(json!({"status":"terminated"}))
+        }
+    }
+}
+
+pub async fn operator_call(
+    config: &Config,
+    credential: Option<&Path>,
+    command: OperatorCommand,
+) -> Result<Value, String> {
+    let security = config.durable()?;
+    let key = key_from_file(credential.unwrap_or(&security.credential))?;
+    let endpoint = if security.endpoint.port() != 0 {
+        security.endpoint
+    } else {
+        let file = read_private_file(&security.locator(), 64).map_err(|error| error.to_string())?;
+        let endpoint: SocketAddrV4 = std::str::from_utf8(&file)
+            .ok()
+            .and_then(|text| text.parse().ok())
+            .ok_or("invalid operator endpoint locator")?;
+        if endpoint.ip() != &Ipv4Addr::LOCALHOST || endpoint.port() == 0 {
+            return Err("invalid operator endpoint locator".into());
+        }
+        endpoint
+    };
+    timeout(TIME, call(endpoint, key, command))
+        .await
+        .map_err(|_| "operator connection timed out".to_owned())?
+}
+
+async fn call(endpoint: SocketAddrV4, key: Key, command: OperatorCommand) -> Result<Value, String> {
+    let socket = TcpStream::connect(endpoint)
+        .await
+        .map_err(|_| "operator endpoint unavailable")?;
+    let (rx, mut tx) = socket.into_split();
+    let mut rx = FrameReader::new(BufReader::new(rx), FRAME);
+    let client = random()?;
+    send(
+        &mut tx,
+        &Hello {
+            nonce: hex(&client),
+        },
+    )
+    .await?;
+    let reply: HelloReply = receive(&mut rx).await?;
+    let server = unhex(&reply.nonce)?;
+    mac(&key, b"hello", &client, &server, b"")
+        .verify_slice(&unhex(&reply.proof)?)
+        .map_err(|_| "operator authentication failed")?;
+    let request = signed(json!(command), &key, b"request", &client, &server);
+    send(&mut tx, &request).await?;
+    let reply: Signed = receive(&mut rx).await?;
+    verify(&reply, &key, b"response", &client, &server)?;
+    if reply.body["ok"] == true {
+        Ok(reply.body["result"].clone())
+    } else {
+        Err(reply.body["error"]
+            .as_str()
+            .unwrap_or("operator command failed")
+            .into())
+    }
+}
+
+fn signed(mut body: Value, key: &Key, role: &[u8], client: &Key, server: &Key) -> Signed {
+    body.sort_all_objects();
+    let proof = hex(&mac(key, role, client, server, body.to_string().as_bytes())
+        .finalize()
+        .into_bytes());
+    Signed { body, proof }
+}
+
+fn verify(
+    packet: &Signed,
+    key: &Key,
+    role: &[u8],
+    client: &Key,
+    server: &Key,
+) -> Result<(), String> {
+    let mut body = packet.body.clone();
+    body.sort_all_objects();
+    mac(key, role, client, server, body.to_string().as_bytes())
+        .verify_slice(&unhex(&packet.proof)?)
+        .map_err(|_| "operator authentication failed".into())
+}
+
+async fn send(
+    writer: &mut (impl AsyncWrite + Unpin),
+    value: &impl Serialize,
+) -> Result<(), String> {
+    let value = serde_json::to_value(value).map_err(|_| "operator encoding failed")?;
+    write_frame(writer, &value, FRAME)
+        .await
+        .map_err(|_| "operator write failed".into())
+}
+
+async fn receive<T: DeserializeOwned>(
+    reader: &mut FrameReader<impl AsyncBufRead + Unpin>,
+) -> Result<T, String> {
+    let frame = reader
+        .next()
+        .await
+        .map_err(|_| "invalid operator frame")?
+        .ok_or("operator connection closed")?;
+    let value = strict_json(&frame).map_err(|_| "invalid operator JSON")?;
+    serde_json::from_value(value).map_err(|_| "invalid operator envelope".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authentication_covers_command_role_key_and_fresh_challenges() {
+        let key = [1; 32];
+        let client = [2; 32];
+        let server = [3; 32];
+        let mut packet = signed(
+            json!({"operation":"status"}),
+            &key,
+            b"request",
+            &client,
+            &server,
+        );
+        assert!(verify(&packet, &key, b"request", &client, &server).is_ok());
+        assert!(verify(&packet, &[5; 32], b"request", &client, &server).is_err());
+        assert!(verify(&packet, &key, b"request", &client, &[4; 32]).is_err());
+        assert!(verify(&packet, &key, b"response", &client, &server).is_err());
+        packet.body["operation"] = json!("terminate");
+        assert!(verify(&packet, &key, b"request", &client, &server).is_err());
+    }
+}

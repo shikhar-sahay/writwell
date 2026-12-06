@@ -11,6 +11,10 @@
 
 Clean local and remote `main` matched `3f82d5c1f670ab8a449fc910b98b7b84445c55f3`. The assignment checkout is `Documents/CS Work/writwell`. Supported escalation verified reversible Git writes and authenticated remote access. All 13 baseline gates passed with 46 Rust tests, two frontend tests and 14 real MCP subprocess tests. The real M2 demonstration observed one permitted invocation, no increment after denial and no denied file. [M2 handoff](docs/engineering/handoffs/WW-M2-01.md)
 
+## Current checkpoint
+
+The SQLite storage and approval transactions are implemented. The production gateway now requires an existing database and a local operator credential, reserves transactionally and records outcomes before replying. All 14 existing MCP subprocess tests passed using this durable path. Restart, approval and process-kill demonstrations are next.
+
 ## Implementation plan
 
 1. Add private, explicitly initialized SQLite storage with a checked migration and exclusive process ownership.
