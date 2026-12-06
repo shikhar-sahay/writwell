@@ -3,6 +3,8 @@ mod contract;
 mod evidence;
 mod gateway;
 mod operator;
+mod replay;
+mod verify;
 
 use std::env;
 use std::ffi::OsStr;
@@ -22,6 +24,8 @@ Commands:
   storage         Explicitly initialize durable authorization
   operator        Manage local credentials and review requests
   evidence        Export and independently verify signed evidence
+  replay          Reevaluate signed authorization traces offline
+  verify          Explore bounded authorization scenarios
 
 Options:
   -h, --help      Print help
@@ -52,6 +56,12 @@ fn run() -> io::Result<ExitCode> {
     }
     if argument.as_deref() == Some(OsStr::new("storage")) {
         return operator::storage(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("verify")) {
+        return verify::run(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("replay")) {
+        return replay::run(args.collect());
     }
     if argument.as_deref() == Some(OsStr::new("evidence")) {
         return evidence::run(args.collect());

@@ -1,12 +1,12 @@
 use crate::{
     Authority, StorageError,
     evidence::{Journal, bytes},
-    session::{State, from_sql_time, load, next, sql_at, touch},
+    session::{State, from_sql_time, load, sql_at, touch},
 };
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use writwell_contract::{ReasonCode, Verdict, evaluate};
+use writwell_contract::{ReasonCode, Verdict, evaluate, reservation_counters};
 use writwell_core::{Request, RequestId, Timestamp};
 use writwell_evidence::{
     ApprovalChange, Authorization as EvidenceAuthorization, Bytes, Capture, Disposition, Event,
@@ -434,15 +434,20 @@ fn reserve(
     approval: Option<&Existing>,
     max_records: u32,
 ) -> Result<Reservation, StorageError> {
-    let consumed = state
-        .consumed
-        .checked_add(1)
-        .filter(|value| *value <= state.budget)
-        .ok_or(StorageError::Limits)?;
-    let revision = next(state.revision)?;
-    let confidentiality = state
-        .classification
-        .max(record.input.request.flow.classification()) as u8;
+    let accounting = reservation_counters(
+        state
+            .revision
+            .try_into()
+            .map_err(|_| StorageError::Corrupt)?,
+        state.consumed,
+        state.classification,
+        record.input.request,
+    )
+    .filter(|counters| counters.consumed <= state.budget)
+    .ok_or(StorageError::Limits)?;
+    let consumed = accounting.consumed;
+    let revision = i64::try_from(accounting.revision).map_err(|_| StorageError::Limits)?;
+    let confidentiality = accounting.confidentiality as u8;
     change_one(tx.execute(
         "UPDATE sessions SET consumed=?1,revision=?2,classification=?3 WHERE singleton=1 AND revision=?4 AND consumed=?5",
         params![consumed,revision,confidentiality,state.revision,state.consumed],

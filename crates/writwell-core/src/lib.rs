@@ -177,7 +177,7 @@ pub struct Request {
 }
 
 /// Explicit time in whole Unix seconds. Callers supply a trusted clock.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct Timestamp(pub u64);
 

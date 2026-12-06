@@ -28,7 +28,7 @@ pub enum Activation {
     MigratedFromM3,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolicyState {
     pub created_at: Timestamp,

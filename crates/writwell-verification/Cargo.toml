@@ -1,0 +1,15 @@
+[package]
+name = "writwell-verification"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+writwell-contract.workspace = true
+writwell-core.workspace = true
+writwell-evidence = { path = "../writwell-evidence" }
+
+[lints]
+workspace = true

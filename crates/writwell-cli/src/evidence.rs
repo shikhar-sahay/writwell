@@ -97,7 +97,7 @@ pub(crate) fn inputs(
     Ok((bundle, key, checkpoint))
 }
 
-fn verify(flags: &Flags<'_>) -> io::Result<ExitCode> {
+pub(crate) fn verify(flags: &Flags<'_>) -> io::Result<ExitCode> {
     let (bundle, key, checkpoint) = match inputs(flags) {
         Ok(inputs) => inputs,
         Err(error) => return artifacts::failure(flags.json, 3, "invalid_input", &error),

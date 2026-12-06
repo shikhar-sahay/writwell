@@ -1061,6 +1061,7 @@ dependencies = [
  "writwell-core",
  "writwell-evidence",
  "writwell-runtime",
+ "writwell-verification",
 ]
 
 [[package]]
@@ -1135,6 +1136,17 @@ dependencies = [
  "writwell-core",
  "writwell-evidence",
  "zeroize",
+]
+
+[[package]]
+name = "writwell-verification"
+version = "0.1.0-dev.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "writwell-contract",
+ "writwell-core",
+ "writwell-evidence",
 ]
 
 [[package]]

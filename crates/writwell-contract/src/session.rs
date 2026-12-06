@@ -1,8 +1,4 @@
-use crate::{
-    CompiledContract, Decision, ReasonCode, Verdict,
-    decision::{effective_classification, inactive_reason},
-    evaluate,
-};
+use crate::{CompiledContract, Decision, ReasonCode, Verdict, decision::inactive_reason, evaluate};
 use serde::Serialize;
 use std::{
     collections::{HashMap, hash_map::Entry},
@@ -25,6 +21,26 @@ pub struct SessionSnapshot {
     pub(crate) reserved_dispatches: u32,
     pub(crate) confidentiality: Classification,
     pub(crate) terminated_at: Option<Timestamp>,
+}
+
+/// Pure accounting for a reservation already authorized by the caller's policy and approval checks.
+pub struct ReservationCounters {
+    pub revision: u64,
+    pub consumed: u32,
+    pub confidentiality: Classification,
+}
+
+pub fn reservation_counters(
+    revision: u64,
+    consumed: u32,
+    confidentiality: Classification,
+    request: &Request,
+) -> Option<ReservationCounters> {
+    Some(ReservationCounters {
+        revision: revision.checked_add(1)?,
+        consumed: consumed.checked_add(1)?,
+        confidentiality: confidentiality.max(request.flow.classification()),
+    })
 }
 
 pub struct SessionCheckpoint {
@@ -251,12 +267,14 @@ impl Session {
         }
 
         let snapshot = &state.snapshot;
-        let reserved_dispatches = snapshot
-            .reserved_dispatches
-            .checked_add(1)
-            .ok_or(SessionError::ArithmeticOverflow)?;
-        let session_revision = next_revision(snapshot)?;
-        let confidentiality = effective_classification(snapshot, request);
+        let accounting = reservation_counters(
+            snapshot.revision,
+            snapshot.reserved_dispatches,
+            snapshot.confidentiality,
+            request,
+        )
+        .ok_or(SessionError::ArithmeticOverflow)?;
+        let session_revision = accounting.revision;
         let reservation = Reservation {
             contract_digest: snapshot.contract_digest,
             session_id: snapshot.id.clone(),
@@ -265,10 +283,10 @@ impl Session {
             reserved_at: at,
         };
         state.requests.insert(request.id.clone(), request.clone());
-        state.snapshot.reserved_dispatches = reserved_dispatches;
+        state.snapshot.reserved_dispatches = accounting.consumed;
         state.snapshot.revision = session_revision;
         state.snapshot.as_of = at;
-        state.snapshot.confidentiality = confidentiality;
+        state.snapshot.confidentiality = accounting.confidentiality;
         Ok(ReservationOutcome::Reserved(reservation))
     }
 

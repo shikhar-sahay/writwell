@@ -72,6 +72,26 @@ impl ContractPolicy {
         self.revision
     }
 
+    pub fn explicitly_denies(&self, selector: &Selector) -> bool {
+        self.denials.contains(selector)
+    }
+
+    pub fn requires_approval(&self, selector: &Selector) -> bool {
+        self.approvals.contains(selector)
+    }
+
+    pub fn permits_transfer(&self, destination: &DestinationId, label: Classification) -> bool {
+        self.information_flow
+            .destinations
+            .get(destination)
+            .is_some_and(|clearance| label <= *clearance)
+            && !self
+                .information_flow
+                .deny
+                .iter()
+                .any(|rule| &rule.to == destination && label >= rule.from)
+    }
+
     pub fn session(&self) -> SessionConstraints {
         self.session
     }
