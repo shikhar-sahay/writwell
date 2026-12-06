@@ -23,6 +23,10 @@ The assignment checkout and private origin matched clean M3 tip `3f19084a323bb1d
 
 Canonical commitments and the Ed25519 chain passed independent SHA-256 and RFC 8032 vectors. Storage now appends within the authorization, approval, attempt, outcome and recovery transactions. The activation receipt labels M3 history as unsigned. Replay capture remains opt-in at initialization or migration.
 
+## Integrated verification checkpoint
+
+The real gateway workflow produced 20 signed receipts, including three observed successes, a consumed operator approval, an explicit denial and one recovered-unknown execution. Independent Node Ed25519 verification confirmed a production signature. An anchored prefix ending early produced the incomplete-coverage status. Baseline replay matched seven evaluations. The stricter comparison diverged at receipt 3, and the finite model produced a reproducible two-step counterexample with no analysis-induced upstream call. The separate live SQLite fault test blocked dispatch when inserting evidence failed.
+
 ## Evidence trust baseline
 
 A trusted key authenticates gateway assertions. It cannot prove that a gateway correctly observed the external system. Local state, a valid prefix and an embedded checkpoint cannot prove independent completeness. A separately retained checkpoint establishes coverage through its own sequence. A compromised key or gateway, host containment and exactly-once upstream behavior remain outside the evidence guarantees.

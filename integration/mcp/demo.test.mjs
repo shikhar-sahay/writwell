@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { createHash, createPublicKey, verify as verifySignature } from "node:crypto";
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from "node:fs";
@@ -23,7 +24,7 @@ const entry = fileURLToPath(new URL("fixtures/server.mjs", import.meta.url));
 const wireEntry = fileURLToPath(new URL("fixtures/wire-server.mjs", import.meta.url));
 const referenceEntry = fileURLToPath(new URL("node_modules/@modelcontextprotocol/server-filesystem/dist/index.js", import.meta.url));
 const template = new URL("fixtures/gateway.json", import.meta.url);
-const contract = readFileSync(new URL("fixtures/contract.yaml", import.meta.url), "utf8");
+const contract = readFileSync(new URL("fixtures/contract.yaml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
 function command(fixture, args, options = {}) {
   return spawnSync(binary, args, { encoding: "utf8", timeout: 12_000, cwd: fixture.root, ...options });
@@ -39,7 +40,9 @@ function operator(fixture, args, options = {}) {
 
 function initialize(fixture) {
   if (fixture.initialized) return;
-  const db = command(fixture, ["storage", "init", "--config", fixture.configPath]);
+  const db = command(fixture, ["storage", "init", "--config", fixture.configPath,
+    ...(fixture.captureReplay ? ["--capture-replay"] : []),
+  ]);
   assert.equal(db.status, 0, db.stderr);
   assert.equal(JSON.parse(db.stdout).consumed, 0);
   const owner = operator(fixture, ["init"]);
@@ -68,7 +71,7 @@ function setup(t, edits = {}) {
   });
   const configPath = join(root, "gateway.json");
   const fixture = {
-    root, config, configPath, cleanup,
+    root, config, configPath, cleanup, captureReplay: edits.captureReplay,
     write: () => writeFileSync(configPath, JSON.stringify(config)),
     invocations: () => {
       const log = join(root, "invocations.jsonl");
@@ -756,4 +759,245 @@ test("revoked and expired challenges stay non-executable", { timeout: 30_000 }, 
   assert.equal(checkedOperator(fixture,["approvals","show",expired]).approval,"expired");
   assert.equal(operator(fixture,["approvals","approve",expired],{input:`APPROVE ${expired}\n`}).status,1);
   assert.equal(fixture.invocations().length,0);
+});
+
+function checked(fixture, args, status = 0) {
+  const invocation = command(fixture, args);
+  assert.equal(invocation.status, status, invocation.stderr || invocation.stdout);
+  return JSON.parse(invocation.stdout);
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalJson(value[key])]));
+  }
+  return value;
+}
+
+function commitment(domain, value) {
+  return createHash("sha256").update(domain).update(Buffer.from([0]))
+    .update(JSON.stringify(canonicalJson(value)), "utf8").digest("hex");
+}
+
+function signedPrefix(bundle, limit) {
+  const receipts = bundle.receipts.slice(0, limit);
+  const last = receipts.at(-1);
+  const manifest = { ...bundle.manifest, head: {
+    sequence: last.body.sequence,
+    commitment: commitment("writwell.evidence.link.v1", last),
+  } };
+  return { ...bundle, manifest, receipts,
+    manifest_commitment: commitment("writwell.evidence.manifest.v1", manifest),
+  };
+}
+
+const fourSlots = contract.replace("max_dispatches: 1", "max_dispatches: 4").replace(
+  "denials:", "  - {server: fixture, tool: write_file, action: write, resource: fourth.txt}\ndenials:",
+).replace("public-drop: public", "public-drop: confidential");
+
+const builtIns = [
+  "authorization_safety", "explicit_deny_precedence", "budget_safety", "approval_necessity",
+  "single_use_approval", "approval_binding", "confidentiality_monotonicity", "destination_clearance",
+  "session_termination", "duplicate_protection", "recovery_safety",
+].map((kind) => ({ kind }));
+
+function scenario(policy, invariant) {
+  const operation = (id, resource, payload, action = "write") => ({
+    request: { id, selector: { server: "fixture", tool: "write_file", action, resource },
+      flow: action === "export"
+        ? { kind: "transfer", classification: "public", destination: "public-drop" }
+        : { kind: "local", classification: "confidential" } },
+    payload,
+  });
+  return {
+    version: 1, contract: policy, session: "finite-fixture", times: [1, 4, 15, 10000],
+    approval_seconds: 5, bounds: { depth: 7, states: 30000, transitions: 200000 },
+    requests: [operation("write", "allowed.txt", 1), operation("approval", "approval.txt", 2),
+      operation("substitute", "approval.txt", 3), operation("export", "export.txt", 4, "export")],
+    invariants: [...builtIns, invariant],
+  };
+}
+
+test("real signed evidence verifies offline, detects tampering, drives replay and reproduces a bounded counterexample", { timeout: 100_000 }, async (t) => {
+  const fixture = setup(t, { contract: fourSlots, captureReplay: true });
+  const { client } = await connect(t, fixture);
+  const secret = "isolated argument sentinel";
+  await tool(client, "write_note", "allowed.txt", secret);
+  await assert.rejects(tool(client, "write_note", "denied.txt", secret), (error) => error.code === -32030);
+  assert.equal(fixture.invocations().length, 1);
+  assert.equal(fixture.exists("denied.txt"), false);
+  const challenge = await pending(client, secret);
+  assert.equal(fixture.invocations().length, 1);
+  approveRequest(fixture, challenge);
+  await tool(client, "write_note", "approval.txt", secret);
+  await tool(client, "export_note", "export.txt", secret);
+  assert.equal(checkedOperator(fixture, ["status"]).consumed, 3);
+  await client.close();
+
+  const crashing = await readyGateway(t, fixture, "observed");
+  crashing.send(request("uncertain", "tools/call", { name: "write_note",
+    arguments: { path: "second.txt", value: secret } }));
+  await waitFor(() => fixture.exists("checkpoint"));
+  assert.equal(fixture.output("second.txt"), secret);
+  assert.equal(fixture.invocations().length, 4);
+  await killed(crashing);
+  await assertReaped(fixture);
+
+  const restarted = await connect(t, fixture);
+  await assert.rejects(tool(restarted.client, "write_note", "fourth.txt", secret), (error) => error.code === -32033);
+  assert.equal(checkedOperator(fixture, ["status"]).unknown, 1);
+  assert.equal(fixture.invocations().length, 4);
+  await restarted.client.close();
+
+  const evidenceFile = join(fixture.root, "receipts.json");
+  const keyFile = join(fixture.root, "public.json");
+  const checkpoint = join(fixture.root, "independent-checkpoint.json");
+  checked(fixture, ["evidence", "key", "--config", fixture.configPath, "--out", keyFile]);
+  const manifest = checked(fixture, ["evidence", "export", "--config", fixture.configPath, "--out", evidenceFile]);
+  checked(fixture, ["evidence", "checkpoint", "--config", fixture.configPath, "--out", checkpoint]);
+  const text = readFileSync(evidenceFile, "utf8");
+  assert.equal(text.includes(secret), false);
+  assert.equal(text.includes(fixture.root), false);
+  assert.equal(text.includes("structuredContent"), false);
+  const bundle = JSON.parse(text);
+  assert.equal(bundle.receipts.length, 20);
+  assert.deepEqual(manifest.head, bundle.manifest.head);
+  const outcome = (state) => bundle.receipts.filter(({ event }) => event.kind === "execution" && event.state === state);
+  assert.equal(outcome("success").length, 3);
+  assert.equal(outcome("recovered_unknown").length, 1);
+  assert.equal(bundle.receipts.filter(({ event }) => event.kind === "approval" && event.change === "consumed").length, 1);
+  assert.equal(bundle.receipts.find(({ event }) => event.kind === "authorization" && event.reason === "explicit_deny").event.disposition, "denied");
+  assert.equal(bundle.receipts.at(-1).event.reason, "budget_exhausted");
+
+  // Independently verify a production signature and event hash with Node crypto.
+  const first = bundle.receipts[0];
+  const verifyKey = createPublicKey({ key: Buffer.from("302a300506032b6570032100" + bundle.key.public_key, "hex"),
+    type: "spki", format: "der" });
+  assert.equal(first.body.event_commitment, commitment("writwell.evidence.event.v1", first.event));
+  assert.ok(verifySignature(null, Buffer.from(commitment("writwell.evidence.receipt-signature.v1", first.body), "hex"),
+    verifyKey, Buffer.from(first.signature, "hex")));
+
+  rmSync(join(fixture.root, "security"), { recursive: true, force: true });
+  const evidenceArgs = (file) => ["--bundle", file, "--trusted-key", keyFile, "--json"];
+  const verify = (file, status = 0, anchor = []) => checked(fixture, ["evidence", "verify", ...evidenceArgs(file), ...anchor], status);
+  const anchor = ["--checkpoint", checkpoint];
+  const anchored = verify(evidenceFile, 0, anchor);
+  assert.equal(anchored.coverage, "valid_checkpoint_anchored");
+  assert.equal(anchored.receipt_count, 20);
+  assert.deepEqual(anchored.head, manifest.head);
+
+  const prefixPath = join(fixture.root, "prefix.json");
+  writeFileSync(prefixPath, JSON.stringify(signedPrefix(bundle, bundle.receipts.length - 1)));
+  assert.equal(verify(prefixPath).coverage, "valid_unanchored");
+  assert.equal(verify(prefixPath, 4, anchor).coverage, "valid_prefix_incomplete_checkpoint");
+
+  const wrongFixture = setup(t);
+  initialize(wrongFixture);
+  const wrongKey = join(wrongFixture.root, "other-key.json");
+  const otherBundle = join(wrongFixture.root, "other-chain.json");
+  checked(wrongFixture, ["evidence", "key", "--config", wrongFixture.configPath, "--out", wrongKey]);
+  checked(wrongFixture, ["evidence", "export", "--config", wrongFixture.configPath, "--out", otherBundle]);
+  assert.equal(checked(fixture, ["evidence", "verify", "--bundle", evidenceFile, "--trusted-key", wrongKey, "--json"], 3).status, "invalid");
+  const noCapture = checked(wrongFixture, ["replay", "baseline", "--bundle", otherBundle, "--trusted-key", wrongKey,
+    "--contract", join(wrongFixture.root, "contract.yaml"), "--json"], 4);
+  assert.equal(noCapture.finding, "missing_authorization_metadata");
+  const other = JSON.parse(readFileSync(otherBundle, "utf8"));
+  for (const [label, modify] of [
+    ["tampered", (value) => { value.receipts[2].event.reason = "default_deny"; }],
+    ["reordered", (value) => { [value.receipts[1], value.receipts[2]] = [value.receipts[2], value.receipts[1]]; }],
+    ["interior-deleted", (value) => { value.receipts.splice(2, 1); }],
+    ["substituted", (value) => { value.receipts[1] = other.receipts[1]; }],
+  ]) {
+    const altered = structuredClone(bundle);
+    modify(altered);
+    const path = join(fixture.root, label + ".json");
+    writeFileSync(path, JSON.stringify(altered));
+    assert.equal(verify(path, 3, anchor).status, "invalid", label);
+  }
+
+  const baselineArgs = ["replay", "baseline", ...evidenceArgs(evidenceFile), ...anchor, "--contract", join(fixture.root, "contract.yaml")];
+  const baseline = checked(fixture, baselineArgs);
+  assert.equal(baseline.status, "matched");
+  assert.equal(baseline.first_divergence, null);
+  assert.equal(baseline.comparisons.length, 7);
+  assert.deepEqual(baseline.comparisons.map(({ original }) => original.disposition),
+    ["reserved", "denied", "pending", "reserved", "reserved", "reserved", "denied"]);
+  assert.equal(baseline.comparisons[0].recomputed.confidentiality, "confidential");
+  assert.equal(baseline.comparisons[5].recorded_execution, "recovered_unknown");
+  const compare = (name, policy, mode) => {
+    const path = join(fixture.root, name + ".yaml");
+    writeFileSync(path, policy);
+    return checked(fixture, ["replay", "compare", ...evidenceArgs(evidenceFile), ...anchor,
+      "--contract", path, "--mode", mode]);
+  };
+  const stricter = compare("stricter", fourSlots.replace("denials:\n", "denials:\n  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}\n"), "sequential");
+  assert.equal(stricter.first_divergence, baseline.comparisons[0].sequence);
+  assert.equal(stricter.comparisons[0].recomputed.reason, "explicit_deny");
+  assert.equal(stricter.comparisons[0].recorded_execution, "success");
+  assert.equal(stricter.comparisons[1].context, "hypothetical_continuation");
+  assert.equal(stricter.comparisons[3].recomputed.disposition, "pending");
+  const permissive = compare("permissive", fourSlots.replace(/denials:\r?\n[^\n]*\n/, "denials: []\n"), "independent");
+  assert.equal(permissive.comparisons[1].recomputed.verdict, "allow");
+  assert.equal(permissive.comparisons[1].recorded_execution, null);
+  assert.equal(permissive.comparisons[1].alternative_execution, "hypothetical_or_unknown");
+  const smaller = compare("smaller", fourSlots.replace("max_dispatches: 4", "max_dispatches: 1"), "sequential");
+  assert.equal(smaller.comparisons[4].recomputed.reason, "budget_exhausted");
+  const moreApproval = compare("review", fourSlots.replace("approvals:\n", "approvals:\n  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}\n"), "independent");
+  assert.equal(moreApproval.comparisons[0].recomputed.verdict, "approval_required");
+  const stricterClearance = compare("clearance", fourSlots.replace("public-drop: confidential", "public-drop: public"), "independent");
+  assert.equal(stricterClearance.comparisons[4].recomputed.reason, "insufficient_clearance");
+
+  const safePolicy = fourSlots.replace("public-drop: confidential", "public-drop: public");
+  const invariant = { kind: "never_transfer", destination: "public-drop", from: "confidential" };
+  const safePath = join(fixture.root, "safe.json");
+  writeFileSync(safePath, JSON.stringify(scenario(safePolicy, invariant)));
+  const safe = checked(fixture, ["verify", "check", "--scenario", safePath, "--json"]);
+  assert.match(safe.status, /^(no_counterexample_within_bounds|exhaustive_for_declared_finite_model)$/);
+  assert.ok(safe.explored_states > 10 && safe.explored_transitions > 30);
+  for (const flag of ["--max-states", "--max-transitions"]) {
+    const limited = checked(fixture, ["verify", "check", "--scenario", safePath, flag, "1", "--json"], 4);
+    assert.equal(limited.status, "inconclusive_resource_limit");
+  }
+  const insecurePath = join(fixture.root, "insecure.json");
+  const counterexample = join(fixture.root, "counterexample.json");
+  writeFileSync(insecurePath, JSON.stringify(scenario(fourSlots, invariant)));
+  const check = ["verify", "check", "--scenario", insecurePath, "--json"];
+  const insecure = checked(fixture, [...check, "--out", counterexample], 5);
+  const repeated = checked(fixture, check, 5);
+  assert.deepEqual(insecure.counterexample, repeated.counterexample);
+  assert.deepEqual(insecure.counterexample.trace.steps.map(({ transition }) => transition), [{ submit: 0 }, { submit: 3 }]);
+  const reproduced = checked(fixture, ["verify", "reproduce", "--counterexample", counterexample, "--json"]);
+  assert.equal(reproduced.identity, insecure.counterexample.identity);
+  const missingApproval = join(fixture.root, "missing-approval.json");
+  writeFileSync(missingApproval, JSON.stringify(scenario(fourSlots, { kind: "always_require_approval", tool: "write_file" })));
+  assert.equal(checked(fixture, ["verify", "check", "--scenario", missingApproval, "--json"], 5)
+    .counterexample.trace.steps.length, 1);
+  writeFileSync(missingApproval, JSON.stringify({ ...scenario(fourSlots, invariant), script: "unsupported" }));
+  assert.equal(checked(fixture, ["verify", "scenario", "--scenario", missingApproval, "--json"], 3).status, "invalid_scenario");
+  assert.equal(fixture.invocations().length, 4);
+  t.diagnostic(`Verified ${anchored.receipt_count} receipts through ${anchored.head.sequence}; analysis left upstream count at 4. Safe model ${safe.explored_states} states / ${safe.explored_transitions} transitions. Counterexample depth 2 after ${insecure.explored_states} states / ${insecure.explored_transitions} transitions; first replay divergence receipt ${stricter.first_divergence}.`);
+});
+
+test("an evidence insert failure in the live gateway prevents upstream dispatch and rolls back accounting", { timeout: 25_000 }, async (t) => {
+  const fixture = setup(t);
+  const peer = await readyGateway(t, fixture);
+  const database = new DatabaseSync(join(fixture.root, "security", "writwell.sqlite"));
+  try {
+    database.exec(`CREATE TRIGGER injected_receipt_failure BEFORE INSERT ON evidence_receipts
+      BEGIN SELECT RAISE(ABORT,'isolated test failure'); END`);
+    peer.send(request("blocked", "tools/call", { name: "write_note",
+      arguments: { path: "allowed.txt", value: "never dispatched" } }));
+    assert.equal((await peer.next()).error.code, -32032);
+    assert.equal(fixture.invocations().length, 0);
+    assert.equal(checkedOperator(fixture, ["status"]).consumed, 0);
+    assert.equal(fixture.exists("allowed.txt"), false);
+    database.exec("DROP TRIGGER injected_receipt_failure");
+  } finally {
+    database.close();
+  }
+  peer.child.stdin.end();
+  assert.deepEqual(await peer.exited, [0, null]);
+  const after = checked(fixture, ["evidence", "export", "--config", fixture.configPath, "--out", join(fixture.root, "evidence.json")]);
+  assert.equal(after.head.sequence, 2);
 });
