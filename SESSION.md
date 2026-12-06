@@ -2,20 +2,19 @@
 
 | Field | Value |
 | --- | --- |
-| Milestone | M2 complete |
-| Last task | WW-M2-01 Real MCP Gateway |
+| Milestone | M3 in progress |
+| Task | WW-M3-01 Durable Authorization, Approvals & Recovery |
 | Updated | 2026-12-07 IST |
 | Branch | `main` |
-| Authorized scope | Implement and deliver the M2 local stdio gateway. |
 
-## Checkpoint
+## Baseline
 
-The configured checkout is `Documents/CS Work/writwell`. The M2 preflight verified clean synchronized `main` at `b207a24088e545c42f48b3aec2c112b37eb5ab47`, all 13 baseline gates, 33 Rust tests and two frontend tests. The managed profile uses supported escalation for checkout writes, network access and Git delivery.
+Clean local and remote `main` matched `3f82d5c1f670ab8a449fc910b98b7b84445c55f3`. The assignment checkout is `Documents/CS Work/writwell`. Supported escalation verified reversible Git writes and authenticated remote access. All 13 baseline gates passed with 46 Rust tests, two frontend tests and 14 real MCP subprocess tests. The real M2 demonstration observed one permitted invocation, no increment after denial and no denied file. [M2 handoff](docs/engineering/handoffs/WW-M2-01.md)
 
-M2 separates bounded modern MCP framing from runtime orchestration, startup schema pins, one application-level authorization session and a protected dispatch path. The official SDK demonstration observed one allowed upstream invocation and no additional invocation after denial. The independent filesystem reference server also passed. All 13 baseline gates and the frozen MCP integration suite passed with 46 Rust tests, two frontend tests and 14 interoperability and adversarial checks. See the [handoff](docs/engineering/handoffs/WW-M2-01.md) for design and verification details.
+## Implementation plan
 
-The verified implementation is on remote `main`. All six hosted jobs passed on `8bca403ee403d65d94ad8c8879e5cc9f2972502b`, including MCP interoperability on Windows and Linux. [Hosted quality gates](https://github.com/shikhar-sahay/writwell/actions/runs/47691175420)
-
-## Next task
-
-If separately authorized, begin **WW-M3-01** for durable sessions, budgets and authenticated, one-use approvals.
+1. Add private, explicitly initialized SQLite storage with a checked migration and exclusive process ownership.
+2. Restore the existing pure evaluator from transaction-scoped session state. Persist approvals, budget, confidentiality and execution intent together before permit creation.
+3. Add a loopback operator CLI with generated credentials and authenticated request review. Exact tools/call resubmission resolves an approved canonical request digest.
+4. Replace the live in-memory gateway path with durable authorization. Persist observed outcomes before replying and classify unfinished records as unknown on restart.
+5. Prove actual approval, durable budget and no retry using the official SDK fixture and real process termination. Run full Windows and Linux quality gates and close the handoff.
