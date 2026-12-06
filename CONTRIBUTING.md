@@ -1,0 +1,30 @@
+# Contributing
+
+Use the active task and accepted decisions in the [engineering handbook](AGENTS.md). Review changes affecting authority, persistence, receipts or deployment against the [threat model](docs/security/threat-model.md). Keep user changes intact and use synthetic fixtures for test data.
+
+## Toolchains
+
+- Rust 1.100.1 is the pinned toolchain and minimum supported version. Install rustup with the MSVC host tools on Windows or a native toolchain on Linux. The repository requests rustfmt and Clippy through rustup.
+- Node.js 22.17.0 and pnpm 10.12.4 are the project baselines. CI uses the same versions. Install pnpm with `npm install --global pnpm@10.12.4` if needed. PowerShell can use `pnpm.cmd` if execution policy blocks the PowerShell shim.
+
+## Quality gates
+
+Run from the repository root.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features
+cargo build --locked --workspace
+cargo run -p writwell-cli --locked -- --help
+cargo run -p writwell-cli --locked -- --version
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend format:check
+pnpm --dir frontend lint
+pnpm --dir frontend typecheck
+pnpm --dir frontend test
+pnpm --dir frontend build
+node scripts/check-docs.mjs
+```
+
+Submit coherent, reviewable commits with the relevant tests and documentation. State actual checks and blockers in the handoff. Use `git diff --check` before committing, and keep secrets, generated output, databases and private evidence out of Git. Keep dependency lockfiles under version control.

@@ -1,0 +1,26 @@
+# Provisional specification example. M0 does not load this file.
+api_version: writwell.aec/v1alpha1
+id: update-notes
+revision: 1
+objective: Update one note after the operator approves the exact edit.
+permissions:
+  - server: project-fs
+    action: edit_file
+    resource: notes/overview.txt
+denials: []
+approvals:
+  - server: project-fs
+    action: edit_file
+    resource: notes/overview.txt
+session:
+  max_dispatches: 1
+information_flow:
+  deny:
+    - from: workspace-secret
+      to: review-note
+invariants:
+  - kind: never_dispatch
+    selector:
+      server: project-fs
+      action: edit_file
+      resource: notes/private.txt

@@ -1,0 +1,18 @@
+# Provisional specification example. M0 does not load this file.
+api_version: writwell.aec/v1alpha1
+id: review-notes
+revision: 1
+objective: Review a local project note.
+permissions:
+  - server: project-fs
+    action: read_text_file
+    resource: notes/overview.txt
+denials:
+  - server: project-fs
+    action: read_text_file
+    resource: notes/private.txt
+approvals: []
+session:
+  max_dispatches: 2
+invariants:
+  - kind: dispatches_within_budget
