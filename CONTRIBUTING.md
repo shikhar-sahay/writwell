@@ -31,6 +31,7 @@ The MCP demonstration and gateway regressions also run on Windows and Linux. Use
 
 ```sh
 cargo build --locked -p writwell-cli
+cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
 pnpm --dir integration/mcp install --frozen-lockfile
 pnpm --dir integration/mcp test
 ```

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Milestone | M3 in progress |
+| Milestone | M3 verified locally |
 | Task | WW-M3-01 Durable Authorization, Approvals & Recovery |
 | Updated | 2026-12-07 IST |
 | Branch | `main` |
@@ -13,7 +13,7 @@ Clean local and remote `main` matched `3f82d5c1f670ab8a449fc910b98b7b84445c55f3`
 
 ## Current checkpoint
 
-The SQLite storage and approval transactions are implemented. The production gateway now requires an existing database and a local operator credential, reserves transactionally and records outcomes before replying. All 14 existing MCP subprocess tests passed using this durable path. Focused restart, approval and process-kill demonstrations passed. The Windows and Linux integration job builds a separate checkpoint binary. The security review and complete final acceptance run are next.
+The SQLite storage and approval transactions are implemented. The production gateway now requires an existing database and a local operator credential, reserves transactionally and records outcomes before replying. All 14 existing MCP subprocess tests passed using this durable path. Focused restart, approval and process-kill demonstrations passed. The Windows and Linux integration job builds a separate checkpoint binary. All 13 standard gates and the frozen MCP integration suite passed with 55 Rust tests, 22 MCP subprocess tests and two frontend tests. Source review confirmed one upstream write path guarded by the committed reservation and attempt. Hosted verification is pending.
 
 ## Implementation plan
 

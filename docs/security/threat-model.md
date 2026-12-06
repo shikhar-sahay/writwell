@@ -1,14 +1,16 @@
 # Threat model
 
-M2 enforces policy before forwarding supported tool calls through the local stdio gateway. The scenario table includes both implemented controls and later design work.
+M3 commits durable policy authority before forwarding supported tool calls through the local stdio gateway. The scenario table includes both implemented controls and later design work.
 
-## M2 trust boundary
+## M3 trust boundary
 
 The downstream client is untrusted. The operator controls the gateway configuration, executable paths, parameters, working directories, environment inheritance, contract and binding pins. The gateway validates the wire request, derives exact policy labels from the pinned binding and forwards the same validated arguments only after atomic reservation. Upstream catalog and result messages are untrusted. The configured executable remains trusted to honor its reviewed semantics.
 
 Classification, destination and the local versus transfer distinction are trusted binding metadata. Local operations must keep data within the session trust boundary. The evaluator combines that metadata with monotonic session state, rejects unknown or insufficiently cleared destinations and applies policy flow denials. Unmodeled operations and incorrect classification can bypass the model. Semantic classification, host-level data-loss prevention and general information-flow tracking are outside its scope.
 
-A live reservation atomically spends one slot in one registered in-memory session. An observed expiry or explicit termination is irreversible in that store. Pending approvals never produce reservations, and challenges have no issuance or consumption path. The store has no recovery after restart. An earlier snapshot supports offline decisions at its stated revision. The offline contract commands evaluate only. The stdio gateway is the runtime dispatch boundary.
+A live reservation atomically spends one slot in an exclusively owned SQLite session. Pending approvals carry no dispatch authority. The gateway can consume an authenticated, unexpired grant for the exact request only in the reservation transaction. Expiry, termination, consumption and accounting survive restart. Recovery records unfinished operations as unknown without replay. An earlier snapshot supports offline decisions at its stated revision. The offline contract commands evaluate only. The stdio gateway is the runtime dispatch boundary.
+
+The separate loopback operator protocol authenticates every command and response. Protected state files and the HMAC verifier share the operator trust boundary. Same-user compromise, malicious database modification, stale backup rollback and live changes behind a pinned schema remain deployment risks.
 
 Schema identity covers the startup catalog for an established process. Pins cannot prove executable integrity or detect silent implementation drift. Dispatch failure, cancellation and timeout may follow a side effect, so reservations and confidentiality increases remain charged. Direct-child supervision does not constrain descendants or undo effects. Resource labels are lexical. Symlinks, junctions, aliases, case folding, races and actual path containment remain upstream and deployment responsibilities.
 

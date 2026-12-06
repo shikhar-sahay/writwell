@@ -6,7 +6,7 @@
 
 **Define. Enforce. Verify.**
 
-Writwell is a contract-driven security runtime for autonomous AI agents. M2 mediates configured tool calls over local MCP stdio and enforces Agent Execution Contracts before dispatch. The operator workstation displays milestone status.
+Writwell is a contract-driven security runtime for autonomous AI agents. M3 mediates configured MCP stdio tool calls with durable authorization, single-use human approval and crash recovery. The operator workstation displays milestone status.
 
 An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
@@ -16,13 +16,31 @@ From the repository root, build the CLI and install the pinned integration packa
 
 ```sh
 cargo build --locked -p writwell-cli
+cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
 pnpm --dir integration/mcp install --frozen-lockfile
 pnpm --dir integration/mcp test
 ```
 
 The integration suite uses Node 24.23.0. In PowerShell, use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`. If the existing Windows Node installation is 22, run the test through the pinned Node 24 package with `npm.cmd exec --yes --package=node@24.23.0 -- node --test integration/mcp/demo.test.mjs`.
 
-Use `writwell gateway validate --config <path>` for offline checks, `gateway inspect` to review candidate fingerprints and `gateway serve` to run stdio mediation. The [gateway configuration specification](docs/specifications/gateway-configuration.md) explains enrollment and provides the tested configuration fixture.
+The real approval and crash tests initialize a private database and operator credential, launch the gateway, receive and review a pending challenge, authenticate and confirm approval, resubmit the exact write, and inspect the recovered session after restart. The instrumented upstream independently counts calls. The crash hooks exist in a separate test binary.
+
+For an operator-controlled configuration, initialize durable state before launching the gateway through your MCP client. Run operator commands in a separate terminal while the gateway is ready.
+
+```text
+writwell gateway validate --config <path>
+writwell gateway inspect --config <path>
+writwell storage init --config <path>
+writwell operator --config <path> init
+writwell gateway serve --config <path>
+writwell operator --config <path> approvals list
+writwell operator --config <path> approvals show <challenge-id>
+writwell operator --config <path> approvals approve <challenge-id>
+writwell operator --config <path> executions list
+writwell operator --config <path> sessions inspect
+```
+
+Approval requires typing `APPROVE <challenge-id>` after reading the exact review record. Resubmit the same tool call after approval. To recover, relaunch with the same configuration and inspect the session and executions again. The [gateway configuration specification](docs/specifications/gateway-configuration.md) explains enrollment and provides the tested configuration fixture.
 
 ## Offline contract quickstart
 
@@ -63,7 +81,7 @@ pnpm --dir frontend dev
 | Request-bound approval challenges | Implemented in M1 |
 | Static operator workstation | Implemented |
 | MCP 2026-07-28 stdio mediation and pinned tool binding validation | Implemented in M2 |
-| Durable state and authenticated one-use approval grants | Planned for M3 |
+| Durable authorization, one-use operator grants and conservative crash recovery | Implemented in M3 |
 | Signed receipts, counterfactual replay and bounded invariant verification | Planned for M4 |
 | Host sandboxing and general-purpose data provenance | Outside project scope |
 
@@ -76,7 +94,8 @@ The gateway derives exact resource labels from validated arguments and trusts op
 | `crates/writwell-core/` | Validated identities and normalized request values |
 | `crates/writwell-contract/` | Compilation, canonical identity, evaluation and in-memory state |
 | `crates/writwell-mcp/` | Bounded MCP JSON-RPC and stdio framing |
-| `crates/writwell-runtime/` | Trusted bindings and supervised, permit-gated dispatch |
+| `crates/writwell-runtime/` | Trusted bindings, authenticated operator transport and supervised dispatch |
+| `crates/writwell-storage/` | Versioned SQLite authority, approvals and execution ledger |
 | `crates/writwell-cli/` | Gateway and offline contract commands |
 | `integration/mcp/` | Official SDK and independent filesystem interoperability tests |
 | `contracts/examples/` | Synthetic, runnable contract fixtures |
@@ -85,6 +104,6 @@ The gateway derives exact resource labels from validated arguments and trusts op
 | `assets/brand/` | Canonical provisional SVG assets |
 | `scripts/` | Documentation checks |
 
-See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M2 handoff](docs/engineering/handoffs/WW-M2-01.md).
+See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M3 handoff](docs/engineering/handoffs/WW-M3-01.md).
 
 Licensing and public release decisions require owner approval.

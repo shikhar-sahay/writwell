@@ -4,6 +4,10 @@
 
 ### Added
 
+- Versioned SQLite authorization with exclusive ownership, durable budgets and confidentiality.
+- Request-bound, one-use approvals and authenticated local review, denial, revocation and credential rotation.
+- Durable execution intent and outcome tracking, with process-kill regressions for conservative recovery.
+
 - MCP 2026-07-28 stdio gateway with pinned tool schemas, strict argument validation and supervised upstream processes.
 - Atomic session authorization and owned dispatch permits for actual upstream calls.
 - Gateway configuration validation, live fingerprint inspection and stdio serving commands.
@@ -22,6 +26,6 @@
 
 ### Changed
 
-- The static operator workstation now reports M2 gateway scope.
+- The static workstation now reports durable M3 scope and identifies the CLI as the operator interface.
 
 - Migrated the workstation linter configuration to Biome's recommended preset and verified the owner-generated frontend lockfile.

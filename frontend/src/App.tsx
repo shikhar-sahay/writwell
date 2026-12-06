@@ -25,11 +25,11 @@ export function App() {
         </div>
 
         <section aria-labelledby="milestone-title" className="milestone">
-          <p className="label milestone-label">Current milestone · M2</p>
-          <h2 id="milestone-title">Real MCP Gateway</h2>
+          <p className="label milestone-label">Current milestone · M3</p>
+          <h2 id="milestone-title">Durable Authorization &amp; Recovery</h2>
           <p>
-            The local stdio gateway enforces contracts for pinned MCP 2026-07-28
-            tools. This workstation displays implementation status.
+            The MCP 2026-07-28 gateway persists authorization and execution
+            state. Review approvals and recovered outcomes in the operator CLI.
           </p>
         </section>
       </main>

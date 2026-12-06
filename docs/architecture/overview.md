@@ -1,6 +1,6 @@
 # System architecture
 
-M2 mediates MCP 2026-07-28 tools over local stdio. The offline contract commands and static workstation continue to use the established project boundaries.
+M3 mediates MCP 2026-07-28 tools over local stdio using durable authorization, verified one-use operator approvals and conservative recovery. The offline contract commands and static workstation continue to use the established project boundaries.
 
 ## Runtime and trust boundaries
 
@@ -10,18 +10,20 @@ flowchart LR
     Operator["Trusted operator configuration"] --> Binding["Pinned tool binding + argument validation"]
     Protocol --> Binding
     Binding --> Eval["M1 contract evaluation"]
-    Eval --> Reserve["Atomic reservation in operator-bound session"]
+    Eval --> Reserve["SQLite reservation and execution intent"]
+    Operator --> Auth["Authenticated local operator channel"]
+    Auth --> Reserve
     Reserve --> Permit["Owned dispatch permit"]
     Permit -->|"stdio JSON-RPC"| Upstream["Supervised upstream process"]
     Upstream --> Result["Correlation + result validation"]
     Result --> Agent
 ```
 
-1. The CLI loads strict configuration and compiles the selected contract. The runtime creates one in-memory authorization session and pins each configured binding against the startup catalog of its supervised process.
+1. The CLI loads strict configuration and compiles the selected contract. The runtime acquires the previously initialized SQLite authorization context and pins each configured binding against its upstream startup catalog.
 2. The protocol layer validates the wire envelope and per-request metadata. The registry resolves the exact gateway name and derives the trusted server, tool, action, resource and flow from a validated argument object.
-3. The runtime allocates a separate authorization identity and obtains explicit time from a trusted clock. It uses the M1 session API with the current revision. The successful atomic mutation is the **authorization linearization point**. It spends one slot and commits any confidentiality increase before dispatch.
-4. Only a successful reservation constructs the private, non-cloneable permit. It owns the exact normalized argument value, the reservation's request and session identity, contract digest and revision, and the upstream binding fingerprint and generation. The dispatch boundary checks session validity, revision, request ID, and upstream health and pin before consuming the permit.
-5. The transport makes one send attempt and correlates the response by generation and separate upstream request ID. The runtime validates the returned value before emitting success or a tool error. Timeout, unexpected responses and connection loss carry uncertainty and retain the reservation. There is no automatic retry or refund.
+3. The runtime allocates a separate authorization identity and obtains explicit time from a trusted clock. Inside the SQLite write transaction, the same evaluator checks the current session revision. The successful commit is the **authorization linearization point**. It charges budget, commits any confidentiality increase, consumes a matched approval, and records intent.
+4. Only a successful reservation constructs the private, non-cloneable permit. It owns the exact normalized argument value, the reservation's request and session identity, contract digest and revision, and the upstream binding fingerprint and generation. The dispatch boundary checks session validity, revision, and upstream health and pin, and durably records an attempt before consuming the permit.
+5. The transport makes one send attempt and correlates the response by generation and separate upstream request ID. The runtime validates the returned value and commits the observed outcome before emitting success or a tool error. Timeout, unexpected responses and connection loss carry uncertainty and retain the reservation. There is no automatic retry or refund.
 
 MCP statelessness applies to the protocol envelope. The process-bound Writwell authorization session is operator-owned, and the client cannot select it. The trusted clock anchors Unix time once at startup and advances it using monotonic elapsed time. Operational deadlines use Tokio's monotonic timer.
 
@@ -34,9 +36,9 @@ Direct children use explicit executable paths, argument vectors, a configured wo
 | `writwell-core` | M1 | Validated domain values and normalized requests. |
 | `writwell-contract` | M1 | Compilation, pure evaluation and in-memory session state. Uses core. |
 | `writwell-mcp` | M2 | Strict bounded JSON-RPC messages and stdio framing. Independent of policy. |
-| `writwell-runtime` | M2 | Trusted bindings and schema pins, process supervision, dispatch permits. Uses core, contract and MCP. |
+| `writwell-runtime` | M2 | Trusted bindings, process supervision, authenticated operator service and dispatch permits. Uses core, contract, MCP and storage. |
 | `writwell-cli` | M0 | Operator entry points and stdio service. Uses core, contract and runtime. |
-| `writwell-storage` | Planned M3 | Durable state and transactions. |
+| `writwell-storage` | M3 | SQLite authority, approvals and execution recovery. Uses core and contract. |
 | `writwell-evidence`, `writwell-verification` | Planned M4 | Evidence, independent validation and shared-semantics replay. |
 | `writwell-api` | Planned M5 | Authenticated local operator control plane. |
 
@@ -44,4 +46,4 @@ The React workstation displays static implementation status. The [MCP integratio
 
 ## Persistence and failure boundaries
 
-M2 reservations and request identities live in one process. Durable SQLite transactions and crash recovery remain M3. A policy verdict, atomic reservation, dispatch attempt and observed result carry different meanings. Once a send may have occurred, timeout or termination cannot establish whether the upstream performed side effects. Direct tool access, malicious executable behavior and upstream resource interpretation remain deployment risks. See the [threat model](../security/threat-model.md).
+M3 reservations and normalized request identities survive gateway restart. Recovery marks unfinished records unknown and preserves consumed budget and approvals. The [durable authorization specification](../specifications/durable-authorization.md) defines ownership and transactions. A policy verdict, atomic reservation, dispatch attempt and observed result carry different meanings. Once a send may have occurred, timeout or termination cannot establish whether the upstream performed side effects. Direct tool access, malicious executable behavior and upstream resource interpretation remain deployment risks. See the [threat model](../security/threat-model.md).

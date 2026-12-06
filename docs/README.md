@@ -13,6 +13,9 @@
 - [Verification](specifications/verification.md) defines offline replay and bounded exploration.
 - [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
 - [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
+- [Durable authorization](specifications/durable-authorization.md) defines SQLite state, ownership and reservation transactions.
+- [Approval authority](specifications/approval-authority.md) defines local credentials and the grant lifecycle.
+- [Execution recovery](specifications/execution-recovery.md) defines outcomes and tested crash windows.
 
 ## Architecture
 
@@ -48,3 +51,4 @@
 - [WW-M0-01](engineering/handoffs/WW-M0-01.md) records the foundation and its verification.
 - [WW-M1-01](engineering/handoffs/WW-M1-01.md) records the compiler, evaluator and delivery verification.
 - [WW-M2-01](engineering/handoffs/WW-M2-01.md) records the real gateway and interoperability evidence.
+- [WW-M3-01](engineering/handoffs/WW-M3-01.md) records durable authority and process-kill evidence.
