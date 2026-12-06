@@ -1,4 +1,6 @@
+mod artifacts;
 mod contract;
+mod evidence;
 mod gateway;
 mod operator;
 
@@ -19,6 +21,7 @@ Commands:
   gateway         Validate, inspect or serve an MCP stdio gateway
   storage         Explicitly initialize durable authorization
   operator        Manage local credentials and review requests
+  evidence        Export and independently verify signed evidence
 
 Options:
   -h, --help      Print help
@@ -49,6 +52,9 @@ fn run() -> io::Result<ExitCode> {
     }
     if argument.as_deref() == Some(OsStr::new("storage")) {
         return operator::storage(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("evidence")) {
+        return evidence::run(args.collect());
     }
     if argument.as_deref() == Some(OsStr::new("operator")) {
         return operator::operator(args.collect());

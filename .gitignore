@@ -17,6 +17,7 @@ coverage/
 *.credential
 *.credential-rotation
 .writwell-owner
+.writwell-signing-key
 .operator-endpoint
 .operator-*
 *.pem

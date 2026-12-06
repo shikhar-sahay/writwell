@@ -33,14 +33,26 @@ impl Signer {
     }
 
     pub fn issue(&self, chain: &Chain, at: Timestamp, event: Event) -> Result<Receipt, Error> {
+        self.extend(chain.id, &chain.context, chain.head, at, event)
+    }
+
+    /// Extend a previously verified persistent head within its owner's transaction.
+    pub fn extend(
+        &self,
+        id: Bytes<32>,
+        context: &Context,
+        head: Head,
+        at: Timestamp,
+        event: Event,
+    ) -> Result<Receipt, Error> {
         let body = ReceiptBody {
             version: VERSION,
-            chain: chain.id,
-            sequence: chain.head.sequence.checked_add(1).ok_or(Error::Limit)?,
-            previous: chain.head.commitment,
+            chain: id,
+            sequence: head.sequence.checked_add(1).ok_or(Error::Limit)?,
+            previous: head.commitment,
             at,
             key_id: self.public().key_id,
-            context: chain.context.clone(),
+            context: context.clone(),
             event_commitment: hash(EVENT, &canonical(&event)?),
         };
         let receipt = Receipt {

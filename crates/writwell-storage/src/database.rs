@@ -1,13 +1,22 @@
 use crate::files::{
     check_private_directory, create_private_directory, create_private_file, open_private,
 };
-use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
-use std::{error::Error, fmt, fs::File, io, path::Path, time::Duration};
+use std::{
+    error::Error,
+    fmt,
+    fs::File,
+    io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 const SCHEMA: &str = include_str!("schema.sql");
 const APP_ID: i64 = 0x5752_4954;
-const VERSION: i64 = 1;
+const BASE_VERSION: i64 = 1;
+const VERSION: i64 = 2;
+const EVIDENCE: &str = include_str!("evidence.sql");
 const OWNER: &str = ".writwell-owner";
 
 #[derive(Debug)]
@@ -22,6 +31,8 @@ pub enum StorageError {
     Clock,
     Limits,
     State,
+    Signing,
+    Evidence(writwell_evidence::Error),
 }
 
 impl fmt::Display for StorageError {
@@ -39,11 +50,19 @@ impl fmt::Display for StorageError {
             Self::Clock => "trusted time precedes the durable session clock",
             Self::Limits => "durable authorization limit exhausted",
             Self::State => "durable authorization transition is not available",
+            Self::Signing => "required evidence signing identity is missing or invalid",
+            Self::Evidence(_) => "signed evidence is unavailable or inconsistent",
         })
     }
 }
 
 impl Error for StorageError {}
+
+impl From<writwell_evidence::Error> for StorageError {
+    fn from(error: writwell_evidence::Error) -> Self {
+        Self::Evidence(error)
+    }
+}
 
 impl From<io::Error> for StorageError {
     fn from(value: io::Error) -> Self {
@@ -58,6 +77,7 @@ impl From<rusqlite::Error> for StorageError {
 
 pub struct Database {
     pub(crate) conn: Connection,
+    pub(crate) path: PathBuf,
     _owner: File,
 }
 
@@ -76,15 +96,44 @@ impl Database {
         }
         db.configure()?;
         apply_migration(&mut db.conn, |_| Ok(()))?;
-        db.verify_schema()?;
+        db.upgrade(|_| Ok(()))?;
+        db.verify_schema(VERSION)?;
         Ok(db)
     }
 
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let db = Self::acquire(path)?;
         db.configure()?;
-        db.verify_schema()?;
+        db.verify_schema(VERSION)?;
         Ok(db)
+    }
+
+    pub fn open_m3(path: &Path) -> Result<Self, StorageError> {
+        let db = Self::acquire(path)?;
+        db.configure()?;
+        db.verify_schema(BASE_VERSION)?;
+        Ok(db)
+    }
+
+    pub(crate) fn upgrade(
+        &mut self,
+        activate: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<(), StorageError>,
+    ) -> Result<(), StorageError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if pragma(&tx, "user_version")? != BASE_VERSION {
+            return Err(StorageError::Incompatible);
+        }
+        tx.execute_batch(EVIDENCE)?;
+        tx.execute(
+            "INSERT INTO migrations VALUES(?1,?2)",
+            params![VERSION, checksum(EVIDENCE).as_slice()],
+        )?;
+        tx.pragma_update(None, "user_version", VERSION)?;
+        activate(&tx)?;
+        tx.commit()?;
+        Ok(())
     }
 
     fn acquire(path: &Path) -> Result<Self, StorageError> {
@@ -114,6 +163,7 @@ impl Database {
         conn.busy_timeout(Duration::from_millis(300))?;
         Ok(Self {
             conn,
+            path: path.to_path_buf(),
             _owner: owner,
         })
     }
@@ -139,22 +189,28 @@ impl Database {
         Ok(())
     }
 
-    fn verify_schema(&self) -> Result<(), StorageError> {
-        let checksum = migration_checksum();
+    fn verify_schema(&self, version: i64) -> Result<(), StorageError> {
         if pragma(&self.conn, "application_id")? != APP_ID
-            || pragma(&self.conn, "user_version")? != VERSION
+            || pragma(&self.conn, "user_version")? != version
         {
             return Err(StorageError::Incompatible);
         }
-        let stored: Option<Vec<u8>> = self.conn.query_row(
-            "SELECT checksum FROM migrations WHERE version=?1 AND (SELECT count(*) FROM migrations)=1",
-            [VERSION], |row| row.get(0),
-        ).optional()?;
+        let mut query = self
+            .conn
+            .prepare("SELECT version,checksum FROM migrations ORDER BY version")?;
+        let stored = query
+            .query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
         let expected = Connection::open_in_memory()?;
         expected.execute_batch(SCHEMA)?;
-        if stored.as_deref() != Some(checksum.as_slice())
-            || schema(&self.conn)? != schema(&expected)?
-        {
+        let mut migrations = vec![(BASE_VERSION, checksum(SCHEMA).to_vec())];
+        if version == VERSION {
+            expected.execute_batch(EVIDENCE)?;
+            migrations.push((VERSION, checksum(EVIDENCE).to_vec()));
+        }
+        if stored != migrations || schema(&self.conn)? != schema(&expected)? {
             return Err(StorageError::Incompatible);
         }
         let integrity: String = self
@@ -209,10 +265,10 @@ fn apply_migration(
     transaction.execute_batch(SCHEMA)?;
     transaction.execute(
         "INSERT INTO migrations VALUES (?1,?2)",
-        params![VERSION, migration_checksum().as_slice()],
+        params![BASE_VERSION, checksum(SCHEMA).as_slice()],
     )?;
     transaction.pragma_update(None, "application_id", APP_ID)?;
-    transaction.pragma_update(None, "user_version", VERSION)?;
+    transaction.pragma_update(None, "user_version", BASE_VERSION)?;
     before_commit(&transaction)?;
     transaction.commit()?;
     Ok(())
@@ -222,8 +278,8 @@ fn pragma(connection: &Connection, static_pragma: &str) -> Result<i64, StorageEr
     Ok(connection.query_row(&format!("PRAGMA {static_pragma}"), [], |row| row.get(0))?)
 }
 
-fn migration_checksum() -> [u8; 32] {
-    Sha256::digest(SCHEMA.as_bytes()).into()
+fn checksum(schema: &str) -> [u8; 32] {
+    Sha256::digest(schema.as_bytes()).into()
 }
 
 fn schema(connection: &Connection) -> Result<Vec<(String, String, String)>, StorageError> {
@@ -263,6 +319,92 @@ mod tests {
         assert!(schema(&connection).unwrap().is_empty());
         apply_migration(&mut connection, |_| Ok(())).unwrap();
         assert_eq!(pragma(&connection, "user_version").unwrap(), 1);
+    }
+
+    #[test]
+    fn v1_upgrade_preserves_unsigned_operational_history() {
+        use crate::{Authority, Capture, Context, Entries};
+        use std::sync::Arc;
+        use writwell_core::Timestamp;
+        use writwell_evidence::{Activation, Event, Execution};
+        let temp = tempfile::tempdir().unwrap();
+        let directory = temp.path().join("state");
+        let path = directory.join("security.sqlite");
+        create_private_directory(&directory).unwrap();
+        create_private_file(&directory.join(OWNER), b"").unwrap();
+        create_private_file(&path, b"").unwrap();
+        let mut db = Database::acquire(&path).unwrap();
+        db.conn.execute_batch("PRAGMA journal_mode=WAL").unwrap();
+        db.configure().unwrap();
+        apply_migration(&mut db.conn, |_| Ok(())).unwrap();
+        let source = include_str!("../../../contracts/examples/approved-update.yaml")
+            .replace("max_dispatches: 1", "max_dispatches: 2");
+        let contract = writwell_contract::compile(source.as_bytes()).unwrap();
+        let budget = contract.policy().session().budget().max_dispatches();
+        let session = Context {
+            contract: Arc::new(contract),
+            session: "old".parse().unwrap(),
+            configuration: [17; 32],
+            approval_seconds: 30,
+            max_records: 100,
+        };
+        let expiry = 10 + session.contract.policy().session().max_duration_seconds();
+        db.conn
+            .execute(
+                "INSERT INTO sessions VALUES(1,'old',?1,?2,10,?3,12,NULL,2,?4,2,2)",
+                params![
+                    session.contract.digest().to_string(),
+                    session.configuration.as_slice(),
+                    expiry,
+                    budget
+                ],
+            )
+            .unwrap();
+        db.conn.execute_batch(
+            r#"INSERT INTO authority VALUES(1,'operator',zeroblob(32));
+             INSERT INTO requests VALUES
+             ('prior','old',zeroblob(32),'{}','{"classification":"confidential"}','[]',printf('%064d',1),
+              10,12,'consumed',30,'recovered_unknown',1,'unfinished_at_restart'),
+             ('inflight','old',CAST(printf('%032d',7) AS BLOB),'{}','{"classification":"public"}','[]',printf('%064d',2),
+              11,12,'none',NULL,'attempted',2,NULL);
+             INSERT INTO approval_events VALUES
+                ('prior','pending','gateway',10),('prior','approved','operator',11),('prior','consumed','gateway',12);"#
+        ).unwrap();
+        assert!(db.upgrade(|_| Err(StorageError::State)).is_err());
+        db.verify_schema(BASE_VERSION).unwrap();
+        drop(db);
+        assert!(matches!(
+            Database::open(&path),
+            Err(StorageError::Incompatible)
+        ));
+        let mut authority = Authority::migrate_m3(
+            Database::open_m3(&path).unwrap(),
+            session,
+            Capture::EvidenceOnly,
+            Timestamp(13),
+        )
+        .unwrap();
+        let bundle = authority.evidence_bundle().unwrap();
+        assert_eq!(bundle.receipts.len(), 1);
+        assert!(matches!(bundle.receipts[0].event, Event::Activation {
+            activation: Activation::MigratedFromM3, state, ..
+        } if state.consumed == 2));
+        assert_eq!(bundle.receipts[0].body.at, Timestamp(13));
+        let record = authority
+            .show(Entries::Approvals, &"prior".parse().unwrap(), Timestamp(13))
+            .unwrap();
+        assert_eq!(record["approval"], "consumed");
+        assert_eq!(record["phase"], "recovered_unknown");
+        let state = authority.status(Timestamp(13)).unwrap();
+        assert_eq!(state["consumed"], 2);
+        assert_eq!(state["confidentiality"], "confidential");
+        assert_eq!(state["unknown"], 1);
+        assert_eq!(authority.recover(Timestamp(14)).unwrap(), 1);
+        let bundle = authority.evidence_bundle().unwrap();
+        assert!(matches!(&bundle.receipts[1].event, Event::Execution {
+            state: Execution::RecoveredUnknown, request, ..
+        } if request.to_string() == "inflight"));
+        writwell_evidence::verify(&bundle, &authority.public_key(), None).unwrap();
     }
 
     #[test]

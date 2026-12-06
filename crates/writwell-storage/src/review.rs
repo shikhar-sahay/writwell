@@ -3,6 +3,7 @@ use rusqlite::{OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use writwell_core::{RequestId, Timestamp};
+use writwell_evidence::ApprovalChange;
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,7 +47,7 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        touch(&tx, &self.context, now)?;
+        touch(&tx, &self.context, &self.journal, now)?;
         let values = {
             let mut query = tx.prepare(&format!(
                 "{SELECT} WHERE {} ORDER BY r.created_at DESC,r.id LIMIT 15 OFFSET ?1",
@@ -71,7 +72,7 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        touch(&tx, &self.context, now)?;
+        touch(&tx, &self.context, &self.journal, now)?;
         let value = tx
             .query_row(
                 &format!("{SELECT} WHERE {} AND r.id=?1", entries.filter()),
@@ -104,11 +105,11 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let session = touch(&tx, &self.context, now)?;
-        let (from, to) = match action {
-            ReviewAction::Approve => ("pending", "approved"),
-            ReviewAction::Deny => ("pending", "denied"),
-            ReviewAction::Revoke => ("approved", "revoked"),
+        let session = touch(&tx, &self.context, &self.journal, now)?;
+        let (from, to, change) = match action {
+            ReviewAction::Approve => ("pending", "approved", ApprovalChange::Approved),
+            ReviewAction::Deny => ("pending", "denied", ApprovalChange::Denied),
+            ReviewAction::Revoke => ("approved", "revoked", ApprovalChange::Revoked),
         };
         let affected = tx.execute(
             "UPDATE requests SET approval=?1,updated_at=?2 WHERE id=?3 AND lower(hex(digest))=?4
@@ -116,7 +117,14 @@ impl Authority {
             params![to, session.last_seen, id.to_string(), digest, from],
         )?;
         if affected == 1 {
-            event(&tx, &id.to_string(), to, "operator", session.last_seen)?;
+            event(
+                &tx,
+                &self.journal,
+                &id.to_string(),
+                change,
+                "operator",
+                session.last_seen,
+            )?;
         }
         // Commit observed expiry even when the requested review transition was unavailable.
         tx.commit()?;

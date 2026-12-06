@@ -5,7 +5,7 @@ mod durable;
 mod operator;
 
 pub use operator::{OperatorCommand, initialize_operator, operator_call};
-pub use writwell_storage::{Entries, ReviewAction};
+pub use writwell_storage::{Capture, Entries, ReviewAction};
 mod gateway;
 mod schema;
 mod upstream;

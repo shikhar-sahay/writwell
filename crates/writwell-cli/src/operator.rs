@@ -6,12 +6,13 @@ use std::{
 };
 use writwell_core::RequestId;
 use writwell_runtime::{
-    Entries, OperatorCommand, ReviewAction, config::Config, initialize_operator, operator_call,
+    Capture, Entries, OperatorCommand, ReviewAction, config::Config, initialize_operator,
+    operator_call,
 };
 
 const HELP: &str = "Writwell local operator commands
 
-  writwell storage init --config <path>
+  writwell storage init|migrate --config <path> [--capture-replay]
   writwell operator --config <path> init|rotate|status
   writwell operator --config <path> sessions inspect|terminate
   writwell operator --config <path> approvals list [offset]
@@ -26,15 +27,21 @@ pub(crate) fn storage(args: Vec<OsString>) -> io::Result<ExitCode> {
     if help(&args) {
         return help_output();
     }
-    let [command, flag, path] = args.as_slice() else {
-        return report(Err("expected storage init --config <path>".into()), 2);
+    let invalid = || Err("expected storage init|migrate --config <path> [--capture-replay]".into());
+    let [command, flag, path, rest @ ..] = args.as_slice() else {
+        return report(invalid(), 2);
     };
-    if command != "init" || flag != "--config" {
-        return report(Err("expected storage init --config <path>".into()), 2);
+    if (command != "init" && command != "migrate") || flag != "--config" {
+        return report(invalid(), 2);
     }
+    let capture = match rest {
+        [] => Capture::EvidenceOnly,
+        [flag] if flag == "--capture-replay" => Capture::AuthorizationMetadata,
+        _ => return report(invalid(), 2),
+    };
     let result = Config::load(Path::new(path))
         .map_err(|error| error.to_string())
-        .and_then(|config| config.initialize_storage());
+        .and_then(|config| config.initialize_storage(capture, command == "migrate"));
     report(result, 3)
 }
 

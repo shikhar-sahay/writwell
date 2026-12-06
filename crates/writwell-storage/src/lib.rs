@@ -1,6 +1,8 @@
 //! SQLite durability and exclusive ownership for Writwell authorization.
 
 mod database;
+mod evidence;
+pub use writwell_evidence::Capture;
 mod files;
 mod request;
 mod review;

@@ -1,10 +1,14 @@
-use crate::{Database, StorageError};
+use crate::{Database, StorageError, evidence::Journal, request::event};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use writwell_contract::{CompiledContract, SessionCheckpoint, SessionSnapshot};
 use writwell_core::{Classification, SessionId, Timestamp};
+use writwell_evidence::{
+    Activation, ApprovalChange, Bundle, Capture, Checkpoint, Event, PolicyState, SessionChange,
+    TrustedKey,
+};
 
 #[derive(Clone)]
 pub struct Context {
@@ -18,6 +22,7 @@ pub struct Context {
 pub struct Authority {
     pub(crate) db: Database,
     pub(crate) context: Context,
+    pub(crate) journal: Journal,
 }
 
 #[derive(Serialize)]
@@ -33,11 +38,17 @@ pub(crate) struct State {
 }
 
 impl Authority {
-    pub fn initialize(
+    pub fn initialize(db: Database, context: Context, at: Timestamp) -> Result<Self, StorageError> {
+        Self::initialize_with_capture(db, context, at, Capture::EvidenceOnly)
+    }
+
+    pub fn initialize_with_capture(
         mut db: Database,
         context: Context,
         at: Timestamp,
+        capture: Capture,
     ) -> Result<Self, StorageError> {
+        let journal = Journal::initialize(&db.path, &context, capture, false)?;
         let start = SessionSnapshot::initial(&context.contract, context.session.clone(), at)
             .map_err(|_| StorageError::Limits)?;
         let transaction = db
@@ -49,31 +60,86 @@ impl Authority {
             params![context.session.to_string(), context.contract.digest().to_string(), context.configuration.as_slice(),
                 sql_at(at)?, sql_at(start.expires_at())?, context.contract.policy().session().budget().max_dispatches()],
         )?;
+        journal.activate(
+            &transaction,
+            &load(&transaction, &context)?,
+            Activation::SessionCreated,
+            at,
+        )?;
         transaction.commit()?;
         Self::open(db, context)
     }
 
+    pub fn migrate_m3(
+        mut db: Database,
+        context: Context,
+        capture: Capture,
+        at: Timestamp,
+    ) -> Result<Self, StorageError> {
+        let state = check_operational(&db, &context)?;
+        if sql_at(at)? < state.last_seen {
+            return Err(StorageError::Clock);
+        }
+        let journal = Journal::initialize(&db.path, &context, capture, true)?;
+        db.upgrade(|tx| {
+            journal.activate(tx, &state, Activation::MigratedFromM3, at)?;
+            touch(tx, &context, &journal, at)?;
+            Ok(())
+        })?;
+        Self::open(db, context)
+    }
+
     pub fn open(db: Database, context: Context) -> Result<Self, StorageError> {
-        let state = load(&db.conn, &context)?;
-        state.snapshot(&context)?;
-        let (records, recorded, largest, minimum_class, maximum_class): (u32, u32, i64, i64, i64) = db.conn.query_row(
+        check_operational(&db, &context)?;
+        let journal = Journal::load(&db.path, &db.conn, &context)?;
+        Ok(Self {
+            db,
+            context,
+            journal,
+        })
+    }
+
+    pub fn public_key(&self) -> TrustedKey {
+        self.journal.public()
+    }
+
+    pub fn evidence_bundle(&self) -> Result<Bundle, StorageError> {
+        let tx = self.db.conn.unchecked_transaction()?;
+        let bundle = self.journal.bundle(&tx)?;
+        tx.commit()?;
+        Ok(bundle)
+    }
+
+    pub fn evidence_checkpoint(&self, at: Timestamp) -> Result<Checkpoint, StorageError> {
+        let tx = self.db.conn.unchecked_transaction()?;
+        let checkpoint = self.journal.checkpoint(&tx, at)?;
+        tx.commit()?;
+        Ok(checkpoint)
+    }
+}
+
+fn check_operational(db: &Database, context: &Context) -> Result<State, StorageError> {
+    let state = load(&db.conn, context)?;
+    state.snapshot(context)?;
+    let (records, recorded, largest, minimum_class, maximum_class): (u32, u32, i64, i64, i64) = db.conn.query_row(
             "WITH labels AS (SELECT revision, CASE WHEN revision IS NULL THEN NULL
               ELSE CASE json_extract(flow,'$.classification') WHEN 'public' THEN 0 WHEN 'internal' THEN 1
                    WHEN 'confidential' THEN 2 WHEN 'restricted' THEN 3 ELSE -1 END END AS class FROM requests)
               SELECT count(*),count(revision),coalesce(max(revision),0),coalesce(min(class),0),coalesce(max(class),0) FROM labels",
             [], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?)),
         )?;
-        if state.consumed != recorded
-            || largest > state.revision
-            || records > context.max_records
-            || minimum_class < 0
-            || maximum_class != i64::from(state.classification as u8)
-        {
-            return Err(StorageError::Corrupt);
-        }
-        Ok(Self { db, context })
+    if state.consumed != recorded
+        || largest > state.revision
+        || records > context.max_records
+        || minimum_class < 0
+        || maximum_class != i64::from(state.classification as u8)
+    {
+        return Err(StorageError::Corrupt);
     }
+    Ok(state)
+}
 
+impl Authority {
     pub fn verifier(&self) -> Result<Option<[u8; 32]>, StorageError> {
         let key: Option<Vec<u8>> = self
             .db
@@ -107,6 +173,14 @@ impl Authority {
         if affected != 1 {
             return Err(StorageError::State);
         }
+        let state = load(&transaction, &self.context)?.evidence()?;
+        let change = if rotate {
+            SessionChange::OperatorCredentialRotated
+        } else {
+            SessionChange::OperatorEnrolled
+        };
+        self.journal
+            .append(&transaction, state.as_of, Event::Session { change, state })?;
         transaction.commit()?;
         Ok(())
     }
@@ -116,7 +190,7 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let state = touch(&tx, &self.context, at)?;
+        let state = touch(&tx, &self.context, &self.journal, at)?;
         let status = if state.terminated.is_some() {
             "terminated"
         } else if state.last_seen >= state.expires {
@@ -150,7 +224,7 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let state = touch(&tx, &self.context, at)?;
+        let state = touch(&tx, &self.context, &self.journal, at)?;
         if state.terminated.is_some() || state.expires <= sql_at(at)? {
             tx.commit()?;
             return Err(StorageError::State);
@@ -159,13 +233,38 @@ impl Authority {
             "UPDATE sessions SET terminated_at=?1,revision=?2 WHERE singleton=1",
             params![sql_at(at)?, next(state.revision)?],
         )?;
-        expire(&tx, sql_at(at)?, true)?;
+        let updated = load(&tx, &self.context)?.evidence()?;
+        self.journal.append(
+            &tx,
+            at,
+            Event::Session {
+                change: SessionChange::Terminated,
+                state: updated,
+            },
+        )?;
+        expire(&tx, &self.journal, sql_at(at)?, true)?;
         tx.commit()?;
         Ok(())
     }
 }
 
 impl State {
+    pub(crate) fn evidence(&self) -> Result<PolicyState, StorageError> {
+        Ok(PolicyState {
+            created_at: from_sql_time(self.created)?,
+            expires_at: from_sql_time(self.expires)?,
+            as_of: from_sql_time(self.last_seen)?,
+            revision: self
+                .revision
+                .try_into()
+                .map_err(|_| StorageError::Corrupt)?,
+            consumed: self.consumed,
+            budget: self.budget,
+            confidentiality: self.classification,
+            terminated_at: self.terminated.map(from_sql_time).transpose()?,
+        })
+    }
+
     pub(crate) fn snapshot(&self, context: &Context) -> Result<SessionSnapshot, StorageError> {
         SessionSnapshot::restore(
             &context.contract,
@@ -245,6 +344,7 @@ pub(crate) fn load(connection: &Connection, context: &Context) -> Result<State, 
 pub(crate) fn touch(
     tx: &Transaction<'_>,
     context: &Context,
+    journal: &Journal,
     at: Timestamp,
 ) -> Result<State, StorageError> {
     let mut state = load(tx, context)?;
@@ -252,7 +352,9 @@ pub(crate) fn touch(
     if now < state.last_seen {
         return Err(StorageError::Clock);
     }
-    if state.last_seen < state.expires && now >= state.expires && state.terminated.is_none() {
+    let expired =
+        state.last_seen < state.expires && now >= state.expires && state.terminated.is_none();
+    if expired {
         state.revision = next(state.revision)?;
     }
     state.last_seen = now;
@@ -260,16 +362,40 @@ pub(crate) fn touch(
         "UPDATE sessions SET last_seen=?1,revision=?2 WHERE singleton=1",
         params![state.last_seen, state.revision],
     )?;
-    expire(tx, now, state.terminated.is_some() || now >= state.expires)?;
+    if expired {
+        journal.append(
+            tx,
+            at,
+            Event::Session {
+                change: SessionChange::Expired,
+                state: state.evidence()?,
+            },
+        )?;
+    }
+    expire(
+        tx,
+        journal,
+        now,
+        state.terminated.is_some() || now >= state.expires,
+    )?;
     Ok(state)
 }
 
-fn expire(tx: &Transaction<'_>, now: i64, inactive: bool) -> Result<(), StorageError> {
-    tx.execute(
-        "INSERT INTO approval_events SELECT id,'expired','gateway',?1 FROM requests
-         WHERE approval IN ('pending','approved') AND (?2 OR approval_expires<=?1)",
-        params![now, inactive],
+fn expire(
+    tx: &Transaction<'_>,
+    journal: &Journal,
+    now: i64,
+    inactive: bool,
+) -> Result<(), StorageError> {
+    let mut query = tx.prepare(
+        "SELECT id FROM requests WHERE approval IN ('pending','approved') AND (?2 OR approval_expires<=?1) ORDER BY id",
     )?;
+    let ids = query
+        .query_map(params![now, inactive], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for id in ids {
+        event(tx, journal, &id, ApprovalChange::Expired, "gateway", now)?;
+    }
     tx.execute(
         "UPDATE requests SET approval='expired',updated_at=?1 WHERE approval IN ('pending','approved')
          AND (?2 OR approval_expires<=?1)", params![now, inactive],
@@ -285,7 +411,7 @@ pub(crate) fn sql_at(time: Timestamp) -> Result<i64, StorageError> {
     time.0.try_into().map_err(|_| StorageError::Limits)
 }
 
-fn from_sql_time(time: i64) -> Result<Timestamp, StorageError> {
+pub(crate) fn from_sql_time(time: i64) -> Result<Timestamp, StorageError> {
     time.try_into()
         .map(Timestamp)
         .map_err(|_| StorageError::Corrupt)

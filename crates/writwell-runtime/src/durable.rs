@@ -8,7 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use writwell_core::Timestamp;
-use writwell_storage::{Authority, Context, Database};
+use writwell_storage::{Authority, Capture, Context, Database};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -138,19 +138,29 @@ impl Config {
         })
     }
 
-    pub fn initialize_storage(&self) -> Result<serde_json::Value, String> {
+    pub fn initialize_storage(
+        &self,
+        capture: Capture,
+        migrate_m3: bool,
+    ) -> Result<serde_json::Value, String> {
         let context = self.context()?;
         let at = wall_time().ok_or("trusted clock unavailable")?;
-        let db =
-            Database::initialize(&self.durable()?.database).map_err(|error| error.to_string())?;
-        let mut authority =
-            Authority::initialize(db, context, at).map_err(|error| error.to_string())?;
+        let path = &self.durable()?.database;
+        let mut authority = if migrate_m3 {
+            Database::open_m3(path).and_then(|db| Authority::migrate_m3(db, context, capture, at))
+        } else {
+            Database::initialize(path)
+                .and_then(|db| Authority::initialize_with_capture(db, context, at, capture))
+        }
+        .map_err(|error| error.to_string())?;
         let mut status = authority.status(at).map_err(|error| error.to_string())?;
         status["sqlite"] = serde_json::json!(writwell_storage::sqlite_version());
+        status["evidence_key"] = serde_json::json!(authority.public_key());
         Ok(status)
     }
 
-    pub(crate) fn open_authority(&self) -> Result<Authority, String> {
+    /// Offline management holds the same exclusive owner lock as the live gateway.
+    pub fn open_authority(&self) -> Result<Authority, String> {
         let context = self.context()?;
         let db = Database::open(&self.durable()?.database).map_err(|error| error.to_string())?;
         Authority::open(db, context).map_err(|error| error.to_string())

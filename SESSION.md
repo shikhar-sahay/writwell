@@ -19,6 +19,10 @@ The assignment checkout and private origin matched clean M3 tip `3f19084a323bb1d
 4. Explore a strict finite model with deterministic BFS, bounded resources and reproducible counterexamples. Test working policy as well as genuine policy mistakes.
 5. Run integrated demonstrations, review the security boundaries, verify all quality gates, push and close the handoff after hosted verification.
 
+## Evidence implementation checkpoint
+
+Canonical commitments and the Ed25519 chain passed independent SHA-256 and RFC 8032 vectors. Storage now appends within the authorization, approval, attempt, outcome and recovery transactions. The activation receipt labels M3 history as unsigned. Replay capture remains opt-in at initialization or migration.
+
 ## Evidence trust baseline
 
 A trusted key authenticates gateway assertions. It cannot prove that a gateway correctly observed the external system. Local state, a valid prefix and an embedded checkpoint cannot prove independent completeness. A separately retained checkpoint establishes coverage through its own sequence. A compromised key or gateway, host containment and exactly-once upstream behavior remain outside the evidence guarantees.
