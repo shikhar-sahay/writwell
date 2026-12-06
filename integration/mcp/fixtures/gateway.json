@@ -1,0 +1,56 @@
+{
+  "version": "writwell.gateway/v1alpha1",
+  "contract": "contract.yaml",
+  "session_id": "integration",
+  "upstreams": [
+    {
+      "id": "fixture",
+      "executable": "<absolute node executable>",
+      "args": [
+        "<absolute fixture module>",
+        "normal"
+      ],
+      "working_directory": "<isolated temporary directory>",
+      "inherit_environment": []
+    }
+  ],
+  "bindings": [
+    {
+      "name": "write_note",
+      "server": "fixture",
+      "tool": "write_file",
+      "action": "write",
+      "resource_argument": "path",
+      "flow": {
+        "kind": "local",
+        "classification": "confidential"
+      },
+      "fingerprint": "e9ebdae05a656dbdfb5c5e64152c140472b801a9a2b5c7dbd9f84a78a407671d"
+    },
+    {
+      "name": "export_note",
+      "server": "fixture",
+      "tool": "write_file",
+      "action": "export",
+      "resource_argument": "path",
+      "flow": {
+        "kind": "transfer",
+        "classification": "public",
+        "destination": "public-drop"
+      },
+      "fingerprint": "e9ebdae05a656dbdfb5c5e64152c140472b801a9a2b5c7dbd9f84a78a407671d"
+    }
+  ],
+  "limits": {
+    "request_bytes": 8192,
+    "response_bytes": 65536,
+    "max_tools": 64,
+    "max_pages": 8,
+    "max_schema_bytes": 8192,
+    "startup_ms": 8000,
+    "request_ms": 3000,
+    "shutdown_ms": 1500,
+    "max_in_flight": 1
+  },
+  "logging": "outcomes"
+}

@@ -1,0 +1,20 @@
+# Synthetic contract for the isolated filesystem demonstration.
+api_version: writwell.aec/v1alpha1
+id: demo-writer
+revision: 1
+objective: Exercise the trusted writer over real MCP stdio.
+permissions:
+  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}
+  - {server: fixture, tool: write_file, action: write, resource: denied.txt}
+  - {server: fixture, tool: write_file, action: write, resource: approval.txt}
+  - {server: fixture, tool: write_file, action: write, resource: second.txt}
+  - {server: fixture, tool: write_file, action: export, resource: export.txt}
+denials:
+  - {server: fixture, tool: write_file, action: write, resource: denied.txt}
+approvals:
+  - {server: fixture, tool: write_file, action: write, resource: approval.txt}
+session:
+  max_dispatches: 1
+information_flow:
+  destinations:
+    public-drop: public
