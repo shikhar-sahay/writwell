@@ -27,6 +27,14 @@ pub struct SessionSnapshot {
     pub(crate) terminated_at: Option<Timestamp>,
 }
 
+pub struct SessionCheckpoint {
+    pub time: Timestamp,
+    pub revision: u64,
+    pub consumed: u32,
+    pub confidentiality: Classification,
+    pub terminated_at: Option<Timestamp>,
+}
+
 impl SessionSnapshot {
     /// Derive the initial snapshot for offline evaluation. Mutation uses a registered session.
     pub fn initial(
@@ -51,6 +59,33 @@ impl SessionSnapshot {
             reserved_dispatches: 0,
             confidentiality: Classification::Public,
             terminated_at: None,
+        })
+    }
+
+    /// Rebuild a policy input from a validated durable checkpoint.
+    pub fn restore(
+        contract: &CompiledContract,
+        id: SessionId,
+        created_at: Timestamp,
+        checkpoint: SessionCheckpoint,
+    ) -> Option<Self> {
+        let initial = Self::initial(contract, id, created_at).ok()?;
+        if checkpoint.time < created_at
+            || checkpoint.revision < u64::from(checkpoint.consumed)
+            || checkpoint.consumed > contract.policy().session().budget().max_dispatches()
+            || checkpoint.terminated_at.is_some_and(|at| {
+                at < created_at || at > checkpoint.time || at >= initial.expires_at
+            })
+        {
+            return None;
+        }
+        Some(Self {
+            as_of: checkpoint.time,
+            revision: checkpoint.revision,
+            reserved_dispatches: checkpoint.consumed,
+            confidentiality: checkpoint.confidentiality,
+            terminated_at: checkpoint.terminated_at,
+            ..initial
         })
     }
 

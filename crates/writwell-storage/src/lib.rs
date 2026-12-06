@@ -2,6 +2,15 @@
 
 mod database;
 mod files;
+mod request;
+mod review;
+mod session;
+
+pub use review::{Entries, ReviewAction};
+
+pub use request::{Authorization, Input, Outcome, Reservation};
+
+pub use session::{Authority, Context};
 
 pub use database::{Database, StorageError, sqlite_version};
 pub use files::{create_private_file, read_private_file};

@@ -11,6 +11,7 @@ pub use compile::{
 };
 pub use decision::{ApprovalChallenge, Decision, ReasonCode, RuleRef, Verdict, evaluate};
 pub use session::{
-    Reservation, ReservationOutcome, Session, SessionError, SessionSnapshot, SessionStore,
+    Reservation, ReservationOutcome, Session, SessionCheckpoint, SessionError, SessionSnapshot,
+    SessionStore,
 };
 pub use yaml::MAX_CONTRACT_BYTES;
