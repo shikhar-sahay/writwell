@@ -56,12 +56,19 @@ impl Authority {
     pub fn open(db: Database, context: Context) -> Result<Self, StorageError> {
         let state = load(&db.conn, &context)?;
         state.snapshot(&context)?;
-        let (recorded, largest): (u32, i64) = db.conn.query_row(
-            "SELECT count(revision), coalesce(max(revision),0) FROM requests",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+        let (records, recorded, largest, minimum_class, maximum_class): (u32, u32, i64, i64, i64) = db.conn.query_row(
+            "WITH labels AS (SELECT revision, CASE WHEN revision IS NULL THEN NULL
+              ELSE CASE json_extract(flow,'$.classification') WHEN 'public' THEN 0 WHEN 'internal' THEN 1
+                   WHEN 'confidential' THEN 2 WHEN 'restricted' THEN 3 ELSE -1 END END AS class FROM requests)
+              SELECT count(*),count(revision),coalesce(max(revision),0),coalesce(min(class),0),coalesce(max(class),0) FROM labels",
+            [], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?)),
         )?;
-        if state.consumed != recorded || largest > state.revision {
+        if state.consumed != recorded
+            || largest > state.revision
+            || records > context.max_records
+            || minimum_class < 0
+            || maximum_class != i64::from(state.classification as u8)
+        {
             return Err(StorageError::Corrupt);
         }
         Ok(Self { db, context })

@@ -120,12 +120,13 @@ pub struct Selector {
     Clone, Copy, Debug, Default, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize,
 )]
 #[serde(rename_all = "snake_case")]
+#[repr(u8)]
 pub enum Classification {
     #[default]
-    Public,
-    Internal,
-    Confidential,
-    Restricted,
+    Public = 0,
+    Internal = 1,
+    Confidential = 2,
+    Restricted = 3,
 }
 
 impl FromStr for Classification {

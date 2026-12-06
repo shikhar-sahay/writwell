@@ -390,3 +390,163 @@ pub(crate) fn change_one(affected: usize) -> Result<(), StorageError> {
         Err(StorageError::State)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Context, Database, Entries, ReviewAction};
+    use std::sync::Arc;
+    use writwell_contract::compile;
+    use writwell_core::{Classification, DataFlow, Selector};
+
+    fn fixture(approval: bool) -> (tempfile::TempDir, Authority) {
+        let path = tempfile::tempdir().unwrap();
+        let filename = path.path().join("isolated").join("test.sqlite");
+        let source = if approval {
+            include_bytes!("../../../contracts/examples/approved-update.yaml").as_slice()
+        } else {
+            include_bytes!("../../../contracts/examples/local-read.yaml").as_slice()
+        };
+        let ctx = Context {
+            contract: Arc::new(compile(source).unwrap()),
+            session: "fixture".parse().unwrap(),
+            configuration: [1; 32],
+            max_records: 64,
+            approval_seconds: 30,
+        };
+        let db = Database::initialize(&filename).unwrap();
+        (path, Authority::initialize(db, ctx, Timestamp(1)).unwrap())
+    }
+
+    fn tool(id: &str, approval: bool) -> Request {
+        Request {
+            id: id.parse().unwrap(),
+            selector: Selector {
+                server: "project-fs".parse().unwrap(),
+                tool: if approval {
+                    "edit_file"
+                } else {
+                    "read_text_file"
+                }
+                .parse()
+                .unwrap(),
+                action: if approval { "update" } else { "read" }.parse().unwrap(),
+                resource: "notes/overview.txt".parse().unwrap(),
+            },
+            flow: DataFlow::Local {
+                classification: Classification::Restricted,
+            },
+        }
+    }
+
+    fn input<'a>(request: &'a Request, arguments: &'a Value) -> Input<'a> {
+        Input {
+            request,
+            arguments,
+            exposed_tool: "fixture",
+            fingerprint: "1111111111111111111111111111111111111111111111111111111111111111",
+        }
+    }
+
+    #[test]
+    fn failed_consumption_journal_insert_rolls_back_budget_approval_and_intent() {
+        let (_path, mut authority) = fixture(true);
+        let request = tool("pending", true);
+        let arguments = json!({"path":"notes/overview.txt","content":"test only"});
+        assert!(matches!(
+            authority
+                .authorize(input(&request, &arguments), Timestamp(2))
+                .unwrap(),
+            Authorization::Pending { .. }
+        ));
+        let entry = authority
+            .show(Entries::Approvals, &request.id, Timestamp(2))
+            .unwrap();
+        authority
+            .review(
+                &request.id,
+                entry["digest"].as_str().unwrap(),
+                ReviewAction::Approve,
+                Timestamp(2),
+            )
+            .unwrap();
+        authority
+            .db
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_consumption
+            BEFORE INSERT ON main.approval_events WHEN NEW.state='consumed'
+            BEGIN SELECT RAISE(ABORT,'synthetic transaction failure'); END;",
+            )
+            .unwrap();
+        assert!(
+            authority
+                .authorize(input(&request, &arguments), Timestamp(3))
+                .is_err()
+        );
+        assert_eq!(authority.status(Timestamp(3)).unwrap()["consumed"], 0);
+        assert_eq!(
+            authority.status(Timestamp(3)).unwrap()["confidentiality"],
+            "public"
+        );
+        assert_eq!(
+            authority
+                .show(Entries::Approvals, &request.id, Timestamp(3))
+                .unwrap()["approval"],
+            "approved"
+        );
+        assert_eq!(
+            authority
+                .list(Entries::Executions, 0, Timestamp(3))
+                .unwrap()["entries"],
+            json!([])
+        );
+        authority
+            .db
+            .conn
+            .execute_batch("DROP TRIGGER fail_consumption")
+            .unwrap();
+        assert!(matches!(
+            authority
+                .authorize(input(&request, &arguments), Timestamp(4))
+                .unwrap(),
+            Authorization::Reserved(_)
+        ));
+    }
+
+    #[test]
+    fn failed_reconciliation_rolls_back_and_can_run_once_after_reopen() {
+        let (_path, mut authority) = fixture(false);
+        for (id, payload) in [("first", "one"), ("second", "two")] {
+            let request = tool(id, false);
+            assert!(matches!(
+                authority
+                    .authorize(input(&request, &json!({"value":payload})), Timestamp(2))
+                    .unwrap(),
+                Authorization::Reserved(_)
+            ));
+        }
+        authority
+            .db
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_recovery
+            BEFORE UPDATE ON main.requests WHEN OLD.id='second' AND NEW.phase='recovered_unknown'
+            BEGIN SELECT RAISE(ABORT,'synthetic reconciliation failure'); END;",
+            )
+            .unwrap();
+        assert!(authority.recover(Timestamp(3)).is_err());
+        let state = authority.status(Timestamp(3)).unwrap();
+        assert_eq!(state["incomplete"], 2);
+        assert_eq!(state["unknown"], 0);
+        assert_eq!(state["consumed"], 2);
+        authority
+            .db
+            .conn
+            .execute_batch("DROP TRIGGER fail_recovery")
+            .unwrap();
+        assert_eq!(authority.recover(Timestamp(4)).unwrap(), 2);
+        assert_eq!(authority.recover(Timestamp(4)).unwrap(), 0);
+        assert_eq!(authority.status(Timestamp(4)).unwrap()["unknown"], 2);
+    }
+}

@@ -99,8 +99,12 @@ impl Database {
                     .and_then(|n| n.to_str())
                     .ok_or(StorageError::UnsafePath)?
             ));
-            if companion.symlink_metadata().is_ok() {
-                open_private(&companion)?;
+            match companion.symlink_metadata() {
+                Ok(_) => {
+                    open_private(&companion)?;
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
             }
         }
         let conn = Connection::open_with_flags(
@@ -155,7 +159,7 @@ impl Database {
         }
         let integrity: String = self
             .conn
-            .query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
+            .query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))?;
         let has_broken_fk = self.conn.prepare("PRAGMA foreign_key_check")?.exists([])?;
         if integrity != "ok" || has_broken_fk {
             return Err(StorageError::Corrupt);
