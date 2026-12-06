@@ -1,59 +1,47 @@
 # System architecture
 
-M1 includes a CLI, validated core values, a contract compiler and pure evaluator, in-memory session state and the static workstation. The diagrams describe the planned mediated runtime.
+M2 mediates MCP 2026-07-28 tools over local stdio. The offline contract commands and static workstation continue to use the established project boundaries.
 
-## System context
+## Runtime and trust boundaries
 
 ```mermaid
 flowchart LR
-    Agent["MCP client"] -->|"stdio requests"| Boundary["Writwell mediation boundary"]
-    Boundary -->|"Authorized calls"| Tools["Configured upstreams"]
-    Operator -->|"Contract and decisions"| Boundary
-    Boundary -->|"Evidence export"| Verifier["Offline verifier"]
+    Agent["Untrusted MCP client"] -->|"stdio JSON-RPC"| Protocol["Bounded protocol validation"]
+    Operator["Trusted operator configuration"] --> Binding["Pinned tool binding + argument validation"]
+    Protocol --> Binding
+    Binding --> Eval["M1 contract evaluation"]
+    Eval --> Reserve["Atomic reservation in operator-bound session"]
+    Reserve --> Permit["Owned dispatch permit"]
+    Permit -->|"stdio JSON-RPC"| Upstream["Supervised upstream process"]
+    Upstream --> Result["Correlation + result validation"]
+    Result --> Agent
 ```
 
-## Planned components
+1. The CLI loads strict configuration and compiles the selected contract. The runtime creates one in-memory authorization session and pins each configured binding against the startup catalog of its supervised process.
+2. The protocol layer validates the wire envelope and per-request metadata. The registry resolves the exact gateway name and derives the trusted server, tool, action, resource and flow from a validated argument object.
+3. The runtime allocates a separate authorization identity and obtains explicit time from a trusted clock. It uses the M1 session API with the current revision. The successful atomic mutation is the **authorization linearization point**. It spends one slot and commits any confidentiality increase before dispatch.
+4. Only a successful reservation constructs the private, non-cloneable permit. It owns the exact normalized argument value, the reservation's request and session identity, contract digest and revision, and the upstream binding fingerprint and generation. The dispatch boundary checks session validity, revision, request ID, and upstream health and pin before consuming the permit.
+5. The transport makes one send attempt and correlates the response by generation and separate upstream request ID. The runtime validates the returned value before emitting success or a tool error. Timeout, unexpected responses and connection loss carry uncertainty and retain the reservation. There is no automatic retry or refund.
 
-```mermaid
-flowchart TB
-    UI["Operator workstation"] --> API["Local control plane"]
-    API --> Runtime["MCP runtime"]
-    Runtime --> Contract["Contract compiler and evaluator"]
-    Runtime --> Store["Transactional SQLite state"]
-    Runtime --> Evidence["Evidence writer"]
-    Verify["Offline replay and checker"] --> Contract
-    Verify --> Evidence
-```
+MCP statelessness applies to the protocol envelope. The process-bound Writwell authorization session is operator-owned, and the client cannot select it. The trusted clock anchors Unix time once at startup and advances it using monotonic elapsed time. Operational deadlines use Tokio's monotonic timer.
 
-## Request lifecycle
+Direct children use explicit executable paths, argument vectors, a configured working directory and allowlisted environment inheritance. Each child has piped stdin and stdout and a drained stderr pipe. The supervisor closes the input and waits for a short grace period, then force-terminates and reaps the direct child within the remaining deadline. It invalidates the process generation on protocol or transport failures. A cancellation of the current request or downstream EOF stops gateway work and runs cleanup. Descendant processes are outside this lifecycle.
 
-1. The runtime accepts a supported, bounded request over its client-facing transport. It maps it to the operator-assigned session and normalizes the registered tool identity, arguments and schema fingerprint.
-2. The shared evaluator produces a deterministic result over contract, request and state. A denial, validation failure or pending approval returns a typed result before any upstream call.
-3. The runtime uses a short write transaction to confirm the current contract and reservation inputs, consume an approval where applicable, reserve budget, and persist dispatch intent.
-4. The runtime sends the exact validated arguments and matches the upstream result. It records the decision and observed outcome separately. If the request may have been sent before a crash, the outcome is unknown and the runtime does not automatically retry it.
-5. The operator reads a scoped view of sessions and evidence. Offline verification and replay consume exported, versioned records.
+## Crate dependencies
 
-## Trust boundaries and sensitive interfaces
-
-MCP client input and upstream responses cross separate untrusted boundaries. The runtime controls which processes are launched and which requests cross each connection. Operator configuration, upstream executable identity, database permissions and signing keys are trusted according to the [threat model](../security/threat-model.md). The local control plane is a separate privileged boundary. UI state provides display and input, with authorization enforced by the control plane or runtime.
-
-Sensitive interfaces include contract activation, server configuration, request normalization, approval consumption, dispatch and receipt export. Writwell's decision covers the mediated request. Out-of-band actions and upstream side effects remain dependent on the deployment.
-
-## Crate boundaries
-
-| Crate | Introduction | Responsibility and planned direct internal dependencies |
+| Crate | Introduced | Responsibility and internal dependencies |
 | --- | --- | --- |
-| `writwell-cli` | M0 | Executable. Calls core and contract for offline commands. |
-| `writwell-core` | M1 | Shared identity and normalized request values. No internal dependency. |
-| `writwell-contract` | M1 | Parse, compile, evaluate and reserve budget in memory. Depends on core. |
-| `writwell-runtime` | M2 | Transport and authorization orchestration. Depends on core and contract, then storage and evidence as they ship. |
-| `writwell-storage` | M3 | Schema, transactions and durable state. Depends on core. |
-| `writwell-evidence` | M4 | Record construction and independent verification. Depends on core. Runtime and storage own persistence integration. |
-| `writwell-verification` | M4 | Replay and bounded evaluation. Depends on contract, evidence and core. |
-| `writwell-api` | M5 | Authenticated operator control plane. Depends on runtime and query-facing interfaces. |
+| `writwell-core` | M1 | Validated domain values and normalized requests. |
+| `writwell-contract` | M1 | Compilation, pure evaluation and in-memory session state. Uses core. |
+| `writwell-mcp` | M2 | Strict bounded JSON-RPC messages and stdio framing. Independent of policy. |
+| `writwell-runtime` | M2 | Trusted bindings and schema pins, process supervision, dispatch permits. Uses core, contract and MCP. |
+| `writwell-cli` | M0 | Operator entry points and stdio service. Uses core, contract and runtime. |
+| `writwell-storage` | Planned M3 | Durable state and transactions. |
+| `writwell-evidence`, `writwell-verification` | Planned M4 | Evidence, independent validation and shared-semantics replay. |
+| `writwell-api` | Planned M5 | Authenticated local operator control plane. |
 
-The implemented Rust dependency graph is CLI to contract and core, and contract to core. The core crate owns validated values. The contract crate owns deterministic policy and atomically reserves against the current revision under a per-session mutex. The CLI evaluates an initial snapshot with a caller-supplied time. Future runtime code will coordinate trusted tool bindings, persistence and evidence.
+The React workstation displays static implementation status. The [MCP integration specification](../specifications/mcp-integration.md) records the wire subset and [gateway configuration](../specifications/gateway-configuration.md) defines the operator inputs and boundary limits.
 
-## Persistence, concurrency and failures
+## Persistence and failure boundaries
 
-The M1 store retains identities and accepted requests within a single process and has no restart recovery. A policy decision, a live reservation and an execution outcome carry separate meanings. SQLite is the planned local authority for session revisions, approvals, reservations and dispatch intents. Use transactional compare-and-update and uniqueness constraints around mutable authority. Serialize competing mutations per session within short transactions, release database locks before upstream I/O, and reconcile unresolved intents on restart. Limits, migrations and busy behavior require integration tests. Failure before durable intent stops dispatch. Failure after possible send records uncertainty when storage recovers. Receipt finalization and dispatch have different failure modes, and the product must surface the difference.
+M2 reservations and request identities live in one process. Durable SQLite transactions and crash recovery remain M3. A policy verdict, atomic reservation, dispatch attempt and observed result carry different meanings. Once a send may have occurred, timeout or termination cannot establish whether the upstream performed side effects. Direct tool access, malicious executable behavior and upstream resource interpretation remain deployment risks. See the [threat model](../security/threat-model.md).

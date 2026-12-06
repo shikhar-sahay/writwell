@@ -21,9 +21,9 @@ Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M1 — Contract Compiler & Authorization Engine
-Offline contract compilation and policy evaluation are available.
-MCP mediation is planned for M2.";
+M2 — Real MCP Gateway
+The local stdio gateway enforces contracts for pinned MCP 2026-07-28 tools.
+Offline contract commands remain available.";
 
 fn main() -> ExitCode {
     match run() {

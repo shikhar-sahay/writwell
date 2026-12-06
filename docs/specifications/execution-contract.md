@@ -17,7 +17,7 @@ M1 implements the `writwell.aec/v1alpha1` subset below. Callers supply normalize
 
 Identifiers are case-sensitive ASCII labels with an alphanumeric first character. The remaining characters are letters, digits, underscore, dash or period. The limit is 64 bytes. The tool identifies a bound callable within its server, and the action identifies its operator-defined operation. Both must match independently.
 
-Resource labels are case-sensitive strings of at most 256 bytes using the same alphabet and slash as a separator. Empty, `.` and `..` segments are forbidden. The evaluator compares the label verbatim. The M2 tool binding will own interpretation of upstream inputs, path resolution and containment validation.
+Resource labels are case-sensitive strings of at most 256 bytes using the same alphabet and slash as a separator. Empty, `.` and `..` segments are forbidden. The evaluator compares the label verbatim. The M2 gateway binds the label to the same validated argument value that it dispatches. The upstream retains authority over path resolution and actual containment. See [gateway configuration](gateway-configuration.md).
 
 ## Parsing and semantic validation
 
@@ -47,7 +47,7 @@ The live reservation API takes the current revision, locks the session, checks i
 
 Reusing a reserved ID with the same normalized request returns a duplicate error. A different selector or different flow metadata under that ID returns a conflict. Both checks precede the revision check. Denials and pending approvals create no request ledger entry and consume no budget. A stale revision cannot mutate state. Explicit termination and the first expiry observed by a current-revision mutation attempt advance the revision, and both are terminal. Snapshot reads and pure evaluations never mutate a live session. Count, revision and expiry calculations use checked arithmetic.
 
-Callers supply a trusted time source and use one live store per session identity namespace. A session store has no durable state.
+The M2 gateway uses a monotonic elapsed runtime clock anchored to Unix time and binds one live in-memory session to the operator-configured process. Other callers supply a trusted time source and use one live store per session identity namespace. A session store has no durable state.
 
 ## Confidentiality
 

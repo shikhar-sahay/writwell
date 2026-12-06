@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("static operator workstation", () => {
-  it("renders its title and the implemented contract milestone", () => {
+  it("renders its title and the implemented gateway milestone", () => {
     const screen = renderToStaticMarkup(<App />);
 
     expect(screen).toContain("<h1>Autonomy, duly authorized.</h1>");
-    expect(screen).toContain("Current milestone · M1");
-    expect(screen).toContain("Contract Compiler &amp; Authorization Engine");
-    expect(screen).toContain("MCP mediation is planned for M2.");
+    expect(screen).toContain("Current milestone · M2");
+    expect(screen).toContain("Real MCP Gateway");
+    expect(screen).toContain("MCP 2026-07-28");
   });
 
   it("links keyboard navigation to the main landmark", () => {

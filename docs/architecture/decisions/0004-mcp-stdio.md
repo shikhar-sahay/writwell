@@ -1,6 +1,6 @@
 # ADR-0004 MCP stdio-first integration
 
-**Status** Accepted transport. Provisional protocol interoperability target.
+**Status** Accepted and verified for the M2 tools subset.
 
 ## Context
 
@@ -8,7 +8,7 @@ The first useful implementation should mediate one real MCP setup without networ
 
 ## Decision
 
-Begin with stdio on both legs and target MCP 2026-07-28. Validate the external client and server pairing in M2.
+Begin with stdio on both legs and target MCP 2026-07-28. The [M2 integration specification](../../specifications/mcp-integration.md) records the exact external client and server pairing.
 
 ## Alternatives
 

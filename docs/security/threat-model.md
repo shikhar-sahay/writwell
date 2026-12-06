@@ -1,20 +1,22 @@
 # Threat model
 
-M1 implements offline policy decisions and in-memory reservation controls over normalized requests. The scenario table describes the planned mediated deployment.
+M2 enforces policy before forwarding supported tool calls through the local stdio gateway. The scenario table includes both implemented controls and later design work.
 
-## M1 trust boundary
+## M2 trust boundary
 
-The evaluator matches caller-supplied server, tool, action and resource labels exactly. The caller maps the real operation to those labels, pins the exact arguments and supplies reliable explicit time. Resource labels establish no filesystem permissions or containment. M2 must validate tool bindings, upstream schemas and input normalization before routing calls.
+The downstream client is untrusted. The operator controls the gateway configuration, executable paths, parameters, working directories, environment inheritance, contract and binding pins. The gateway validates the wire request, derives exact policy labels from the pinned binding and forwards the same validated arguments only after atomic reservation. Upstream catalog and result messages are untrusted. The configured executable remains trusted to honor its reviewed semantics.
 
 Classification, destination and the local versus transfer distinction are trusted binding metadata. Local operations must keep data within the session trust boundary. The evaluator combines that metadata with monotonic session state, rejects unknown or insufficiently cleared destinations and applies policy flow denials. Unmodeled operations and incorrect classification can bypass the model. Semantic classification, host-level data-loss prevention and general information-flow tracking are outside its scope.
 
-A live reservation atomically spends one slot in one registered in-memory session. An observed expiry or explicit termination is irreversible in that store. Pending approvals never produce reservations, and challenges have no issuance or consumption path. The store has no recovery after restart. An earlier snapshot supports offline decisions at its stated revision. The CLI never routes a tool request.
+A live reservation atomically spends one slot in one registered in-memory session. An observed expiry or explicit termination is irreversible in that store. Pending approvals never produce reservations, and challenges have no issuance or consumption path. The store has no recovery after restart. An earlier snapshot supports offline decisions at its stated revision. The offline contract commands evaluate only. The stdio gateway is the runtime dispatch boundary.
+
+Schema identity covers the startup catalog for an established process. Pins cannot prove executable integrity or detect silent implementation drift. Dispatch failure, cancellation and timeout may follow a side effect, so reservations and confidentiality increases remain charged. Direct-child supervision does not constrain descendants or undo effects. Resource labels are lexical. Symlinks, junctions, aliases, case folding, races and actual path containment remain upstream and deployment responsibilities.
 
 ## Assets, actors and trust
 
 Assets include operator authority, normalized requests, session identity and budgets, approval state, upstream credentials, confidential tool inputs and outputs, and evidence integrity. Actors include the operator, an agent client controlled by external content, configured upstream processes, local users and investigators. Trusted components are the runtime code and its deployment, operator configuration, protected credential and signing key storage, and the verifier's independently supplied trust anchors. Treat requests, tool catalog data and tool responses as untrusted, even from a configured upstream.
 
-Trust boundaries are client to mediator, mediator to upstream, users to the local control plane, and evidence producer to verifier. See the [architecture](../architecture/overview.md) for the planned transaction boundary.
+Trust boundaries are client to mediator, mediator to upstream, users to the local control plane, and evidence producer to verifier. See the [architecture](../architecture/overview.md) for the live reservation boundary.
 
 | Scenario or surface | Planned control | Residual risk |
 | --- | --- | --- |

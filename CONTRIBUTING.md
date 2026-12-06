@@ -27,4 +27,14 @@ pnpm --dir frontend build
 node scripts/check-docs.mjs
 ```
 
+The MCP demonstration and gateway regressions also run on Windows and Linux. Use Node 24.23.0 for this test workspace. The existing workstation remains pinned to Node 22.
+
+```sh
+cargo build --locked -p writwell-cli
+pnpm --dir integration/mcp install --frozen-lockfile
+pnpm --dir integration/mcp test
+```
+
+The [README](README.md#run-the-real-gateway-demonstration) includes the PowerShell command for running the pinned Node 24 test with Node 22 installed.
+
 Submit coherent, reviewable commits with the relevant tests and documentation. State actual checks and blockers in the handoff. Use `git diff --check` before committing, and keep secrets, generated output, databases and private evidence out of Git. Keep dependency lockfiles under version control.

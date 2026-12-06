@@ -11,7 +11,8 @@
 - [Execution contract](specifications/execution-contract.md) defines the implemented M1 grammar, canonical identity, session behavior and decision semantics.
 - [Evidence](specifications/evidence.md) defines planned receipt encoding, signing and trust assumptions.
 - [Verification](specifications/verification.md) defines offline replay and bounded exploration.
-- [MCP integration](specifications/mcp-integration.md) defines the stdio target and interoperability test.
+- [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
+- [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
 
 ## Architecture
 
@@ -46,3 +47,4 @@
 - [Handoff index](engineering/handoffs/README.md) describes the archive format and lifecycle.
 - [WW-M0-01](engineering/handoffs/WW-M0-01.md) records the foundation and its verification.
 - [WW-M1-01](engineering/handoffs/WW-M1-01.md) records the compiler, evaluator and delivery verification.
+- [WW-M2-01](engineering/handoffs/WW-M2-01.md) records the real gateway and interoperability evidence.

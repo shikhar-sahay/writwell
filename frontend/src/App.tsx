@@ -25,13 +25,11 @@ export function App() {
         </div>
 
         <section aria-labelledby="milestone-title" className="milestone">
-          <p className="label milestone-label">Current milestone · M1</p>
-          <h2 id="milestone-title">
-            Contract Compiler &amp; Authorization Engine
-          </h2>
+          <p className="label milestone-label">Current milestone · M2</p>
+          <h2 id="milestone-title">Real MCP Gateway</h2>
           <p>
-            The CLI compiles contracts and evaluates policy offline. MCP
-            mediation is planned for M2.
+            The local stdio gateway enforces contracts for pinned MCP 2026-07-28
+            tools. This workstation displays implementation status.
           </p>
         </section>
       </main>

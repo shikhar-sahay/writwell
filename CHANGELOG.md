@@ -4,6 +4,11 @@
 
 ### Added
 
+- MCP 2026-07-28 stdio gateway with pinned tool schemas, strict argument validation and supervised upstream processes.
+- Atomic session authorization and owned dispatch permits for actual upstream calls.
+- Gateway configuration validation, live fingerprint inspection and stdio serving commands.
+- Locked official-SDK and independent filesystem interoperability checks for Windows and Linux CI.
+
 - Strict Agent Execution Contract compilation and domain-separated SHA-256 identity.
 - Deterministic exact-match decisions with deny precedence, classification clearance and request-bound approval challenges.
 - In-memory sessions with atomic budget reservations, revision checks, duplicate and conflict detection, and irreversible expiration.
@@ -17,6 +22,6 @@
 
 ### Changed
 
-- The static operator workstation now reports M1 capability status.
+- The static operator workstation now reports M2 gateway scope.
 
 - Migrated the workstation linter configuration to Biome's recommended preset and verified the owner-generated frontend lockfile.

@@ -2,20 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Milestone | M2 in progress |
-| Last task | WW-M1-01 Contract compiler and authorization engine |
+| Milestone | M2 verified locally |
+| Task | WW-M2-01 Real MCP Gateway |
 | Updated | 2026-12-07 IST |
 | Branch | `main` |
-| Authorized scope | Recover M0, implement and deliver M1. |
+| Authorized scope | Implement and deliver the M2 local stdio gateway. |
 
 ## Checkpoint
 
-M0 passed all local quality gates and was pushed at `d75baeeb4cdf4f4b5b258ff4fc829e0133864dca`. All hosted jobs passed. The checkout in `Documents/CS Work/writwell` is the configured GitHub repository. In the managed profile, use supported escalation for writes in that checkout and network operations.
+The configured checkout is `Documents/CS Work/writwell`. The M2 preflight verified clean synchronized `main` at `b207a24088e545c42f48b3aec2c112b37eb5ab47`, all 13 baseline gates, 33 Rust tests and two frontend tests. The managed profile uses supported escalation for checkout writes, network access and Git delivery.
 
-M1 implements bounded YAML compilation, a canonical SHA-256 identity, offline exact authorization, an in-memory session registry, atomic reservations, confidentiality and approval challenges. The CLI and static workstation report the implemented scope. All 13 workspace quality commands passed, with 33 Rust tests and two frontend tests, zero failures and zero skips.
-
-See the [M1 handoff](docs/engineering/handoffs/WW-M1-01.md) and the [execution contract specification](docs/specifications/execution-contract.md).
+M2 separates bounded modern MCP framing from runtime orchestration, startup schema pins, one application-level authorization session and a protected dispatch path. The official SDK demonstration observed one allowed upstream invocation and no additional invocation after denial. The independent filesystem reference server also passed. All 13 baseline gates and the frozen MCP integration suite passed with 46 Rust tests, two frontend tests and 14 interoperability and adversarial checks. See the [handoff](docs/engineering/handoffs/WW-M2-01.md) for design and verification details.
 
 ## Next task
 
-**WW-M2-01** is active. Preflight verified clean synchronized main at b207a24, all 13 M1 gates and 33 Rust plus two frontend tests. The modern JSON-RPC layer, subprocess supervisor, schema pinning and permit-gated reservation path are implemented. CLI and official-SDK interoperability verification are next. The [MCP specification](docs/specifications/mcp-integration.md) lists its interoperability exit criteria.
+After M2 delivery, stop. If separately authorized, begin **WW-M3-01** for durable sessions, budgets and authenticated, one-use approvals.
