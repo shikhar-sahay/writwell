@@ -1,0 +1,93 @@
+use std::{
+    ffi::OsString,
+    io::{self, Write},
+    path::Path,
+    process::ExitCode,
+};
+use writwell_runtime::{config::Config, inspect, serve};
+
+const HELP: &str = "Run the MCP 2026-07-28 tools gateway on stdio.
+
+Usage:
+  writwell gateway validate --config <path>
+  writwell gateway inspect --config <path>
+  writwell gateway serve --config <path>
+
+validate checks local configuration and contract without starting processes.
+inspect starts operator-configured processes to discover candidate fingerprints.
+serve reserves authorized budget before forwarding approved tool calls.";
+
+pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        writeln!(io::stdout().lock(), "{HELP}")?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let [command, flag, path] = args.as_slice() else {
+        return usage();
+    };
+    let Some(command @ ("validate" | "inspect" | "serve")) = command.to_str() else {
+        return usage();
+    };
+    if flag != "--config" {
+        return usage();
+    }
+    let config = match Config::load(Path::new(path)) {
+        Ok(config) => config,
+        Err(error) => {
+            writeln!(
+                io::stderr().lock(),
+                "writwell gateway configuration: {error}"
+            )?;
+            return Ok(ExitCode::from(3));
+        }
+    };
+    if command == "validate" {
+        writeln!(
+            io::stdout().lock(),
+            "Valid gateway configuration. Session {}. Bindings {}. Contract {}. Upstream verification pending.",
+            config.session_id(),
+            config.binding_count(),
+            config.contract().digest()
+        )?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let result = if command == "inspect" {
+        match runtime.block_on(inspect(&config)) {
+            Ok(candidates) => {
+                let mut output = io::stdout().lock();
+                serde_json::to_writer_pretty(&mut output, &candidates).map_err(io::Error::other)?;
+                writeln!(output)?;
+                Ok(())
+            }
+            Err(error) => Err(error),
+        }
+    } else {
+        runtime.block_on(serve(
+            config,
+            tokio::io::BufReader::new(tokio::io::stdin()),
+            tokio::io::stdout(),
+        ))
+    };
+    // A disconnected or idle console can leave the stdio read worker blocked.
+    // The gateway has already closed and reaped its upstreams at this point.
+    runtime.shutdown_background();
+    match result {
+        Ok(()) => Ok(ExitCode::SUCCESS),
+        Err(error) => {
+            writeln!(io::stderr().lock(), "writwell gateway: {error}")?;
+            Ok(ExitCode::FAILURE)
+        }
+    }
+}
+
+fn usage() -> io::Result<ExitCode> {
+    writeln!(
+        io::stderr().lock(),
+        "writwell gateway: invalid arguments. See writwell gateway --help."
+    )?;
+    Ok(ExitCode::from(2))
+}

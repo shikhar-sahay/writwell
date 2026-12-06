@@ -1,4 +1,5 @@
 mod contract;
+mod gateway;
 
 use std::env;
 use std::ffi::OsStr;
@@ -14,6 +15,7 @@ Usage: writwell [OPTIONS | COMMAND]
 Commands:
   status          Display the current development milestone
   contract        Validate, inspect, digest or evaluate a contract
+  gateway         Validate, inspect or serve an MCP stdio gateway
 
 Options:
   -h, --help      Print help
@@ -38,6 +40,9 @@ fn run() -> io::Result<ExitCode> {
     let argument = args.next();
     if argument.as_deref() == Some(OsStr::new("contract")) {
         return contract::run(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("gateway")) {
+        return gateway::run(args.collect());
     }
     if args.next().is_some() {
         return usage_error("expected a single option or command");

@@ -823,8 +823,10 @@ version = "0.1.0-dev.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tokio",
  "writwell-contract",
  "writwell-core",
+ "writwell-runtime",
 ]
 
 [[package]]
