@@ -348,3 +348,19 @@ test("live session expiry rejects dispatch", { timeout: 20_000 }, async (t) => {
   peer.child.stdin.end();
   assert.deepEqual(await peer.exited, [0, null]);
 });
+
+test("a duplicate upstream response cannot satisfy another request", { timeout: 20_000 }, async (t) => {
+  const fixture = setup(t, { wire: true, mode: "duplicate-response" });
+  const peer = raw(t, fixture);
+  const invoke = (id, path) => peer.send(request(id, "tools/call", { name: "write_note", arguments: { path, value: "x" } }));
+  invoke("one", "allowed.txt");
+  assert.equal((await peer.next()).id, "one");
+  invoke("two", "second.txt");
+  const second = await peer.next();
+  assert.equal(second.id, "two");
+  assert.equal(second.error.code, -32034);
+  assert.equal(fixture.invocations().length, 1);
+  peer.child.stdin.end();
+  assert.deepEqual(await peer.exited, [0, null]);
+  await assertReaped(fixture);
+});

@@ -127,6 +127,26 @@ pub fn parse_client(frame: &[u8]) -> Result<Incoming, RpcError> {
                 .iter()
                 .all(|key| info.get(key).is_some_and(Value::is_string))
         })
+        || meta
+            .get("progressToken")
+            .is_some_and(|token| !token.is_string() && !token.is_number())
+        || meta
+            .get("io.modelcontextprotocol/logLevel")
+            .is_some_and(|level| {
+                !matches!(
+                    level.as_str(),
+                    Some(
+                        "debug"
+                            | "info"
+                            | "notice"
+                            | "warning"
+                            | "error"
+                            | "critical"
+                            | "alert"
+                            | "emergency"
+                    )
+                )
+            })
     {
         return Err(bad_params());
     }

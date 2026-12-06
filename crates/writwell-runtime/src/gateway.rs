@@ -369,6 +369,12 @@ impl Gateway {
             let _ = process.shutdown().await;
             return Err(Fault::new(-32034, "Upstream unavailable"));
         }
+        if !process.fits_request(&call) {
+            return Err(Fault::new(
+                -32602,
+                "Normalized tool request exceeds byte limit",
+            ));
+        }
         let trace = Trace {
             sender: self.diagnostics.as_ref(),
             session: &self.session_id,
@@ -423,7 +429,14 @@ impl Gateway {
             return Err(Fault::new(-32034, "Upstream unavailable"));
         }
         trace.write("dispatch_attempted", None, reserved);
-        match process.dispatch(permit).await {
+        let mut guard = DispatchTrace {
+            trace: &trace,
+            reserved,
+            finished: false,
+        };
+        let dispatched = process.dispatch(permit).await;
+        guard.finished = true;
+        match dispatched {
             Ok(raw) => match binding.checked_result(raw) {
                 Some(result) => {
                     let stage = if result.get("isError") == Some(&json!(true)) {
@@ -525,6 +538,24 @@ fn diagnostics(logging: Logging) -> Option<mpsc::SyncSender<Value>> {
     Some(sender)
 }
 
+struct DispatchTrace<'a> {
+    trace: &'a Trace<'a>,
+    reserved: Option<u32>,
+    finished: bool,
+}
+
+impl Drop for DispatchTrace<'_> {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.trace.write(
+                "cancelled_or_disconnected_execution_unknown",
+                None,
+                self.reserved,
+            );
+        }
+    }
+}
+
 struct Trace<'a> {
     sender: Option<&'a mpsc::SyncSender<Value>>,
     session: &'a SessionId,
@@ -543,6 +574,75 @@ impl Trace<'_> {
                 "session_id":self.session,"contract_digest":self.digest,"generation":self.generation,
                 "reason":reason,"reserved_dispatches":reserved,
             }));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use writwell_contract::compile;
+    use writwell_core::{Classification, DataFlow, Request, Selector};
+
+    const POLICY: &[u8] = include_bytes!("../../../contracts/examples/local-read.yaml");
+
+    fn session() -> Arc<Session> {
+        SessionStore::new(NonZeroUsize::MIN)
+            .create(
+                Arc::new(compile(POLICY).unwrap()),
+                "tests".parse().unwrap(),
+                Timestamp(10),
+            )
+            .unwrap()
+    }
+
+    fn call(resource: &str) -> CheckedCall {
+        CheckedCall {
+            request: Request {
+                id: "internal-1".parse().unwrap(),
+                selector: Selector {
+                    server: "project-fs".parse().unwrap(),
+                    tool: "read_text_file".parse().unwrap(),
+                    action: "read".parse().unwrap(),
+                    resource: resource.parse().unwrap(),
+                },
+                flow: DataFlow::Local {
+                    classification: Classification::Internal,
+                },
+            },
+            generation: 2,
+            fingerprint: "test".into(),
+            arguments: json!({"path": resource}),
+        }
+    }
+
+    #[test]
+    fn matching_reservation_is_the_only_source_of_a_permit() {
+        let session = session();
+        let Err((_, reason)) = Permit::issue(&session, call("notes/private.txt"), Timestamp(10))
+        else {
+            panic!("explicit denial produced a permit");
+        };
+        assert_eq!(reason, Some(ReasonCode::ExplicitDeny));
+        let permit = Permit::issue(&session, call("notes/overview.txt"), Timestamp(11)).unwrap();
+        assert_eq!(permit.reservation.session_revision, 1);
+        assert_eq!(permit.reservation.request_id, permit.call.request.id);
+        assert_eq!(
+            permit.into_call().arguments,
+            json!({"path":"notes/overview.txt"})
+        );
+        assert!(Permit::issue(&session, call("notes/overview.txt"), Timestamp(12)).is_err());
+        assert_eq!(session.snapshot().unwrap().reserved_dispatches(), 1);
+    }
+
+    #[test]
+    fn terminated_or_expired_session_cannot_issue_a_permit() {
+        let terminated = session();
+        terminated.terminate(0, Timestamp(11)).unwrap();
+        let expired = session();
+        for test in [&terminated, &expired] {
+            assert!(Permit::issue(test, call("notes/overview.txt"), Timestamp(3610)).is_err());
+            assert_eq!(test.snapshot().unwrap().reserved_dispatches(), 0);
         }
     }
 }

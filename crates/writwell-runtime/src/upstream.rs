@@ -148,16 +148,20 @@ impl Upstream {
         Ok(())
     }
 
+    pub(crate) fn fits_request(&self, call: &crate::schema::CheckedCall) -> bool {
+        let params = tool_params(&call.request.selector.tool, call.arguments.clone());
+        // Use the largest upstream ID so a later counter value cannot push the same payload over the limit.
+        let message = upstream_request(u64::MAX, "tools/call", params);
+        serde_json::to_vec(&message).is_ok_and(|bytes| bytes.len() <= self.limits.request_bytes)
+    }
+
     pub(crate) async fn dispatch(
         &mut self,
         permit: crate::gateway::Permit,
     ) -> Result<Object, UpstreamError> {
         let call = permit.into_call();
         self.check_binding(&call)?;
-        let params = Object::from_iter([
-            ("name".into(), json!(call.request.selector.tool)),
-            ("arguments".into(), call.arguments),
-        ]);
+        let params = tool_params(&call.request.selector.tool, call.arguments);
         self.exchange("tools/call", params).await
     }
 
@@ -209,7 +213,7 @@ impl Upstream {
                 return Err(UpstreamError::Protocol);
             }
             for definition in page_tools {
-                let Value::Object(definition) = definition else {
+                let Value::Object(mut definition) = definition else {
                     return Err(UpstreamError::Protocol);
                 };
                 let name = definition
@@ -231,14 +235,15 @@ impl Upstream {
                 {
                     return Err(UpstreamError::Protocol);
                 }
+                definition.retain(|key, _| {
+                    matches!(key.as_str(), "name" | "inputSchema" | "outputSchema")
+                });
                 tools.push(definition);
             }
             cursor = match page.remove("nextCursor") {
                 None => return Ok(tools),
                 Some(Value::String(value))
-                    if !value.is_empty()
-                        && value.len() <= 256
-                        && seen_cursors.insert(value.clone()) =>
+                    if value.len() <= 256 && seen_cursors.insert(value.clone()) =>
                 {
                     Some(value)
                 }
@@ -259,7 +264,7 @@ impl Upstream {
         let message = upstream_request(id, method, params);
         let stdin = self.stdin.as_mut().ok_or(UpstreamError::Exited)?;
         let exchange = async {
-            write_frame(stdin, &message, self.limits.response_bytes)
+            write_frame(stdin, &message, self.limits.request_bytes)
                 .await
                 .map_err(|_| UpstreamError::Transport)?;
             let frame = self.frames.recv().await.ok_or(UpstreamError::Exited)??;
@@ -305,6 +310,13 @@ impl Upstream {
         self.stderr_task.abort();
         result
     }
+}
+
+fn tool_params(tool: &writwell_core::ToolId, arguments: Value) -> Object {
+    Object::from_iter([
+        ("name".into(), json!(tool)),
+        ("arguments".into(), arguments),
+    ])
 }
 
 impl Drop for Upstream {

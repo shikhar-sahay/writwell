@@ -18,10 +18,11 @@ for await (const line of createInterface({ input: process.stdin })) {
       complete(request, { supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, cacheScope: "private", ttlMs: 0 });
       break;
     case "tools/list": {
-      const tools = request.params.cursor
+      const hasCursor = Object.hasOwn(request.params, "cursor");
+      const tools = hasCursor
         ? [{ name: "write_file", inputSchema }]
         : [{ name: "unbound_tool", inputSchema }];
-      const nextCursor = !request.params.cursor || mode === "loop" ? "page-two" : undefined;
+      const nextCursor = !hasCursor || mode === "loop" ? "" : undefined;
       complete(request, { tools, nextCursor, cacheScope: "private", ttlMs: 0 });
       break;
     }
@@ -29,6 +30,9 @@ for await (const line of createInterface({ input: process.stdin })) {
       appendFileSync("invocations.jsonl", JSON.stringify(request.params.arguments) + "\n");
       if (mode === "wrong-id") {
         complete({ id: request.id + 1 }, { content: [] });
+      } else if (mode === "duplicate-response") {
+        const reply = JSON.stringify(envelope(request, { result: { resultType: "complete", content: [] } }));
+        process.stdout.write(reply + "\n" + reply + "\n");
       } else if (mode === "malformed") {
         process.stdout.write("{invalid\n");
       } else if (mode === "closed-stdout") {
