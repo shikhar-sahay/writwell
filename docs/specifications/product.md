@@ -19,7 +19,7 @@ An Agent Execution Contract (AEC) is a versioned policy artifact. An operator se
 | Replay | Comparing two revisions identifies the first differing decision or pre-dispatch state transition and marks any unsupported suffix. |
 | Invariants | The verifier returns a bounded result with its limits or a concrete abstract counterexample trace. |
 
-M0 delivered documentation and developer scaffolding. M1 adds strict compilation, offline deterministic evaluation and in-memory controls over a typed request projection. The MVP is local, uses stdio mediation and finite, typed constraints, and requires no model service. Host confinement, arbitrary MCP transports and methods, semantic prompt-injection detection, and general-purpose data provenance are outside MVP scope.
+M0 delivered documentation and developer scaffolding. M1 added strict compilation, offline deterministic evaluation and in-memory controls over a typed request projection. M2 mediates a restricted MCP tools surface over local stdio and enforces atomic reservations before upstream dispatch. The MVP is local, uses stdio mediation and finite, typed constraints, and requires no model service. Host confinement, arbitrary MCP transports and methods, semantic prompt-injection detection, and general-purpose data provenance are outside MVP scope.
 
 ## Terminology
 
