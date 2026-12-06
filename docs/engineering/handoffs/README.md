@@ -1,0 +1,5 @@
+# Engineering handoffs
+
+Archive a handoff after completing a significant task or before transferring unfinished work to another session. Record identifier and scope, starting state, changes and decisions, key files, verification, limitations, open decisions, implementation commit references and the next recommended task. Use actual evidence and make missing checks explicit. Keep secrets, raw conversations and private runtime data outside the archive.
+
+- [WW-M0-01 foundation](WW-M0-01.md)
