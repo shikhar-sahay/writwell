@@ -10,6 +10,7 @@ Supply an operator-controlled JSON file to `writwell gateway validate|inspect|se
 | `upstreams` | One to eight configured upstreams. Each has an `id`, `executable`, `args`, `working_directory` and `inherit_environment`. |
 | `bindings` | One to 64 bindings, each with `name`, `server`, `tool`, `action`, `resource_argument`, `flow` and `fingerprint`. |
 | `limits` | Required bounded runtime settings below. |
+| `security` | Required for serving. Versioned durable state, operator and recovery settings below. |
 | `logging` | `off` or `outcomes`. Outcomes produces bounded, best-effort JSON diagnostics on stderr without arguments, results or child stderr. |
 
 An upstream executable and working directory must be absolute and resolve to an existing file and directory. Windows requires a resolved `.exe` file. The gateway invokes the configured executable directly with an explicit vector of up to 32 arguments, each at most 2,048 bytes. Child environment inheritance is cleared and only explicitly named variables are copied. The list permits up to 32 ASCII name entries. Launching a configured process trusts that executable's code, behavior, and operating-system authority.
@@ -29,6 +30,24 @@ A binding's `name` is the exact gateway-visible tool name. `server` references a
 | `request_ms` | 50–60,000 milliseconds for an upstream exchange or downstream response write. |
 | `shutdown_ms` | 50–5,000 milliseconds per child, including a short EOF grace period and forced termination if needed. |
 | `max_in_flight` | Must be 1. The gateway is serial across upstreams. |
+
+## Durable security
+
+A live configuration includes a `security` object. Offline validation and upstream fingerprint inspection can also read earlier configuration files. Live serving requires the following fields.
+
+| Field | Semantics |
+| --- | --- |
+| `version` | `writwell.security/v1alpha1`. |
+| `database` | Explicit `.sqlite` path. Relative paths resolve from the gateway configuration directory. |
+| `credential` | Explicit `.credential` path in the same managed private state directory. |
+| `endpoint` | IPv4 loopback address `127.0.0.1:<port>`. Port 0 binds an available port and writes the operator address to the state directory. |
+| `approval_seconds` | Challenge lifetime of 1–300 seconds, capped by session expiry. |
+| `max_records` | 32–50,000 request records per database. Reaching the limit prevents new authorization records. |
+| `resume` | `require_existing`. Serving never creates or replaces the database. |
+| `durability` | `wal_full`. |
+| `recovery` | `mark_unknown`. |
+
+Initialize the database with `writwell storage init --config <path>`, which creates a new dedicated private directory. Initialize the operator with `writwell operator --config <path> init` before launching the gateway. The configured contract lifetime begins at storage initialization. Use distinct directories for separate security contexts. See [durable authorization](durable-authorization.md) and [approval authority](approval-authority.md).
 
 ## Enrollment and fingerprinting
 

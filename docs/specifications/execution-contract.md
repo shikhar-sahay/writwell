@@ -37,7 +37,7 @@ Evaluation consumes a compiled contract, a typed request, a session snapshot and
 4. The session must have budget left.
 5. An approval rule yields `approval_required` and a bound challenge. An eligible request without an approval rule yields `allow`.
 
-A challenge binds the contract digest, session ID, complete normalized M1 request including its identity and flow metadata, exact approval rule, session revision and expiration. Expiration is the earlier of session expiry and 300 seconds after evaluation. The challenge has no grant or consumption path. A later revision, different request, different session or different contract changes the binding. M3 will add authenticated issuance, consumption and durable context including the runtime's exact arguments and schema fingerprint.
+A challenge binds the contract digest, session ID, complete normalized M1 request including its identity and flow metadata, exact approval rule, session revision and expiration. Expiration is the earlier of session expiry and 300 seconds after evaluation. The pure decision describes the challenge. The M3 gateway separately persists the original request identity, exact argument digest and schema pin. See [approval authority](approval-authority.md) for authenticated approval and transactional consumption.
 
 ## Session state
 
@@ -47,7 +47,7 @@ The live reservation API takes the current revision, locks the session, checks i
 
 Reusing a reserved ID with the same normalized request returns a duplicate error. A different selector or different flow metadata under that ID returns a conflict. Both checks precede the revision check. Denials and pending approvals create no request ledger entry and consume no budget. A stale revision cannot mutate state. Explicit termination and the first expiry observed by a current-revision mutation attempt advance the revision, and both are terminal. Snapshot reads and pure evaluations never mutate a live session. Count, revision and expiry calculations use checked arithmetic.
 
-The M2 gateway uses a monotonic elapsed runtime clock anchored to Unix time and binds one live in-memory session to the operator-configured process. Other callers supply a trusted time source and use one live store per session identity namespace. A session store has no durable state.
+The gateway uses the same evaluator with a versioned SQLite session snapshot, a persisted time high-water mark and exclusive ownership. The in-memory session store remains available for offline callers and tests. See [durable authorization](durable-authorization.md).
 
 ## Confidentiality
 

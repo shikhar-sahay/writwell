@@ -8,7 +8,7 @@ Session authority must survive restart and coordinate concurrent consumption whi
 
 ## Decision
 
-Use SQLite for durable local state and avoid a network service dependency. Choose migration and journal configuration in M3.
+Use SQLite for durable local state and avoid a network service dependency. M3 uses bundled SQLite with WAL, `synchronous=FULL`, schema integrity checks and an exclusive sidecar OS lock. See [durable authorization](../../specifications/durable-authorization.md).
 
 ## Alternatives
 

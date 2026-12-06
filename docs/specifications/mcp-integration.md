@@ -15,19 +15,19 @@ MCP has no connection-level protocol session in this revision. Each request incl
 
 Writwell supports this modern revision without a handshake or automatic fallback. Legacy initialization, the removed `ping` method, subscriptions, prompts, resources, arbitrary extensions and server-initiated requests are outside the surface. Unsupported requests receive method-not-found. The gateway rejects `inputResponses` and `requestState` before authorization. An upstream `input_required` response triggers a bounded error and disables that process. The tool may already have had effects, and there is no automatic continuation or retransmission.
 
-The **Writwell authorization session** is an application-level context set in trusted operator configuration. It owns the contract digest, expiry, revision, budget, reservation ledger and confidentiality state. One gateway process owns one such context. No downstream metadata or transport ID can select or reset it. Restart loses the in-memory state.
+The **Writwell authorization session** is an application-level context set in trusted operator configuration. It owns the contract digest, expiry, revision, budget, reservation ledger and confidentiality state. One gateway process owns one such context. No downstream metadata or transport ID can select or reset it. M3 restores this authorization state from the operator-initialized SQLite database after ownership and identity verification.
 
 ## Framing and correlation
 
 Each UTF-8 JSON-RPC message occupies one newline-delimited frame. Carriage return before newline is accepted. Byte caps apply while reading and before writing. JSON rejects duplicate decoded keys at every depth, and additionally bounds decoded depth at 32 and nodes at 32,768. A syntactically malformed frame gets a parse error. An oversized or unterminated frame closes the connection. Protocol stdout is reserved for JSON-RPC, and diagnostics use stderr.
 
-Downstream IDs are bounded strings or integers. Writwell generates a distinct authorization ID and a separate increasing numeric upstream ID per process generation. A single call can run at a time. Overlapping requests with different IDs receive busy, and the gateway closes after a duplicate active ID or more than 16 overlapping frames. Completed transport IDs can be reused. Earlier upstream IDs, unsolicited messages and mismatched responses fail the health or correlation checks. These controls do not imply exactly-once execution or general downstream replay protection.
+Downstream IDs are bounded strings or integers. Writwell generates a distinct authorization ID and a separate increasing numeric upstream ID per process generation. A single call can run at a time. Overlapping requests with different IDs receive busy, and the gateway closes after a duplicate active ID or more than 16 overlapping frames. Completed transport IDs can be reused. An exact request that has already reserved durable execution remains blocked regardless of a new transport ID. Earlier upstream IDs, unsolicited messages and mismatched responses fail the health or correlation checks. These controls do not imply exactly-once execution or general downstream replay protection.
 
 ## Upstream catalog and tool results
 
 Writwell discovers each configured server and follows the opaque `nextCursor` values, including the empty string. Repeated cursors, duplicate names, failed discovery, malformed pages and configured limit violations close startup. Only configured tools with reviewed matching fingerprints and supported schemas are exposed. Startup pins the tool definition to that supervised process generation. Live catalog updates and automatic process replacement are outside M2. A process failure invalidates its generation.
 
-Successful results carry validated text content and optional structured data. If an output schema is configured through the pinned tool definition, successful structured data must exist and validate against it. Tool errors retain the `isError` result form with a generic message. Upstream status metadata and unmodeled content blocks are excluded. Unrecognized results trigger a protocol failure and carry an unknown execution outcome when dispatch may have occurred.
+Successful results carry validated text content and optional structured data. The gateway commits the observed execution status before returning the result. If an output schema is configured through the pinned tool definition, successful structured data must exist and validate against it. Tool errors retain the `isError` result form with a generic message. Upstream status metadata and unmodeled content blocks are excluded. Unrecognized results trigger a protocol failure and carry an unknown execution outcome when dispatch may have occurred.
 
 | JSON-RPC code | Meaning |
 | --- | --- |
@@ -38,12 +38,14 @@ Successful results carry validated text content and optional structured data. If
 | -32603 | Gateway internal request identity failure |
 | -32022 | Unsupported protocol revision, with the supported versions |
 | -32030 | Policy denied the call |
-| -32031 | Approval required |
+| -32031 | Approval required, with an opaque `data.challenge` and `data.expires_at` |
 | -32032 | Session inactive or state unavailable |
 | -32033 | Session budget exhausted |
 | -32034 | Upstream unavailable before dispatch |
 | -32035 | Outcome unavailable after possible dispatch, with `data.outcome` set to `execution_unknown` |
 | -32036 | Gateway busy |
+
+An operator can approve a pending challenge through the [separate authenticated operator protocol](approval-authority.md). The client resubmits the exact call after approval. The gateway derives matching authority from durable state without using client approval metadata or MCP continuations.
 
 See the [gateway configuration](gateway-configuration.md) for limits and fingerprint provisioning, and the [architecture](../architecture/overview.md) for the authorization boundary.
 
