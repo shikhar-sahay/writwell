@@ -220,3 +220,46 @@ fn fails_closed_for_adversarial_yaml() {
         ValidationCode::InvalidUtf8
     );
 }
+
+#[test]
+fn every_ordering_of_independent_rules_has_the_same_identity() {
+    let rules = [
+        "notes/overview.txt",
+        "notes/agenda.txt",
+        "notes/archive.txt",
+    ]
+    .map(|resource| {
+        format!(
+            "  - {{server: project-fs, tool: read_text_file, action: read, resource: {resource}}}\n"
+        )
+    });
+    let (prefix, policy) = READ.split_once("permissions:\n").unwrap();
+    let (_, rest) = policy.split_once("denials:").unwrap();
+    let mut reference = None;
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        let stanza = order.map(|index| rules[index].as_str()).concat();
+        let source = format!("{prefix}permissions:\n{stanza}denials:{rest}");
+        let compiled = compile(source.as_bytes()).unwrap();
+        assert_eq!(
+            *reference.get_or_insert(compiled.digest()),
+            compiled.digest()
+        );
+    }
+}
+
+#[test]
+fn bounds_yaml_node_count_even_below_the_byte_limit() {
+    let text = format!("{}\nprobe: [{}0]", READ, "0,".repeat(8_192));
+    assert!(text.len() < MAX_CONTRACT_BYTES);
+    assert_eq!(
+        compile(text.as_bytes()).unwrap_err().code,
+        ValidationCode::InputLimit
+    );
+}

@@ -192,3 +192,27 @@ fn rejects_prohibited_or_unregistered_transfers_before_approval() {
         );
     }
 }
+
+#[test]
+fn challenge_binds_flow_metadata_and_handles_maximum_timestamp() {
+    let contract = compile(UPDATE.as_bytes()).unwrap();
+    let near_limit = Timestamp(u64::MAX - 3_600);
+    let session =
+        SessionSnapshot::initial(&contract, "near-limit".parse().unwrap(), near_limit).unwrap();
+    let at = Timestamp(u64::MAX - 1);
+    let mut request = request("edit_file", "update");
+    let local = evaluate(&contract, &session, &request, at);
+    assert_eq!(local.challenge().unwrap().expires_at, Timestamp(u64::MAX));
+
+    request.flow = DataFlow::Transfer {
+        classification: Classification::Internal,
+        destination: "review-note".parse().unwrap(),
+    };
+    let transfer = evaluate(&contract, &session, &request, at);
+    assert_ne!(local.challenge().unwrap(), transfer.challenge().unwrap());
+    assert_eq!(transfer.challenge().unwrap().request, request);
+    assert_eq!(
+        evaluate(&contract, &session, &request, Timestamp(u64::MAX)).reason(),
+        ReasonCode::SessionExpired
+    );
+}

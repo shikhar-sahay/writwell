@@ -209,6 +209,7 @@ impl Session {
             return Err(SessionError::StaleRevision);
         }
 
+        observe_expiration(&mut state.snapshot, at)?;
         let decision = evaluate(&self.contract, &state.snapshot, request, at);
         if decision.verdict() != Verdict::Allow {
             return Ok(ReservationOutcome::Rejected(decision));
@@ -246,6 +247,7 @@ impl Session {
         if snapshot.revision != expected_revision {
             return Err(SessionError::StaleRevision);
         }
+        observe_expiration(snapshot, at)?;
         if let Some(reason) = inactive_reason(snapshot, at) {
             return Err(SessionError::Inactive(reason));
         }
@@ -260,6 +262,17 @@ impl Session {
             .lock()
             .map_err(|_| SessionError::StateUnavailable)
     }
+}
+
+fn observe_expiration(snapshot: &mut SessionSnapshot, at: Timestamp) -> Result<(), SessionError> {
+    if snapshot.terminated_at.is_none()
+        && snapshot.as_of < snapshot.expires_at
+        && at >= snapshot.expires_at
+    {
+        snapshot.revision = next_revision(snapshot)?;
+        snapshot.as_of = snapshot.expires_at;
+    }
+    Ok(())
 }
 
 fn next_revision(snapshot: &SessionSnapshot) -> Result<u64, SessionError> {

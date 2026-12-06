@@ -160,10 +160,10 @@ pub(crate) fn effective_classification(
 pub(crate) fn inactive_reason(state: &SessionSnapshot, at: Timestamp) -> Option<ReasonCode> {
     if state.terminated_at.is_some() {
         Some(ReasonCode::SessionTerminated)
+    } else if state.as_of >= state.expires_at || at >= state.expires_at {
+        Some(ReasonCode::SessionExpired)
     } else if at < state.as_of {
         Some(ReasonCode::EvaluationTimeBeforeState)
-    } else if at >= state.expires_at {
-        Some(ReasonCode::SessionExpired)
     } else {
         None
     }

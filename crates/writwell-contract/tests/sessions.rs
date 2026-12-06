@@ -133,11 +133,22 @@ fn expiration_termination_and_clock_rollback_preserve_state() {
         expired.reserve(&read("request"), 0, at).unwrap(),
         ReasonCode::SessionExpired,
     );
+    let after_expiry = expired.snapshot().unwrap();
+    assert_eq!(after_expiry.revision(), 1);
+    assert_eq!(after_expiry.reserved_dispatches(), 0);
+    assert_eq!(after_expiry.confidentiality(), before.confidentiality());
+    assert_eq!(expired.terminate(0, at), Err(SessionError::StaleRevision));
     assert_eq!(
-        expired.terminate(0, at),
+        expired.terminate(1, at),
         Err(SessionError::Inactive(ReasonCode::SessionExpired))
     );
-    assert_eq!(expired.snapshot().unwrap(), before);
+    assert_denied(
+        expired
+            .reserve(&read("earlier"), 1, Timestamp(at.0 - 1))
+            .unwrap(),
+        ReasonCode::SessionExpired,
+    );
+    assert_eq!(expired.snapshot().unwrap(), after_expiry);
 
     let session = start(READ);
     session.reserve(&read("first"), 0, Timestamp(20)).unwrap();
