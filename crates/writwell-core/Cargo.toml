@@ -1,0 +1,13 @@
+[package]
+name = "writwell-core"
+description = "Validated domain values for Writwell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true
