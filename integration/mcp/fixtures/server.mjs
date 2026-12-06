@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 const mode = process.argv[2];
+if (mode === "startup-exit") process.exit(7);
 writeFileSync("upstream.pid", String(process.pid));
 
 serveStdio(() => {

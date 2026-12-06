@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -362,5 +362,48 @@ test("a duplicate upstream response cannot satisfy another request", { timeout: 
   assert.equal(fixture.invocations().length, 1);
   peer.child.stdin.end();
   assert.deepEqual(await peer.exited, [0, null]);
+  await assertReaped(fixture);
+});
+
+test("identical upstream tool names stay isolated across configured server identities", { timeout: 20_000 }, async (t) => {
+  const fixture = setup(t);
+  const secondary = join(fixture.root, "secondary");
+  mkdirSync(secondary);
+  fixture.config.upstreams.push({ ...fixture.config.upstreams[0], id: "secondary", working_directory: secondary });
+  fixture.config.bindings.push({ ...fixture.config.bindings[0], name: "secondary_writer", server: "secondary" });
+  fixture.write();
+  const inspected = cli(fixture, "inspect");
+  assert.equal(inspected.status, 0, inspected.stderr);
+  const secondaryPin = JSON.parse(inspected.stdout).tools.find(
+    (tool) => tool.tool === "write_file" && tool.server === "secondary",
+  ).fingerprint;
+  assert.notEqual(secondaryPin, fixture.config.bindings[0].fingerprint);
+  fixture.config.bindings.at(-1).fingerprint = secondaryPin;
+  fixture.write();
+
+  const { client } = await connect(t, fixture);
+  await assert.rejects(tool(client, "secondary_writer", "allowed.txt"), (error) => error.code === -32030);
+  assert.equal(existsSync(join(secondary, "invocations.jsonl")), false);
+  const allowed = await tool(client, "write_note", "allowed.txt");
+  assert.equal(allowed.structuredContent.written, "allowed.txt");
+  assert.equal(fixture.invocations().length, 1);
+  assert.equal(existsSync(join(secondary, "allowed.txt")), false);
+});
+
+test("a startup exit and oversized downstream frame close without dispatch", { timeout: 20_000 }, async (t) => {
+  const exited = setup(t, { mode: "startup-exit" });
+  const startup = cli(exited, "serve");
+  assert.equal(startup.status, 1, startup.stderr);
+  assert.equal(startup.stdout, "");
+  assert.equal(exited.invocations().length, 0);
+
+  const fixture = setup(t);
+  const peer = raw(t, fixture);
+  peer.send(request("ready", "server/discover"));
+  assert.equal((await peer.next()).id, "ready");
+  peer.child.stdin.write(" ".repeat(fixture.config.limits.request_bytes + 1) + "\n");
+  assert.deepEqual(await peer.exited, [1, null]);
+  assert.match(peer.diagnostics(), /downstream framing or transport failure/);
+  assert.equal(fixture.invocations().length, 0);
   await assertReaped(fixture);
 });
