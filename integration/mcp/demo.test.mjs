@@ -4,12 +4,14 @@ import { once } from "node:events";
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from "node:fs";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
@@ -111,6 +113,8 @@ async function connect(_t, fixture) {
   transport.stderr.on("data", (chunk) => { stderr += chunk; });
   fixture.cleanup.push(() => client.close());
   await client.connect(transport, { timeout: 10_000 });
+  // A pinned SDK connection can return before discovery and operator startup finish.
+  await client.listTools({}, { timeout: 10_000 });
   return { client, diagnostics: () => stderr };
 }
 
@@ -435,4 +439,321 @@ test("a startup exit and oversized downstream frame close without dispatch", { t
   assert.match(peer.diagnostics(), /downstream framing or transport failure/);
   assert.equal(fixture.invocations().length, 0);
   await assertReaped(fixture);
+});
+
+function checkedOperator(fixture, args, options) {
+  const result = operator(fixture, args, options);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+async function pending(client, value) {
+  let challenge;
+  await assert.rejects(tool(client, "write_note", "approval.txt", value), (error) => {
+    assert.equal(error.code, -32031);
+    challenge = error.data.challenge;
+    return typeof challenge === "string";
+  });
+  return challenge;
+}
+
+function approveRequest(fixture, challenge, options = {}) {
+  return checkedOperator(fixture, ["approvals", "approve", challenge], {
+    input: `APPROVE ${challenge}\n`, ...options,
+  });
+}
+
+const threeSlots = contract.replace("max_dispatches: 1", "max_dispatches: 3");
+
+test("durable budget and confidentiality survive a real gateway restart", { timeout: 30_000 }, async (t) => {
+  const policy = contract.replace("max_dispatches: 1", "max_dispatches: 2").replace(
+    "denials:", "  - {server: fixture, tool: write_file, action: write, resource: third.txt}\ndenials:",
+  );
+  const fixture = setup(t, { contract: policy });
+  const first = await connect(t, fixture);
+  await tool(first.client, "write_note", "allowed.txt", "first");
+  assert.equal(checkedOperator(fixture, ["status"]).consumed, 1);
+  assert.equal(fixture.invocations().length, 1);
+  await first.client.close();
+  const restarted = await connect(t, fixture);
+  const before = checkedOperator(fixture, ["sessions", "inspect"]);
+  assert.equal(before.consumed, 1);
+  assert.equal(before.remaining, 1);
+  const deniedTransfer = tool(restarted.client, "export_note", "export.txt", "lower class");
+  await assert.rejects(deniedTransfer, (error) => error.code === -32030);
+  assert.equal(before.confidentiality, "confidential");
+  await tool(restarted.client, "write_note", "second.txt", "second");
+  assert.equal(checkedOperator(fixture, ["status"]).consumed, 2);
+  await assert.rejects(tool(restarted.client, "write_note", "third.txt", "third"), (error) => error.code === -32033);
+  assert.equal(fixture.invocations().length, 2);
+  assert.equal(fixture.output("allowed.txt"), "first");
+  assert.equal(fixture.output("second.txt"), "second");
+  assert.equal(fixture.exists("third.txt"), false);
+  t.diagnostic("Budget before first restart 1/2; after restart 1/2; after second write 2/2; third write denied with upstream count 2.");
+});
+
+test("a real operator reviews one durable challenge and exact retry executes once", { timeout: 30_000 }, async (t) => {
+  const fixture = setup(t, { contract: threeSlots });
+  const first = await connect(t, fixture);
+  const challenge = await pending(first.client, "reviewed payload");
+  assert.equal(fixture.invocations().length, 0);
+  const failedConfirmation = operator(fixture, ["approvals", "approve", challenge], { input: "approve anything\n" });
+  assert.equal(failedConfirmation.status, 1);
+  assert.match(failedConfirmation.stderr, /confirmation did not match/);
+  await first.client.close();
+
+  const restarted = await connect(t, fixture);
+  const detail = checkedOperator(fixture, ["approvals", "show", challenge]);
+  assert.equal(detail.approval, "pending");
+  assert.equal(detail.binding.selector.resource, "approval.txt");
+  assert.equal(detail.binding.selector.server, "fixture");
+  assert.equal(detail.binding.selector.tool, "write_file");
+  assert.deepEqual(detail.argument_names, ["path", "value"]);
+  assert.equal(JSON.stringify(detail).includes("reviewed payload"), false);
+  assert.equal(approveRequest(fixture, challenge).approval, "approved");
+
+  const substituted = await pending(restarted.client, "substitute payload");
+  assert.notEqual(substituted, challenge);
+  assert.equal(fixture.invocations().length, 0);
+  const allowed = await tool(restarted.client, "write_note", "approval.txt", "reviewed payload");
+  assert.equal(allowed.structuredContent.written, "approval.txt");
+  assert.equal(fixture.output("approval.txt"), "reviewed payload");
+  const execution = checkedOperator(fixture, ["executions", "show", challenge]);
+  assert.equal(execution.approval, "consumed");
+  assert.equal(execution.phase, "success");
+  assert.deepEqual(execution.events.map(({ state }) => state), ["pending", "approved", "consumed"]);
+  assert.equal(execution.events[1].actor, "operator");
+  await restarted.client.close();
+
+  const replay = await connect(t, fixture);
+  await assert.rejects(tool(replay.client, "write_note", "approval.txt", "reviewed payload"), (error) => error.code === -32030);
+  assert.equal(fixture.invocations().length, 1);
+  assert.equal(checkedOperator(fixture, ["status"]).consumed, 1);
+  t.diagnostic("Pending approval survived restart; substituted payload stayed pending; reviewed payload invoked upstream once; replay after restart added zero invocations.");
+});
+
+test("approved digest cannot authorize a different tool, resource or alias; termination persists", { timeout: 30_000 }, async (t) => {
+  const fixture = setup(t, {
+    contract: threeSlots,
+    change: (config) => config.bindings.push({ ...config.bindings[0], name: "alternate_writer" }),
+  });
+  const first = await connect(t, fixture);
+  const challenge = await pending(first.client, "confirmed");
+  approveRequest(fixture, challenge);
+  for (const [name,path,code] of [
+    ["unbound_tool","approval.txt",-32602],
+    ["write_note","outside-policy.txt",-32030],
+    ["alternate_writer","approval.txt",-32031],
+    ["export_note","approval.txt",-32030],
+  ]) {
+    await assert.rejects(tool(first.client,name,path,"confirmed"), (error) => error.code === code);
+    assert.equal(fixture.invocations().length,0);
+  }
+  assert.equal(checkedOperator(fixture, ["sessions","terminate"]).status,"terminated");
+  await first.client.close();
+  const next = await connect(t, fixture);
+  await assert.rejects(tool(next.client,"write_note","approval.txt","confirmed"), (error) => error.code === -32032);
+  assert.equal(checkedOperator(fixture, ["status"]).consumed,0);
+  assert.equal(fixture.exists("approval.txt"),false);
+});
+
+test("missing, invalid, forged and rotated authority cannot approve", { timeout: 35_000 }, async (t) => {
+  const fixture = setup(t, { contract: threeSlots });
+  initialize(fixture);
+  const directory = join(fixture.root,"security");
+  const current = join(directory,"operator.credential");
+  const old = join(directory,"old.credential");
+  const wrong = join(directory,"wrong.credential");
+  writeFileSync(old,readFileSync(current),{mode:0o600});
+  writeFileSync(wrong,Buffer.alloc(32,2),{mode:0o600});
+  assert.equal(checkedOperator(fixture,["rotate"]).operator,"rotated");
+  const peer = raw(t,fixture);
+  peer.send(request("ready","server/discover"));
+  assert.equal((await peer.next()).id,"ready");
+  const spoof = request("approval","tools/call",{ name:"write_note",arguments:{path:"approval.txt",value:"fixture"} });
+  spoof.params._meta["writwell/approved"] = true;
+  peer.send(spoof);
+  const pendingReply = await peer.next();
+  assert.equal(pendingReply.error.code,-32031);
+  const id = pendingReply.error.data.challenge;
+  const input = `APPROVE ${id}\n`;
+  for (const credential of [join(directory,"absent.credential"),wrong,old]) {
+    assert.equal(operator(fixture,["approvals","approve",id],{credential,input}).status,1);
+  }
+  assert.equal(operator(fixture,["approvals","approve","req-nonexistent"],{ input }).status,1);
+  assert.equal(operator(fixture,["approvals","approve",id,"extra"],{ input }).status,2);
+  const endpoint = readFileSync(join(directory,".operator-endpoint"),"utf8");
+  const socket = createConnection({ host:"127.0.0.1",port:Number(endpoint.split(":").at(-1)) });
+  socket.on("error",() => {});
+  t.after(() => socket.destroy());
+  await once(socket,"connect");
+  const frames = createInterface({input:socket})[Symbol.asyncIterator]();
+  socket.write(JSON.stringify({nonce:"0".repeat(64)})+"\n");
+  assert.match((await frames.next()).value,/"proof"/);
+  const closed = once(socket,"close");
+  socket.write(JSON.stringify({
+    body:{operation:"review",id,digest:"0".repeat(64),action:"approve"},proof:"0".repeat(64),
+  })+"\n");
+  await closed;
+  assert.equal(checkedOperator(fixture,["approvals","show",id]).approval,"pending");
+  assert.equal(fixture.invocations().length,0);
+  assert.equal(checkedOperator(fixture,["approvals","deny",id]).approval,"denied");
+  spoof.id = "denied-retry";
+  peer.send(spoof);
+  assert.equal((await peer.next()).error.code,-32030);
+  assert.equal(fixture.invocations().length,0);
+});
+
+test("overlapping exact approval submissions consume only one grant and dispatch once", { timeout: 30_000 }, async (t) => {
+  const fixture = setup(t,{contract:threeSlots,mode:"hold"});
+  const peer = raw(t,fixture);
+  const invoke = (id) => peer.send(request(id,"tools/call",{
+    name:"write_note",arguments:{path:"approval.txt",value:"once"},
+  }));
+  invoke("pending");
+  const challenge = (await peer.next()).error.data.challenge;
+  approveRequest(fixture,challenge);
+  invoke("one");
+  await waitFor(() => fixture.invocations().length===1);
+  invoke("two");
+  const busy = await peer.next();
+  assert.equal(busy.id,"two");
+  assert.equal(busy.error.code,-32036);
+  writeFileSync(join(fixture.root,"release"),"");
+  const result = await peer.next();
+  assert.equal(result.id,"one");
+  assert.equal(result.result.structuredContent.written,"approval.txt");
+  invoke("replay");
+  assert.equal((await peer.next()).error.code,-32030);
+  assert.equal(fixture.invocations().length,1);
+  const history = checkedOperator(fixture,["approvals","show",challenge]);
+  assert.equal(history.events.filter((event) => event.state==="consumed").length,1);
+  assert.equal(checkedOperator(fixture,["status"]).consumed,1);
+});
+
+async function readyGateway(t,fixture,checkpoint) {
+  const peer = raw(t,fixture,checkpoint);
+  peer.send(request("ready","server/discover"));
+  assert.equal((await peer.next()).id,"ready");
+  return peer;
+}
+
+async function killed(peer) {
+  assert.equal(peer.child.kill("SIGKILL"),true);
+  const [status,signal] = await peer.exited;
+  assert.ok(signal || status !== 0);
+}
+
+test("real process kills before commit, after reservation, after send and after observing success recover safely", { timeout: 65_000 }, async (t) => {
+  for (const window of ["before-reservation","reserved","after-send","observed"]) {
+    const fixture = setup(t,{contract:threeSlots,mode:window==="after-send"?"hold":"normal"});
+    const approval = window==="reserved";
+    const path = approval ? "approval.txt" : "allowed.txt";
+    const value = `crash fixture ${window}`;
+    let challenge;
+    if (approval) {
+      const {client} = await connect(t,fixture);
+      challenge = await pending(client,value);
+      approveRequest(fixture,challenge);
+      await client.close();
+    }
+    const peer = await readyGateway(t,fixture,window==="after-send"?undefined:window);
+    const arguments_ = {path,value};
+    peer.send(request("call","tools/call",{name:"write_note",arguments:arguments_}));
+    await waitFor(() => window==="after-send" ? fixture.invocations().length===1 : fixture.exists("checkpoint"));
+    const count = ["before-reservation","reserved"].includes(window) ? 0 : 1;
+    assert.equal(fixture.invocations().length,count);
+    if (window==="observed") assert.equal(fixture.output(path),value);
+    if (approval) assert.equal(fixture.exists(path),false);
+    await killed(peer);
+    if (window==="after-send") writeFileSync(join(fixture.root,"release"),"");
+    await assertReaped(fixture);
+
+    const recovered = await readyGateway(t,fixture);
+    const status = checkedOperator(fixture,["status"]);
+    const ledger = checkedOperator(fixture,["executions","list"]).entries;
+    if (window==="before-reservation") {
+      assert.deepEqual(ledger,[]);
+      assert.equal(status.consumed,0);
+    } else {
+      assert.equal(ledger.length,1);
+      assert.equal(ledger[0].phase,"recovered_unknown");
+      assert.equal(ledger[0].reason,"unfinished_at_restart");
+      assert.equal(status.consumed,1);
+      assert.equal(status.remaining,2);
+      assert.equal(status.unknown,1);
+      assert.equal(status.confidentiality,"confidential");
+      if (approval) {
+        assert.equal(ledger[0].id,challenge);
+        assert.equal(ledger[0].approval,"consumed");
+        assert.deepEqual(ledger[0].revision,1);
+      }
+      recovered.send(request("retry","tools/call",{name:"write_note",arguments:arguments_}));
+      assert.equal((await recovered.next()).error.code,-32030);
+    }
+    assert.equal(fixture.invocations().length,count);
+    recovered.child.stdin.end();
+    assert.deepEqual(await recovered.exited,[0,null]);
+    t.diagnostic(`Killed at ${window}; consumed=${status.consumed}; recovered_unknown=${status.unknown}; upstream count=${count} before and after recovery.`);
+  }
+});
+
+test("locked, corrupt, missing, mismatched and already-owned storage prevents dispatch", { timeout: 40_000 }, async (t) => {
+  const fixture = setup(t,{contract:threeSlots});
+  const fail = () => command(fixture,["gateway","serve","--config",fixture.configPath]);
+  assert.equal(fail().status,1);
+  assert.equal(fixture.exists("security"),false);
+  const peer = await readyGateway(t,fixture);
+  assert.match(fail().stderr,/another gateway owns/);
+  const dbPath = join(fixture.root,"security","writwell.sqlite");
+  const external = new DatabaseSync(dbPath);
+  external.exec("BEGIN IMMEDIATE");
+  peer.send(request("locked","tools/call",{name:"write_note",arguments:{path:"allowed.txt",value:"no lock bypass"}}));
+  assert.equal((await peer.next()).error.code,-32032);
+  external.exec("ROLLBACK");
+  external.close();
+  assert.equal(checkedOperator(fixture,["status"]).consumed,0);
+  assert.equal(fixture.invocations().length,0);
+  peer.child.stdin.end();
+  assert.deepEqual(await peer.exited,[0,null]);
+
+  const original = fixture.config.session_id;
+  fixture.config.session_id="wrong-session";
+  fixture.write();
+  assert.match(fail().stderr,/incompatible/);
+  fixture.config.session_id=original;
+  fixture.config.bindings[0].flow.classification="restricted";
+  fixture.write();
+  assert.match(fail().stderr,/incompatible/);
+  fixture.config.bindings[0].flow.classification="confidential";
+  fixture.write();
+  writeFileSync(join(fixture.root,"contract.yaml"),threeSlots.replace("Exercise","Change"));
+  assert.match(fail().stderr,/incompatible/);
+  writeFileSync(join(fixture.root,"contract.yaml"),threeSlots);
+
+  const schema = new DatabaseSync(dbPath);
+  schema.exec("PRAGMA user_version=99");
+  schema.close();
+  assert.match(fail().stderr,/incompatible/);
+  writeFileSync(dbPath,"synthetic invalid database");
+  const corrupted = fail();
+  assert.equal(corrupted.status,1);
+  assert.equal(corrupted.stdout,"");
+  assert.equal(fixture.invocations().length,0);
+  assert.equal(fixture.exists("allowed.txt"),false);
+});
+
+test("revoked and expired challenges stay non-executable", { timeout: 30_000 }, async (t) => {
+  const fixture = setup(t,{contract:threeSlots,change:(config)=>{config.security.approval_seconds=3;}});
+  const {client} = await connect(t,fixture);
+  const revoked = await pending(client,"revoke this");
+  approveRequest(fixture,revoked);
+  assert.equal(checkedOperator(fixture,["approvals","revoke",revoked]).approval,"revoked");
+  await assert.rejects(tool(client,"write_note","approval.txt","revoke this"),(error)=>error.code===-32030);
+  const expired = await pending(client,"expire this");
+  await delay(3_100);
+  await assert.rejects(tool(client,"write_note","approval.txt","expire this"),(error)=>error.code===-32030);
+  assert.equal(checkedOperator(fixture,["approvals","show",expired]).approval,"expired");
+  assert.equal(operator(fixture,["approvals","approve",expired],{input:`APPROVE ${expired}\n`}).status,1);
+  assert.equal(fixture.invocations().length,0);
 });

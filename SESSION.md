@@ -13,7 +13,7 @@ Clean local and remote `main` matched `3f82d5c1f670ab8a449fc910b98b7b84445c55f3`
 
 ## Current checkpoint
 
-The SQLite storage and approval transactions are implemented. The production gateway now requires an existing database and a local operator credential, reserves transactionally and records outcomes before replying. All 14 existing MCP subprocess tests passed using this durable path. Restart, approval and process-kill demonstrations are next.
+The SQLite storage and approval transactions are implemented. The production gateway now requires an existing database and a local operator credential, reserves transactionally and records outcomes before replying. All 14 existing MCP subprocess tests passed using this durable path. Focused restart, approval and process-kill demonstrations passed. The Windows and Linux integration job builds a separate checkpoint binary. The security review and complete final acceptance run are next.
 
 ## Implementation plan
 

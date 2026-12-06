@@ -79,4 +79,5 @@ jobs:
       - run: npm install --global pnpm@10.12.4
       - run: pnpm --dir integration/mcp install --frozen-lockfile
       - run: cargo build --locked -p writwell-cli
+      - run: cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
       - run: pnpm --dir integration/mcp test
