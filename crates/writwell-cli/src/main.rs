@@ -1,4 +1,7 @@
+mod contract;
+
 use std::env;
+use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -10,13 +13,15 @@ Usage: writwell [OPTIONS | COMMAND]
 
 Commands:
   status          Display the current development milestone
+  contract        Validate, inspect, digest or evaluate a contract
 
 Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M0 — Foundation & Architecture
-Security enforcement and MCP mediation are unavailable in this build.";
+M1 — Contract Compiler & Authorization Engine
+Offline contract compilation and policy evaluation are available.
+MCP mediation is planned for M2.";
 
 fn main() -> ExitCode {
     match run() {
@@ -31,6 +36,9 @@ fn main() -> ExitCode {
 fn run() -> io::Result<ExitCode> {
     let mut args = env::args_os().skip(1);
     let argument = args.next();
+    if argument.as_deref() == Some(OsStr::new("contract")) {
+        return contract::run(args.collect());
+    }
     if args.next().is_some() {
         return usage_error("expected a single option or command");
     }

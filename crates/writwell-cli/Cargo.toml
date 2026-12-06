@@ -1,6 +1,6 @@
 [package]
 name = "writwell-cli"
-description = "Writwell command-line foundation"
+description = "Writwell contract compiler and policy evaluation CLI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,12 @@ publish = false
 [[bin]]
 name = "writwell"
 path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+writwell-contract.workspace = true
+writwell-core.workspace = true
 
 [lints]
 workspace = true

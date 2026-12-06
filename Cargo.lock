@@ -200,6 +200,12 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "writwell-cli"
 version = "0.1.0-dev.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "writwell-contract",
+ "writwell-core",
+]
 
 [[package]]
 name = "writwell-contract"
