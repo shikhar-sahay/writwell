@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Milestone | M1 complete |
+| Milestone | M2 in progress |
 | Last task | WW-M1-01 Contract compiler and authorization engine |
-| Updated | 2026-12-06 IST |
+| Updated | 2026-12-07 IST |
 | Branch | `main` |
 | Authorized scope | Recover M0, implement and deliver M1. |
 
@@ -18,4 +18,4 @@ See the [M1 handoff](docs/engineering/handoffs/WW-M1-01.md) and the [execution c
 
 ## Next task
 
-If separately authorized, begin **WW-M2-01**, MCP stdio mediation and trusted tool bindings. The [MCP specification](docs/specifications/mcp-integration.md) lists its interoperability exit criteria.
+**WW-M2-01** is active. Preflight verified clean synchronized main at b207a24, all 13 M1 gates and 33 Rust plus two frontend tests. The modern JSON-RPC layer, subprocess supervisor, schema pinning and permit-gated reservation path are implemented. CLI and official-SDK interoperability verification are next. The [MCP specification](docs/specifications/mcp-integration.md) lists its interoperability exit criteria.
