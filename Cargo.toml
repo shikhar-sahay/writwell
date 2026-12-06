@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/writwell-cli", "crates/writwell-contract", "crates/writwell-core"]
+members = ["crates/writwell-cli", "crates/writwell-contract", "crates/writwell-core", "crates/writwell-mcp"]
 resolver = "3"
 
 [workspace.package]
