@@ -146,8 +146,8 @@ impl FromStr for Classification {
 }
 
 /// Trusted binding metadata for the request and its maximum expected data classification.
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DataFlow {
     Local {
         classification: Classification,
@@ -168,7 +168,8 @@ impl DataFlow {
     }
 }
 
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Request {
     pub id: RequestId,
     pub selector: Selector,
@@ -176,7 +177,7 @@ pub struct Request {
 }
 
 /// Explicit time in whole Unix seconds. Callers supply a trusted clock.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct Timestamp(pub u64);
 
@@ -245,3 +246,6 @@ mod tests {
         assert_eq!(resource.to_string(), "Notes/.index");
     }
 }
+
+mod json;
+pub use json::strict_json;

@@ -1,12 +1,12 @@
 use crate::{CompiledContract, SessionSnapshot};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use writwell_core::{
     Classification, ContractDigest, DataFlow, Request, Selector, SessionId, Timestamp,
 };
 
 const CHALLENGE_TTL_SECONDS: u64 = 300;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Allow,
@@ -14,7 +14,7 @@ pub enum Verdict {
     ApprovalRequired,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReasonCode {
     PermissionMatched,

@@ -1,0 +1,16 @@
+[package]
+name = "writwell-evidence"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+writwell-core.workspace = true
+writwell-contract.workspace = true
+
+[lints]
+workspace = true
