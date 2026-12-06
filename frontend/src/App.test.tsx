@@ -2,16 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
-describe("foundation workstation", () => {
-  it("renders its title and the actual foundation milestone", () => {
+describe("static operator workstation", () => {
+  it("renders its title and the implemented contract milestone", () => {
     const screen = renderToStaticMarkup(<App />);
 
     expect(screen).toContain("<h1>Autonomy, duly authorized.</h1>");
-    expect(screen).toContain("Current milestone · M0");
-    expect(screen).toContain("Foundation &amp; Architecture");
-    expect(screen).toContain(
-      "Security enforcement and MCP mediation are unavailable in M0.",
-    );
+    expect(screen).toContain("Current milestone · M1");
+    expect(screen).toContain("Contract Compiler &amp; Authorization Engine");
+    expect(screen).toContain("MCP mediation is planned for M2.");
   });
 
   it("links keyboard navigation to the main landmark", () => {

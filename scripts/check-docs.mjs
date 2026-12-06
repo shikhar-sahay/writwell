@@ -29,6 +29,7 @@ const required = [
   "docs/brand/identity.md",
   "docs/engineering/handoffs/README.md",
   "docs/engineering/handoffs/WW-M0-01.md",
+  "docs/engineering/handoffs/WW-M1-01.md",
 ];
 
 function markdownFiles(directory, recurse) {

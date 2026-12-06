@@ -25,9 +25,14 @@ export function App() {
         </div>
 
         <section aria-labelledby="milestone-title" className="milestone">
-          <p className="label milestone-label">Current milestone · M0</p>
-          <h2 id="milestone-title">Foundation &amp; Architecture</h2>
-          <p>Security enforcement and MCP mediation are unavailable in M0.</p>
+          <p className="label milestone-label">Current milestone · M1</p>
+          <h2 id="milestone-title">
+            Contract Compiler &amp; Authorization Engine
+          </h2>
+          <p>
+            The CLI compiles contracts and evaluates policy offline. MCP
+            mediation is planned for M2.
+          </p>
         </section>
       </main>
 

@@ -1,6 +1,6 @@
 # Replay and invariant verification
 
-Status **provisional**. Neither capability is implemented during M0.
+Status **provisional**. M1 provides the pure evaluator for future replay and bounded exploration. Both verification workflows are planned for M4.
 
 ## Counterfactual replay
 

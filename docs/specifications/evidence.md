@@ -1,6 +1,6 @@
 # Execution evidence
 
-Status **provisional**. No M0 cryptography, receipt storage or verification exists.
+Status **provisional**. M1 implements SHA-256 contract digests via a versioned canonical encoding. Receipt signing, storage and verification are planned for M4.
 
 ## Encoding
 

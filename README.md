@@ -4,101 +4,70 @@
 
 **Autonomy, duly authorized.**
 
-Writwell is a contract-driven security runtime in development for autonomous AI agents. The M0 foundation consists of a Rust CLI, a static operator workstation and the specifications for the system that will enforce execution contracts.
+**Define. Enforce. Verify.**
 
-## Overview
+Writwell is a contract-driven security runtime in development for autonomous AI agents. M1 compiles Agent Execution Contracts and evaluates exact requests against deterministic policy. The operator workstation displays milestone status.
 
-An agent may have access to a powerful tool without being authorized to use it on every resource or at every step of a task. Writwell is designed to mediate supported MCP requests and decide whether the operator's contract authorizes each action.
-
-An **Agent Execution Contract (AEC)** specifies resources, actions, denials, approvals and session constraints. The planned runtime evaluates it deterministically. Shared semantics will also support stateful authorization, execution evidence, offline replay and bounded invariant checks.
-
-Provisional specification example for M1. M0 cannot load or evaluate contracts.
-
-```yaml
-api_version: writwell.aec/v1alpha1
-id: review-notes
-revision: 1
-objective: Review a local project note.
-permissions:
-  - server: project-fs
-    action: read_text_file
-    resource: notes/overview.txt
-denials: []
-approvals: []
-session:
-  max_dispatches: 2
-```
-
-## Architecture
-
-The diagram shows planned components.
-
-```mermaid
-flowchart LR
-    Agent["Agent client"] --> Gate["Writwell mediation boundary"]
-    Gate --> Tools["Upstream MCP tools"]
-    Gate --> Contract["Contract engine"]
-    Gate --> State["Session state"]
-    Gate --> Evidence["Evidence"]
-    UI["Operator workstation"] --> Gate
-```
-
-| Capability | Status |
-| --- | --- |
-| CLI help, version and development status | Implemented |
-| Static operator workstation | Implemented |
-| Contract compilation and deterministic enforcement | Planned |
-| MCP stdio mediation, session budgets and approvals | Planned |
-| Signed receipts, policy replay and bounded invariant verification | Planned |
-| Host sandboxing and general-purpose data provenance | Unsupported |
+An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
 ## Quickstart
 
-Use Git, rustup with Rust 1.100.1, Node.js 22.17.0 or a later 22.x patch, and pnpm 10.12.4. Windows Rust development requires the MSVC C++ build tools and Windows SDK. Use a native C toolchain on Linux.
+Use Rust 1.100.1, Node.js 22.17.0 or a later 22.x patch, and pnpm 10.12.4. Windows requires the MSVC C++ build tools and Windows SDK. Linux requires a native C toolchain.
 
 ```sh
 git clone https://github.com/shikhar-sahay/writwell.git
 cd writwell
 cargo build --workspace --locked
 cargo run -p writwell-cli --locked -- --help
-cargo run -p writwell-cli --locked -- --version
 cargo run -p writwell-cli --locked -- status
+cargo run -p writwell-cli --locked -- contract validate contracts/examples/local-read.yaml
+cargo run -p writwell-cli --locked -- contract inspect contracts/examples/approved-update.yaml --json
+cargo run -p writwell-cli --locked -- contract digest contracts/examples/local-read.yaml
 ```
 
-Run the frontend commands from the repository root. The frozen install uses `frontend/pnpm-lock.yaml`.
+Evaluate the synthetic read request at a caller-supplied Unix timestamp.
+
+```sh
+cargo run -p writwell-cli --locked -- contract evaluate contracts/examples/local-read.yaml --server project-fs --tool read_text_file --action read --resource notes/overview.txt --session review-1 --request request-1 --classification public --at 100 --json
+```
+
+Evaluation uses a fresh session snapshot and returns a policy decision. It makes no reservation or upstream request. Use `writwell contract --help` for options. See the [execution contract specification](docs/specifications/execution-contract.md#cli) for exit codes and JSON output.
+
+Run the workstation from the repository root and open the loopback URL printed by Vite. PowerShell can use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`.
 
 ```sh
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend dev
 ```
 
-Open the loopback URL printed by Vite. The shell serves static project status. On Windows, run the same commands in PowerShell. Use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`. See [contributing](CONTRIBUTING.md) for local quality checks and the [M0 handoff](docs/engineering/handoffs/WW-M0-01.md) for actual verification.
+## Capabilities
+
+| Capability | Status |
+| --- | --- |
+| Strict YAML compilation, canonical SHA-256 identity and deterministic authorization | Implemented in M1 |
+| In-memory sessions, atomic budget reservations and monotonic confidentiality | Implemented in the M1 contract library |
+| Request-bound approval challenges | Implemented in M1 |
+| Static operator workstation | Implemented |
+| MCP stdio mediation and tool binding validation | Planned for M2 |
+| Durable state and authenticated one-use approval grants | Planned for M3 |
+| Signed receipts, counterfactual replay and bounded invariant verification | Planned for M4 |
+| Host sandboxing and general-purpose data provenance | Outside project scope |
+
+M1 evaluates normalized resource labels and trusts the caller to supply correct time, tool bindings and confidentiality metadata. The [threat model](docs/security/threat-model.md) describes the limits of this boundary.
 
 ## Repository structure
 
 | Path | Purpose |
 | --- | --- |
-| `crates/writwell-cli/` | CLI executable and process smoke tests |
-| `frontend/` | React workstation foundation |
-| `contracts/examples/` | Illustrative policies for the provisional grammar |
-| `docs/` | Architecture, security, product and handoffs |
+| `crates/writwell-core/` | Validated identities and normalized request values |
+| `crates/writwell-contract/` | Compilation, canonical identity, evaluation and in-memory state |
+| `crates/writwell-cli/` | Offline contract commands and process tests |
+| `contracts/examples/` | Synthetic, runnable contract fixtures |
+| `frontend/` | Static React workstation |
+| `docs/` | Specifications, architecture, security and engineering handoffs |
 | `assets/brand/` | Canonical provisional SVG assets |
 | `scripts/` | Documentation checks |
 
-## Security scope
+See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M1 handoff](docs/engineering/handoffs/WW-M1-01.md).
 
-The proposed boundary covers supported requests routed through Writwell. M0 does not enforce security policy. The [security policy](SECURITY.md) and [threat model](docs/security/threat-model.md) describe deployment assumptions and out-of-scope behavior.
-
-## Roadmap and documentation
-
-M0 establishes the foundation. M1 and M2 add contract decisions and stdio mediation. M3 adds durable state and approval. M4 adds evidence and verification. M5 and M6 cover the operator workstation, interoperability and release preparation. See the [roadmap](ROADMAP.md).
-
-- [Documentation index](docs/README.md)
-- [Product specification](docs/specifications/product.md)
-- [Architecture](docs/architecture/overview.md)
-- [Execution contract](docs/specifications/execution-contract.md)
-- [Engineering handbook](AGENTS.md)
-- [Brand identity](docs/brand/identity.md)
-- [Contribution and quality checks](CONTRIBUTING.md)
-
-Licensing and public release decisions are pending owner approval.
+Licensing and public release decisions require owner approval.

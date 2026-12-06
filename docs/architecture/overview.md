@@ -1,6 +1,6 @@
 # System architecture
 
-The CLI and static workstation shell are implemented during M0. The diagrams describe the planned runtime.
+M1 includes a CLI, validated core values, a contract compiler and pure evaluator, in-memory session state and the static workstation. The diagrams describe the planned mediated runtime.
 
 ## System context
 
@@ -43,17 +43,17 @@ Sensitive interfaces include contract activation, server configuration, request 
 
 | Crate | Introduction | Responsibility and planned direct internal dependencies |
 | --- | --- | --- |
-| `writwell-cli` | M0 | Executable. Adds adapters to application crates as they ship. |
+| `writwell-cli` | M0 | Executable. Calls core and contract for offline commands. |
 | `writwell-core` | M1 | Shared identity and normalized request values. No internal dependency. |
-| `writwell-contract` | M1 | Parse, compile and evaluate. Depends on core. |
+| `writwell-contract` | M1 | Parse, compile, evaluate and reserve budget in memory. Depends on core. |
 | `writwell-runtime` | M2 | Transport and authorization orchestration. Depends on core and contract, then storage and evidence as they ship. |
 | `writwell-storage` | M3 | Schema, transactions and durable state. Depends on core. |
 | `writwell-evidence` | M4 | Record construction and independent verification. Depends on core. Runtime and storage own persistence integration. |
 | `writwell-verification` | M4 | Replay and bounded evaluation. Depends on contract, evidence and core. |
 | `writwell-api` | M5 | Authenticated operator control plane. Depends on runtime and query-facing interfaces. |
 
-The CLI is the sole workspace member in M0. Planned dependency arrows describe responsibility boundaries, with the runtime coordinating persistence and evidence.
+The implemented Rust dependency graph is CLI to contract and core, and contract to core. The core crate owns validated values. The contract crate owns deterministic policy and atomically reserves against the current revision under a per-session mutex. The CLI evaluates an initial snapshot with a caller-supplied time. Future runtime code will coordinate trusted tool bindings, persistence and evidence.
 
 ## Persistence, concurrency and failures
 
-SQLite is the planned local authority for session revisions, approvals, reservations and dispatch intents. Use transactional compare-and-update and uniqueness constraints around mutable authority. Serialize competing mutations per session within short transactions, release database locks before upstream I/O, and reconcile unresolved intents on restart. Limits, migrations and busy behavior require integration tests. Failure before durable intent stops dispatch. Failure after possible send records uncertainty when storage recovers. Receipt finalization and dispatch have different failure modes, and the product must surface the difference.
+The M1 store retains identities and accepted requests within a single process and has no restart recovery. A policy decision, a live reservation and an execution outcome carry separate meanings. SQLite is the planned local authority for session revisions, approvals, reservations and dispatch intents. Use transactional compare-and-update and uniqueness constraints around mutable authority. Serialize competing mutations per session within short transactions, release database locks before upstream I/O, and reconcile unresolved intents on restart. Limits, migrations and busy behavior require integration tests. Failure before durable intent stops dispatch. Failure after possible send records uncertainty when storage recovers. Receipt finalization and dispatch have different failure modes, and the product must surface the difference.

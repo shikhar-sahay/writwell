@@ -1,6 +1,14 @@
 # Threat model
 
-Status **planned controls**. M0 contains developer scaffolding and makes no enforcement claim.
+M1 implements offline policy decisions and in-memory reservation controls over normalized requests. The scenario table describes the planned mediated deployment.
+
+## M1 trust boundary
+
+The evaluator matches caller-supplied server, tool, action and resource labels exactly. The caller maps the real operation to those labels, pins the exact arguments and supplies reliable explicit time. Resource labels establish no filesystem permissions or containment. M2 must validate tool bindings, upstream schemas and input normalization before routing calls.
+
+Classification, destination and the local versus transfer distinction are trusted binding metadata. Local operations must keep data within the session trust boundary. The evaluator combines that metadata with monotonic session state, rejects unknown or insufficiently cleared destinations and applies policy flow denials. Unmodeled operations and incorrect classification can bypass the model. Semantic classification, host-level data-loss prevention and general information-flow tracking are outside its scope.
+
+A live reservation atomically spends one slot in one registered in-memory session. An observed expiry or explicit termination is irreversible in that store. Pending approvals never produce reservations, and challenges have no issuance or consumption path. The store has no recovery after restart. An earlier snapshot supports offline decisions at its stated revision. The CLI never routes a tool request.
 
 ## Assets, actors and trust
 
