@@ -82,3 +82,40 @@ jobs:
       - run: cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
       - name: Verify real MCP evidence, recovery, and offline analysis
         run: pnpm --dir integration/mcp test
+
+  browser:
+    name: Browser workstation (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.17.0'
+          package-manager-cache: false
+      - run: npm install --global pnpm@10.12.4
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend build
+      - run: pnpm --dir integration/mcp install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm --dir integration/mcp exec playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: pnpm --dir integration/mcp exec playwright install chromium
+      - run: cargo build --locked -p writwell-cli
+      - run: cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
+      - run: cargo test --locked -p writwell-api
+      - run: pnpm --dir integration/mcp test:browser
+      - name: Retain isolated fixture diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-diagnostics-${{ matrix.os }}
+          path: integration/mcp/test-results/workstation/
+          if-no-files-found: ignore
+          retention-days: 5
