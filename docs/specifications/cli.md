@@ -1,6 +1,12 @@
-# M4 CLI reference
+# CLI reference
 
 Run `writwell --help` for the command groups. See the [project quickstart](../../README.md#run-the-real-gateway-demonstration) for a runnable real MCP workflow. Only `gateway serve` proxies tool requests. `gateway inspect` performs schema discovery, which may start configured upstreams.
+
+## Operator workstation
+
+Run `writwell workstation serve --config <file> [--assets frontend/dist] [--port 3217]` from a trusted local terminal. The release-style frontend files come from the frozen-lockfile build. The service prints a numeric IPv4 loopback URL and a one-use bootstrap code. Port zero requests an ephemeral port. Listen, configuration and asset errors produce a diagnostic and nonzero exit. Ctrl+C shuts down the workstation. Keep the MCP gateway running separately for live state and mutations.
+
+`writwell workstation serve --help` lists the supported options. See [local launch](../workstation.md#launch) and the [operator API](operator-api.md).
 
 ## Durable state and evidence
 

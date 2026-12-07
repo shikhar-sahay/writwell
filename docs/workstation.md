@@ -1,0 +1,57 @@
+# Workstation guide
+
+**Autonomy, duly authorized.** Use the same local gateway and maintained contract you operate through the CLI.
+
+## Launch
+
+From the repository root, build the CLI and React application.
+
+```sh
+cargo build --locked -p writwell-cli
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+```
+
+PowerShell can use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`. Windows runs `target\debug\writwell.exe`. Linux runs `./target/debug/writwell`. Initialize any fresh database and operator authority as described in the [CLI guide](specifications/cli.md). Select replay capture at initialization when the session’s derived authorization metadata may be exported. Keep the gateway running through your existing MCP client.
+
+Run the workstation in another terminal.
+
+```text
+writwell workstation serve --config gateway.json --assets frontend/dist --port 3217
+```
+
+Open the printed numeric loopback URL and enter the one-use code. If the code expires or the session signs out, restart the workstation for a fresh code. Ctrl+C stops the workstation. The gateway is a separate process. When it disconnects, authenticated offline analysis can continue using selected local artifacts. Reconnect the original gateway through the MCP client to resume live operations.
+
+For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. Restart the HTTP process when its trusted asset snapshot changes.
+
+## Workflows
+
+| Page | Workflow |
+| --- | --- |
+| Overview | Check connectivity, durable state, budget, last observed upstream status and recent activity. |
+| Live Sessions | Inspect the bound session and its timeline, and explicitly confirm eligible termination. |
+| Contracts | Inspect the active compiled rules and source. Validate a draft or compare its compiled fields. |
+| Approvals | Review the exact binding, commitment and expiration before issuing, denying or revoking a grant. |
+| Replay Lab | Select a signed bundle, trusted key and contract. Compare recorded and hypothetical decisions. |
+| Verification | Edit or import a finite scenario. Explore it within limits and reproduce a discovered counterexample. |
+| Evidence | Inspect receipts, export artifacts, and verify with independently retained trust inputs. |
+| Settings | Inspect operator expiry, storage, capabilities, signing trust and analysis limits. |
+
+## Browser captures
+
+Captured from the actual isolated fixture. [Overview](images/workstation/overview.png) · [Bound approval confirmation](images/workstation/approval-confirmation.png) · [Modeled counterexample](images/workstation/counterexample.png) · [Mobile overview](images/workstation/mobile.png)
+
+## Real browser demonstration
+
+The fixture creates isolated live state and sends real operations through the official MCP stdio client. It checks browser approvals, process-kill recovery, signed exports, replay and reproducible counterexamples against the independent upstream invocation log.
+
+```sh
+cargo build --locked -p writwell-cli
+cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
+pnpm --dir frontend build
+pnpm --dir integration/mcp install --frozen-lockfile
+pnpm --dir integration/mcp exec playwright install chromium
+pnpm --dir integration/mcp test:browser
+```
+
+Linux CI also installs Chromium system dependencies using `--with-deps`. Screenshot and diagnostic artifacts are under `integration/mcp/test-results/workstation`. Use isolated fixtures for captures. If a review becomes stale, refresh it and confirm the current commitment. If replay data is missing, use a suitable replay-capture trace. See the [workstation security model](security/workstation.md).

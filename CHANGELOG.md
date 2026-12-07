@@ -4,6 +4,10 @@
 
 ### Added
 
+- Authenticated loopback operator API and an eight-page workstation, using the gateway owner for live state and exact approval decisions.
+- Verified evidence inspection and explicit-trust export workflows, plus bounded browser replay and verification jobs.
+- Integrated Chromium acceptance with the real MCP client, instrumented upstream, SQLite storage and offline engines on Windows and Linux.
+
 - Transactional Ed25519 receipts, explicit M3 migration, public-key export, independent checkpoints and offline verification.
 - Opt-in normalized authorization trace capture with baseline, independent and sequential counterfactual replay.
 - Bounded authorization scenarios, built-in invariant checks and reproducible counterexamples.
@@ -30,6 +34,6 @@
 
 ### Changed
 
-- The static workstation and CLI status now show the evidence and verification milestone.
+- The CLI status reflects the connected operator workstation milestone.
 
 - Migrated the workstation linter configuration to Biome's recommended preset and verified the owner-generated frontend lockfile.

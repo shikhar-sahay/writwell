@@ -38,4 +38,11 @@ pnpm --dir integration/mcp test
 
 The [README](README.md#run-the-real-gateway-demonstration) includes the PowerShell command for running the pinned Node 24 test with Node 22 installed.
 
+Run the real workstation acceptance after building the frontend and the crash-checkpoint binary above. Install Chromium with `--with-deps` on Linux when its system dependencies are absent.
+
+```sh
+pnpm --dir integration/mcp exec playwright install chromium
+pnpm --dir integration/mcp test:browser
+```
+
 Submit coherent, reviewable commits with the relevant tests and documentation. State actual checks and blockers in the handoff. Use `git diff --check` before committing, and keep secrets, generated output, databases and private evidence out of Git. Keep dependency lockfiles under version control.

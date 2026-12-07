@@ -1,6 +1,6 @@
 # System architecture
 
-The MCP 2026-07-28 gateway uses durable authorization, one-use operator approvals and conservative recovery. M4 commits signed evidence with operational state and supports offline verification and analysis.
+The MCP 2026-07-28 gateway uses durable authorization, one-use operator approvals and conservative recovery. M4 commits signed evidence with operational state and supports offline verification and analysis. M5 adds an authenticated browser workstation for operating the same local gateway.
 
 ## Runtime and trust boundaries
 
@@ -37,13 +37,25 @@ Direct children use explicit executable paths, argument vectors, a configured wo
 | `writwell-contract` | M1 | Compilation, pure evaluation and in-memory session state. Uses core. |
 | `writwell-mcp` | M2 | Strict bounded JSON-RPC messages and stdio framing. Uses the core JSON reader. |
 | `writwell-runtime` | M2 | Trusted bindings, process supervision, authenticated operator service and dispatch permits. Uses core, contract, MCP and storage. |
-| `writwell-cli` | M0 | Operator and offline analysis entry points. Uses core, contract, runtime, evidence and verification. |
+| `writwell-cli` | M0 | Operator and offline analysis entry points. Uses core, contract, runtime, evidence, verification and API. |
 | `writwell-storage` | M3 | SQLite authority, approvals, execution recovery and atomic receipt appends. Uses core, contract and evidence. |
 | `writwell-evidence` | M4 | Canonical signed receipts, checkpoints and portable bundle verification. Uses core and typed contract verdicts. |
 | `writwell-verification` | M4 | Baseline and counterfactual replay and finite invariant searches. Uses core, contract and evidence. |
-| `writwell-api` | Planned M5 | Authenticated local operator control plane. |
+| `writwell-api` | M5 | Authenticated loopback control plane and bounded jobs. Uses runtime, core, contract, evidence and verification. |
 
-The React workstation displays static implementation status. The [MCP integration specification](../specifications/mcp-integration.md) records the wire subset and [gateway configuration](../specifications/gateway-configuration.md) defines the operator inputs and boundary limits.
+The React workstation reads and reviews live state through the control plane. The [MCP integration specification](../specifications/mcp-integration.md) records the wire subset and [gateway configuration](../specifications/gateway-configuration.md) defines the operator inputs and boundary limits.
+
+## Workstation control plane
+
+```mermaid
+flowchart LR
+    Browser["Same-origin React workstation"] -->|"loopback HTTP, operator session and CSRF"| API["writwell-api"]
+    API -->|"mutually authenticated operator protocol"| Owner["Gateway SQLite owner"]
+    Owner --> State["Durable authorization and signed evidence"]
+    API -->|"bounded artifact jobs"| Analysis["Contract, evidence, replay and bounded verification"]
+```
+
+The browser receives scoped session credentials. The workstation server delegates live decisions and reads over the existing owner channel. It hosts the frontend, tracks committed updates and runs resource-bounded analysis. Gateway disconnects suspend live operations and preserve selected-artifact workflows. See the [ownership decision](decisions/0008-workstation-owner-boundary.md) and [operator API](../specifications/operator-api.md).
 
 ## Evidence and offline analysis
 

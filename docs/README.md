@@ -3,6 +3,7 @@
 ## Getting started
 
 - [Project overview](../README.md) describes current capabilities and quickstart.
+- [Workstation guide](workstation.md) covers local startup, operator workflows and the integrated browser demonstration.
 - [Contributing](../CONTRIBUTING.md) lists toolchains and quality gates.
 
 ## Product specifications
@@ -12,7 +13,8 @@
 - [Evidence](specifications/evidence.md) defines receipt encoding, signing, checkpoint trust and independent verification.
 - [Replay](specifications/replay.md) defines trace capture, baseline checks and counterfactual comparisons.
 - [Verification](specifications/verification.md) defines finite scenarios and bounded exploration.
-- [CLI reference](specifications/cli.md) lists M4 commands, input requirements and exit codes.
+- [CLI reference](specifications/cli.md) lists current commands, input requirements and exit codes.
+- [Operator API](specifications/operator-api.md) defines the authenticated loopback routes, bounds and errors. [OpenAPI document](specifications/operator-api.openapi.json)
 - [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
 - [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
 - [Durable authorization](specifications/durable-authorization.md) defines SQLite state, ownership and reservation transactions.
@@ -26,6 +28,7 @@
 ## Security
 
 - [Threat model](security/threat-model.md) records assumptions, mitigations and residual risks.
+- [Workstation security](security/workstation.md) covers loopback auth, review authority and residual browser risks.
 - [Security policy](../SECURITY.md) describes current scope and reporting expectations.
 
 ## Engineering
@@ -37,6 +40,7 @@
 ## Brand identity
 
 - [Identity](brand/identity.md) specifies palette, typography and provisional marks.
+- [Workstation design system](brand/workstation.md) describes component and accessibility conventions.
 
 ## Architecture decision records
 
@@ -47,6 +51,7 @@
 - [0005 Shared semantics](architecture/decisions/0005-shared-policy-semantics.md)
 - [0006 Dark-first workstation](architecture/decisions/0006-dark-first-workstation.md)
 - [0007 Transactional evidence](architecture/decisions/0007-transactional-evidence.md)
+- [0008 Workstation ownership boundary](architecture/decisions/0008-workstation-owner-boundary.md)
 
 ## Archived handoffs
 
@@ -56,3 +61,4 @@
 - [WW-M2-01](engineering/handoffs/WW-M2-01.md) records the real gateway and interoperability evidence.
 - [WW-M3-01](engineering/handoffs/WW-M3-01.md) records durable authority and process-kill evidence.
 - [WW-M4-01](engineering/handoffs/WW-M4-01.md) records signed evidence, replay and bounded verification.
+- [WW-M5-01](engineering/handoffs/WW-M5-01.md) records the operator API, connected frontend and real browser acceptance.

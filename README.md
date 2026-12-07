@@ -6,7 +6,7 @@
 
 **Define. Enforce. Verify.**
 
-Writwell is a contract-driven security runtime for autonomous AI agents. The local MCP gateway mediates configured tools with durable authorization, single-use human approval and crash recovery. M4 signs those decisions and outcomes and provides offline trace replay and bounded invariant verification. The workstation displays the current milestone.
+Writwell is a contract-driven security runtime for autonomous AI agents. The local MCP gateway mediates configured tools with durable authorization, single-use human approval and crash recovery. The authenticated local workstation lets operators review approvals, inspect durable sessions and signed evidence, replay traces and check bounded policy scenarios.
 
 An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
@@ -41,6 +41,26 @@ writwell operator --config <path> sessions inspect
 ```
 
 Approval requires typing `APPROVE <challenge-id>` after reading the exact review record. Resubmit the same tool call after approval. To recover, relaunch with the same configuration and inspect the session and executions again. The [gateway configuration specification](docs/specifications/gateway-configuration.md) explains enrollment and provides the tested configuration fixture.
+
+## Launch the operator workstation
+
+From the repository root, build the CLI and production frontend.
+
+```sh
+cargo build --locked -p writwell-cli
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+```
+
+With the configured MCP gateway running, start the workstation in another terminal.
+
+```text
+writwell workstation serve --config gateway.json --assets frontend/dist --port 3217
+```
+
+Open the printed numeric loopback address and enter the one-use code shown in the terminal. The gateway owns the database and remains the only process that can dispatch tools. The browser can inspect committed history and review an exact request. An MCP client must resubmit that request to use an eligible grant. See the [workstation guide](docs/workstation.md) for Windows and Linux commands, browser acceptance and artifact handling.
+
+![Workstation overview during the real isolated MCP demonstration](docs/images/workstation/overview.png)
 
 ## Verify evidence and analyze a trace
 
@@ -84,13 +104,6 @@ cargo run -p writwell-cli --locked -- contract evaluate contracts/examples/local
 
 Evaluation uses a fresh session snapshot and returns a policy decision. It makes no reservation or upstream request. Use `writwell contract --help` for options. See the [execution contract specification](docs/specifications/execution-contract.md#cli) for exit codes and JSON output.
 
-Run the workstation from the repository root and open the loopback URL printed by Vite. PowerShell can use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`.
-
-```sh
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend dev
-```
-
 ## Capabilities
 
 | Capability | Status |
@@ -98,7 +111,7 @@ pnpm --dir frontend dev
 | Strict YAML compilation, canonical SHA-256 identity and deterministic authorization | Implemented in M1 |
 | In-memory sessions, atomic budget reservations and monotonic confidentiality | Implemented in the M1 contract library |
 | Request-bound approval challenges | Implemented in M1 |
-| Static operator workstation | Implemented |
+| Authenticated local workstation, live approvals, signed evidence and offline analysis | Implemented in M5 |
 | MCP 2026-07-28 stdio mediation and pinned tool binding validation | Implemented in M2 |
 | Durable authorization, one-use operator grants and conservative crash recovery | Implemented in M3 |
 | Signed receipts, independent checkpoints, counterfactual replay and bounded invariant verification | Implemented in M4 |
@@ -121,11 +134,12 @@ The gateway derives exact resource labels from validated arguments and trusts op
 | `integration/mcp/` | Official SDK and independent filesystem interoperability tests |
 | `contracts/examples/` | Synthetic, runnable contract fixtures |
 | `verification/examples/` | Synthetic finite verification scenarios |
-| `frontend/` | Static React workstation |
+| `crates/writwell-api/` | Authenticated loopback HTTP service, live operator delegation and bounded offline jobs |
+| `frontend/` | Connected React operator workstation |
 | `docs/` | Specifications, architecture, security and engineering handoffs |
 | `assets/brand/` | Canonical provisional SVG assets |
 | `scripts/` | Documentation checks |
 
-See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M4 handoff](docs/engineering/handoffs/WW-M4-01.md).
+See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M5 handoff](docs/engineering/handoffs/WW-M5-01.md).
 
 Licensing and public release decisions require owner approval.
