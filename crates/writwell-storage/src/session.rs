@@ -90,8 +90,8 @@ impl Authority {
     }
 
     pub fn open(db: Database, context: Context) -> Result<Self, StorageError> {
-        check_operational(&db, &context)?;
-        let journal = Journal::load(&db.path, &db.conn, &context)?;
+        let state = check_operational(&db, &context)?;
+        let journal = Journal::load(&db.path, &db.conn, &context, &state)?;
         Ok(Self {
             db,
             context,
@@ -154,7 +154,12 @@ impl Authority {
             .transpose()
     }
 
-    pub fn set_verifier(&mut self, key: [u8; 32], rotate: bool) -> Result<(), StorageError> {
+    pub fn set_verifier(
+        &mut self,
+        key: [u8; 32],
+        rotate: bool,
+        at: Timestamp,
+    ) -> Result<(), StorageError> {
         let transaction = self
             .db
             .conn
@@ -173,7 +178,7 @@ impl Authority {
         if affected != 1 {
             return Err(StorageError::State);
         }
-        let state = load(&transaction, &self.context)?.evidence()?;
+        let state = touch(&transaction, &self.context, &self.journal, at)?.evidence()?;
         let change = if rotate {
             SessionChange::OperatorCredentialRotated
         } else {

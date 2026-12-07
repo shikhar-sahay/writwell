@@ -87,6 +87,7 @@ impl Journal {
         db_path: &Path,
         connection: &Connection,
         context: &Context,
+        state: &State,
     ) -> Result<Self, StorageError> {
         let (id, key, capture): (Vec<u8>, Vec<u8>, bool) = connection.query_row(
             "SELECT chain,key_id,capture FROM evidence_head WHERE singleton=1",
@@ -107,7 +108,8 @@ impl Journal {
                 Capture::EvidenceOnly
             },
         };
-        journal.read_chain(connection)?;
+        let (_, receipts) = journal.read_chain(connection)?;
+        crate::audit::verify(connection, state, &receipts)?;
         Ok(journal)
     }
 

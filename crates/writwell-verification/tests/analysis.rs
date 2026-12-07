@@ -254,3 +254,115 @@ fn baseline_reports_signed_mismatch_and_redaction_without_guessing() {
         ReplayStatus::Inconclusive
     );
 }
+
+#[test]
+fn alternative_comparisons_preserve_duplicate_and_conflicting_request_identity() {
+    let (bundle, signer) = trace(false, ReasonCode::PermissionMatched);
+    let mut chain = Chain::new(
+        bundle.manifest.chain,
+        bundle.manifest.context.clone(),
+        signer.public(),
+    )
+    .unwrap();
+    let mut receipts = bundle.receipts;
+    for receipt in &receipts {
+        chain.accept(receipt).unwrap();
+    }
+    let Event::Authorization(original) = &receipts[1].event else {
+        panic!("request evidence required");
+    };
+    let mut retry = original.clone();
+    retry.before = retry.after;
+    retry.reason = ReasonCode::BudgetExhausted;
+    retry.verdict = Verdict::Deny;
+    retry.disposition = Disposition::Denied;
+    retry.reservation = None;
+    let first = signer
+        .issue(&chain, Timestamp(1), Event::Authorization(retry.clone()))
+        .unwrap();
+    chain.accept(&first).unwrap();
+    receipts.push(first);
+    retry.disposition = Disposition::ConflictingIdentity;
+    retry.request.commitment = Bytes([180; 32]);
+    receipts.push(
+        signer
+            .issue(&chain, Timestamp(1), Event::Authorization(retry))
+            .unwrap(),
+    );
+    let bundle = Bundle::from_receipts(signer.public(), receipts).unwrap();
+    let alternative = compile(
+        CONTRACT
+            .replace("max_dispatches: 1", "max_dispatches: 2")
+            .as_bytes(),
+    )
+    .unwrap();
+    for mode in [Mode::Independent, Mode::Sequential] {
+        let report = analyze(&bundle, &signer.public(), None, &alternative, mode).unwrap();
+        assert_eq!(report.status, ReplayStatus::Compared);
+        let duplicate = report.comparisons[1].recomputed.unwrap();
+        assert_eq!(duplicate.verdict, Verdict::Allow);
+        assert_eq!(duplicate.disposition, Disposition::Duplicate);
+        assert_eq!(duplicate.consumed, 1);
+        assert_eq!(
+            report.comparisons[2].recomputed.unwrap().disposition,
+            Disposition::ConflictingIdentity
+        );
+    }
+}
+
+#[test]
+fn replay_rejects_a_signed_attempt_after_termination() {
+    use writwell_evidence::{Execution, SessionChange};
+    let policy = compile(CONTRACT.as_bytes()).unwrap();
+    let (bundle, signer) = trace(false, ReasonCode::PermissionMatched);
+    let mut chain = Chain::new(
+        bundle.manifest.chain,
+        bundle.manifest.context.clone(),
+        signer.public(),
+    )
+    .unwrap();
+    let mut receipts = bundle.receipts;
+    for receipt in &receipts {
+        chain.accept(receipt).unwrap();
+    }
+    let Event::Authorization(original) = &receipts[1].event else {
+        panic!("request evidence required");
+    };
+    let id = original.request.id.clone();
+    let commitment = original.request.commitment;
+    let stopped = signer
+        .issue(
+            &chain,
+            Timestamp(2),
+            Event::Session {
+                change: SessionChange::Terminated,
+                state: PolicyState {
+                    as_of: Timestamp(2),
+                    terminated_at: Some(Timestamp(2)),
+                    revision: 2,
+                    ..original.after
+                },
+            },
+        )
+        .unwrap();
+    chain.accept(&stopped).unwrap();
+    receipts.push(stopped);
+    receipts.push(
+        signer
+            .issue(
+                &chain,
+                Timestamp(2),
+                Event::Execution {
+                    request: id,
+                    commitment,
+                    revision: 1,
+                    state: Execution::Attempted,
+                },
+            )
+            .unwrap(),
+    );
+    let bundle = Bundle::from_receipts(signer.public(), receipts).unwrap();
+    let report = analyze(&bundle, &signer.public(), None, &policy, Mode::Baseline).unwrap();
+    assert_eq!(report.status, ReplayStatus::Inconclusive);
+    assert_eq!(report.finding_sequence, Some(4));
+}

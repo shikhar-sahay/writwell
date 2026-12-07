@@ -792,6 +792,33 @@ mod tests {
     }
 
     #[test]
+    fn altered_operational_approval_cannot_disagree_with_signed_journal() {
+        let (_directory, mut authority) = fixture(true);
+        let request = tool("approval", true);
+        assert!(matches!(
+            authority
+                .authorize(input(&request, &json!({"synthetic": true})), Timestamp(2))
+                .unwrap(),
+            Authorization::Pending { .. }
+        ));
+        authority
+            .db
+            .conn
+            .execute(
+                "UPDATE requests SET approval='approved' WHERE id='approval'",
+                [],
+            )
+            .unwrap();
+        let path = authority.db.path.clone();
+        let context = authority.context.clone();
+        drop(authority);
+        assert!(matches!(
+            Authority::open(Database::open(&path).unwrap(), context),
+            Err(StorageError::Corrupt)
+        ));
+    }
+
+    #[test]
     fn failed_reconciliation_rolls_back_and_can_run_once_after_reopen() {
         let (_path, mut authority) = fixture(false);
         for (id, payload) in [("first", "one"), ("second", "two")] {

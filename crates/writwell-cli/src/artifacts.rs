@@ -49,6 +49,13 @@ impl<'a> Flags<'a> {
 }
 
 pub(crate) fn read(path: &Path, max: usize) -> Result<Vec<u8>, String> {
+    if !path
+        .symlink_metadata()
+        .map_err(|error| error.to_string())?
+        .is_file()
+    {
+        return Err("artifact must be a regular file".into());
+    }
     let file = File::open(path).map_err(|error| error.to_string())?;
     if !file
         .metadata()

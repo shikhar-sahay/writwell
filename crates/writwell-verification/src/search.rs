@@ -190,6 +190,9 @@ fn build(
         explanation: "The final modeled transition violated the selected assertion.".into(),
     };
     let bytes = canonical(&trace).map_err(|error| error.to_string())?;
+    if bytes.len() > MAX_COUNTEREXAMPLE_BYTES - 128 {
+        return Err("counterexample exceeds the portable artifact bound".into());
+    }
     Ok(Counterexample {
         identity: hash("writwell.verification.counterexample.v1", &bytes),
         trace,

@@ -31,6 +31,12 @@ pub(crate) fn run(arguments: Vec<OsString>) -> io::Result<ExitCode> {
             println!("{HELP}");
             Ok(ExitCode::SUCCESS)
         }
+        Some("rotate-key") => artifacts::failure(
+            json,
+            3,
+            "unsupported",
+            "in-place signing-key rotation is unsupported; initialize a separate chain",
+        ),
         Some("verify") => {
             let flags = match Flags::parse(rest, &["--bundle", "--trusted-key", "--checkpoint"]) {
                 Ok(flags) => flags,

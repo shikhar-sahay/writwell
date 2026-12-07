@@ -1,6 +1,10 @@
 //! Bounded, mutually authenticated loopback operator transport.
 
-use crate::{config::Config, durable::Security, gateway::Clock};
+use crate::{
+    config::Config,
+    durable::{Security, wall_time},
+    gateway::Clock,
+};
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -140,6 +144,7 @@ fn equal_key(actual: &Key, expected: &Key) -> bool {
 
 pub fn initialize_operator(config: &Config, rotate: bool) -> Result<Value, String> {
     let security = config.durable()?;
+    let at = wall_time().ok_or("trusted clock unavailable")?;
     let mut authority = config.open_authority()?;
     if !rotate {
         if authority
@@ -151,7 +156,7 @@ pub fn initialize_operator(config: &Config, rotate: bool) -> Result<Value, Strin
         }
         create_private_file(&security.credential, &random()?).map_err(|error| error.to_string())?;
         authority
-            .set_verifier(key_from_file(&security.credential)?, false)
+            .set_verifier(key_from_file(&security.credential)?, false, at)
             .map_err(|error| error.to_string())?;
     } else {
         let expected = authority
@@ -178,7 +183,7 @@ pub fn initialize_operator(config: &Config, rotate: bool) -> Result<Value, Strin
             return Err("operator credential does not authenticate".into());
         }
         authority
-            .set_verifier(key_from_file(&staged)?, true)
+            .set_verifier(key_from_file(&staged)?, true, at)
             .map_err(|error| error.to_string())?;
         fs::rename(staged, &security.credential)
             .map_err(|_| "cannot install staged credential; rerun rotation offline")?;

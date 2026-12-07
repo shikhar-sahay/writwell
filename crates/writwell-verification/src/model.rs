@@ -170,13 +170,18 @@ impl Model {
                         actions.extend([Transition::Approve(slot), Transition::Deny(slot)])
                     }
                     Phase::Approved => actions.push(Transition::Revoke(slot)),
-                    Phase::Reserved => {
-                        actions.extend([Transition::Attempt(slot), Transition::Recover(slot)])
-                    }
-                    Phase::Attempted => actions.push(Transition::Recover(slot)),
+                    Phase::Reserved => actions.push(Transition::Attempt(slot)),
                     _ => {}
                 }
             }
+        }
+        if state
+            .ledger
+            .iter()
+            .flatten()
+            .any(|entry| in_flight(entry.phase))
+        {
+            actions.push(Transition::Recover);
         }
         if usize::from(state.time_index) + 1 < self.scenario.times.len() {
             actions.push(Transition::AdvanceTime);
@@ -213,12 +218,20 @@ impl Model {
                 entry.phase = Phase::Attempted;
                 observation.dispatch = true;
             }
-            Transition::Recover(slot) => {
-                let entry = next.ledger.get_mut(usize::from(slot))?.as_mut()?;
-                if !matches!(entry.phase, Phase::Reserved | Phase::Attempted) {
+            Transition::Recover => {
+                let mut changed = false;
+                for entry in next
+                    .ledger
+                    .iter_mut()
+                    .flatten()
+                    .filter(|entry| in_flight(entry.phase))
+                {
+                    entry.phase = Phase::RecoveredUnknown;
+                    changed = true;
+                }
+                if !changed {
                     return None;
                 }
-                entry.phase = Phase::RecoveredUnknown;
             }
             Transition::AdvanceTime => {
                 next.time_index = next.time_index.checked_add(1)?;
@@ -334,7 +347,7 @@ impl Model {
         let state = &step.state;
         let facts = &step.observation;
         let operation = match step.transition {
-            Transition::Submit(slot) | Transition::Attempt(slot) | Transition::Recover(slot) => {
+            Transition::Submit(slot) | Transition::Attempt(slot) => {
                 self.scenario.requests.get(usize::from(slot))
             }
             _ => None,
@@ -388,6 +401,10 @@ impl Model {
         }
         None
     }
+}
+
+fn in_flight(phase: Phase) -> bool {
+    matches!(phase, Phase::Reserved | Phase::Attempted)
 }
 
 fn authorized(facts: &Observation) -> bool {
@@ -467,7 +484,7 @@ pub enum Transition {
     Deny(u8),
     Revoke(u8),
     Attempt(u8),
-    Recover(u8),
+    Recover,
     AdvanceTime,
     Terminate,
 }

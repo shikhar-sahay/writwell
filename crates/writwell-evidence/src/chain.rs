@@ -1,6 +1,6 @@
 use crate::{
-    Bytes, Context, Error, Event, MAX_BUNDLE_BYTES, MAX_RECEIPT_BYTES, MAX_RECEIPTS, VERSION,
-    canonical, hash,
+    Bytes, Capture, Context, Error, Event, MAX_BUNDLE_BYTES, MAX_RECEIPT_BYTES, MAX_RECEIPTS,
+    VERSION, canonical, hash,
 };
 use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -155,6 +155,7 @@ pub struct Chain {
     key: VerifyingKey,
     head: Head,
     last_time: Option<Timestamp>,
+    capture: Option<Capture>,
 }
 
 impl Chain {
@@ -171,6 +172,7 @@ impl Chain {
             key,
             head,
             last_time: None,
+            capture: None,
         })
     }
 
@@ -203,6 +205,24 @@ impl Chain {
             return Err(Error::Signature);
         }
         verify_signature(&self.key, SIGNATURE, body, receipt.signature)?;
+        if let Event::Authorization(event) = &receipt.event
+            && let Some(request) = &event.request.metadata
+            && (self.capture != Some(Capture::AuthorizationMetadata)
+                || event.request.id != request.id
+                || event.request.server != request.selector.server
+                || event.request.tool != request.selector.tool
+                || event.request.action != request.selector.action
+                || event.request.resource_commitment
+                    != hash(
+                        "writwell.evidence.resource.v1",
+                        &canonical(&request.selector.resource)?,
+                    ))
+        {
+            return Err(Error::Context);
+        }
+        if let Event::Activation { capture, .. } = &receipt.event {
+            self.capture = Some(*capture);
+        }
         self.head = Head {
             sequence: body.sequence,
             commitment: receipt.commitment()?,

@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use writwell_contract::{
     CompiledContract, ReasonCode, SessionCheckpoint, SessionSnapshot, Verdict, evaluate,
     reservation_counters,
@@ -8,7 +8,7 @@ use writwell_core::{Request, RequestId, SessionId, Timestamp};
 use writwell_evidence::{
     Activation, ApprovalChange, Authorization, Bundle, Bytes, Capture, Checkpoint, Coverage,
     Disposition, Event, Execution, PolicyState, SEMANTICS_VERSION, SessionChange, TrustedKey,
-    canonical, hash, verify,
+    verify,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -246,13 +246,20 @@ impl Trace {
         commitment: Bytes<32>,
         revision: u64,
         state: Execution,
+        policy: PolicyState,
     ) -> Option<()> {
         let record = self.reservations.get_mut(id)?;
         if record.commitment != commitment || record.revision != revision {
             return None;
         }
         let valid = match state {
-            Execution::Attempted | Execution::StoppedBeforeSend => record.outcome.is_none(),
+            Execution::Attempted => {
+                record.outcome.is_none()
+                    && revision == policy.revision
+                    && policy.terminated_at.is_none()
+                    && policy.as_of < policy.expires_at
+            }
+            Execution::StoppedBeforeSend => record.outcome.is_none(),
             Execution::RecoveredUnknown => {
                 record.outcome.is_none() || record.outcome == Some(Execution::Attempted)
             }
@@ -339,7 +346,8 @@ pub fn analyze(
         return Ok(report);
     };
     let mut trace = Trace::default();
-    let mut seen = BTreeSet::new();
+    let mut alternative_records = BTreeMap::new();
+    let mut alternative_ids = BTreeMap::new();
     let mut original_ids = Vec::new();
     for receipt in &bundle.receipts[1..] {
         let at = receipt.body.at;
@@ -350,10 +358,13 @@ pub fn analyze(
                 report.finding_sequence = Some(sequence);
                 return Ok(report);
             };
-            if !binding_matches(event, request)
-                || !same_state(original, event.before)
-                || trace.authorization(event, at).is_none()
-            {
+            let commitment = event.request.commitment;
+            let recorded_duplicate = trace.requests.contains_key(&commitment);
+            let recorded_conflict = trace
+                .requests_by_id
+                .get(&request.id)
+                .is_some_and(|prior| *prior != commitment);
+            if !same_state(original, event.before) || trace.authorization(event, at).is_none() {
                 report.finding = Some(Finding::InconsistentTransition);
                 report.finding_sequence = Some(sequence);
                 return Ok(report);
@@ -378,15 +389,30 @@ pub fn analyze(
             let disposition = if baseline || identical_contract {
                 event.disposition
             } else {
-                match decision.verdict() {
-                    Verdict::Deny => Disposition::Denied,
-                    Verdict::ApprovalRequired => Disposition::Pending,
-                    Verdict::Allow
-                        if mode == Mode::Sequential && seen.contains(&event.request.commitment) =>
-                    {
-                        Disposition::Duplicate
+                let (conflict, previous) = match mode {
+                    Mode::Independent => (
+                        recorded_conflict,
+                        recorded_duplicate.then_some(Disposition::ApprovalUnavailable),
+                    ),
+                    Mode::Sequential => (
+                        alternative_ids
+                            .get(&request.id)
+                            .is_some_and(|prior| *prior != commitment),
+                        alternative_records.get(&commitment).copied(),
+                    ),
+                    Mode::Baseline => {
+                        unreachable!("baseline uses the verified original disposition")
                     }
-                    Verdict::Allow => Disposition::Reserved,
+                };
+                match (conflict, decision.verdict(), previous) {
+                    (true, _, _) => Disposition::ConflictingIdentity,
+                    (false, Verdict::Deny, _) => Disposition::Denied,
+                    (false, Verdict::ApprovalRequired, None | Some(Disposition::Pending)) => {
+                        Disposition::Pending
+                    }
+                    (false, Verdict::ApprovalRequired, Some(_)) => Disposition::ApprovalUnavailable,
+                    (false, Verdict::Allow, Some(_)) => Disposition::Duplicate,
+                    (false, Verdict::Allow, None) => Disposition::Reserved,
                 }
             };
             let mut after = before;
@@ -395,7 +421,12 @@ pub fn analyze(
             }
             if mode == Mode::Sequential {
                 alternative = after;
-                seen.insert(event.request.commitment);
+                if disposition != Disposition::ConflictingIdentity {
+                    alternative_ids
+                        .entry(request.id.clone())
+                        .or_insert(commitment);
+                    alternative_records.entry(commitment).or_insert(disposition);
+                }
             }
             let material = decision.verdict() != event.verdict
                 || decision.reason() != event.reason
@@ -469,7 +500,16 @@ pub fn analyze(
                 } => {
                     trace.presigned_approval_event.is_none()
                         && trace
-                            .execution(request, *commitment, *revision, *state)
+                            .execution(
+                                request,
+                                *commitment,
+                                *revision,
+                                *state,
+                                PolicyState {
+                                    as_of: at,
+                                    ..original
+                                },
+                            )
                             .is_some()
                 }
                 _ => false,
@@ -519,16 +559,6 @@ fn view(
         budget: state.budget,
         confidentiality: state.confidentiality,
     }
-}
-
-fn binding_matches(event: &Authorization, request: &Request) -> bool {
-    event.request.id == request.id
-        && event.request.server == request.selector.server
-        && event.request.tool == request.selector.tool
-        && event.request.action == request.selector.action
-        && canonical(&request.selector.resource).is_ok_and(|bytes| {
-            event.request.resource_commitment == hash("writwell.evidence.resource.v1", &bytes)
-        })
 }
 
 fn same_state(mut previous: PolicyState, current: PolicyState) -> bool {
