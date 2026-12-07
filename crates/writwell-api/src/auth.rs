@@ -185,12 +185,29 @@ mod tests {
                 .is_err()
         );
         assert!(operator.check_csrf(&HeaderMap::new()).is_err());
+        assert!(auth.authenticate(&HeaderMap::new(), now).is_err());
         let mut csrf = HeaderMap::new();
+        csrf.insert(
+            "x-writwell-csrf",
+            secret().unwrap().to_string().parse().unwrap(),
+        );
+        assert!(operator.check_csrf(&csrf).is_err());
         csrf.insert(
             "x-writwell-csrf",
             operator.csrf.to_string().parse().unwrap(),
         );
         assert!(operator.check_csrf(&csrf).is_ok());
+        csrf.append(
+            "x-writwell-csrf",
+            operator.csrf.to_string().parse().unwrap(),
+        );
+        assert!(operator.check_csrf(&csrf).is_err());
+        let mut ambiguous = headers(new_cookie);
+        ambiguous.append(
+            header::COOKIE,
+            format!("{COOKIE}={new_cookie}").parse().unwrap(),
+        );
+        assert!(auth.authenticate(&ambiguous, now).is_err());
         auth.logout(operator);
         assert!(auth.authenticate(&headers(new_cookie), now).is_err());
         let (mut auth, token) = Auth::new(now).unwrap();

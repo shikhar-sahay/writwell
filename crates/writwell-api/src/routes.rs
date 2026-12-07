@@ -478,3 +478,59 @@ fn events(app: App, principal: Principal) -> Result<Response, Error> {
         .keep_alive(KeepAlive::default())
         .into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+
+    fn payload(value: &str) -> Request {
+        Request::builder()
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(value.to_owned()))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn body_admission_rejects_ambiguous_and_oversized_inputs() {
+        let code = "5".repeat(64);
+        let valid = format!(r#"{{"code":"{code}"}}"#);
+        assert!(body::<Bootstrap>(payload(&valid), 1024).await.is_ok());
+        assert!(matches!(
+            body::<Bootstrap>(payload(&valid), valid.len() - 1).await,
+            Err(Error::TooLarge)
+        ));
+        for invalid in [
+            format!(r#"{{"code":"{code}","code":"{code}"}}"#),
+            format!(r#"{{"code":"{code}","unexpected":true}}"#),
+            "not JSON".into(),
+        ] {
+            assert!(matches!(
+                body::<Bootstrap>(payload(&invalid), 1024).await,
+                Err(Error::Invalid)
+            ));
+        }
+    }
+
+    #[test]
+    fn receipt_query_accepts_exact_typed_filters_and_rejects_ambiguity() {
+        let parse = |value: &str| query::<ReceiptQuery>(&value.parse::<Uri>().unwrap());
+        let valid =
+            parse("/api/v1/evidence/receipts?after=5&session=review-1&from=6&until=9").unwrap();
+        assert_eq!(valid.after, 5);
+        assert_eq!(valid.session, Some("review-1".parse().unwrap()));
+        assert_eq!((valid.from, valid.until), (Some(6), Some(9)));
+        for invalid in [
+            "/x?after=1&after=2",
+            "/x?verdict=unsupported",
+            "/x?session=invalid%20session",
+            "/x?unknown=true",
+        ] {
+            assert!(matches!(parse(invalid), Err(Error::Invalid)));
+        }
+        assert!(matches!(
+            parse(&format!("/x?session={}", "x".repeat(513))),
+            Err(Error::TooLarge)
+        ));
+    }
+}

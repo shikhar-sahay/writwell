@@ -76,6 +76,9 @@ test("authenticated browser workflows use the real gateway and offline engines",
     const unauthorized = await context.request.get(web.origin + "/api/v1/runtime");
     expect(unauthorized.status()).toBe(401);
     expect((await context.request.get(web.origin + "/api/v1/events")).status()).toBe(401);
+    const unsupported = await context.request.get(web.origin + "/api/v2/runtime");
+    expect(unsupported.status()).toBe(501);
+    expect((await unsupported.json()).error.code).toBe("unsupported");
     expect((await context.request.get(web.origin + "/api/v1/runtime", {headers:{Host:"untrusted.invalid"}})).status()).toBe(403);
     expect((await context.request.get(web.origin + "/api/v1/runtime", {headers:{Origin:"http://untrusted.invalid"}})).status()).toBe(403);
     await page.goto(web.origin + "/overview");
@@ -194,6 +197,15 @@ test("authenticated browser workflows use the real gateway and offline engines",
     await test.step("export and independently verify signed evidence", async () => {
       await dashboard(page,"Evidence");
       await expect(page.getByRole("heading",{name:"Current chain"})).toBeVisible();
+      const filtered = await context.request.get(web.origin + "/api/v1/evidence/receipts?session=integration&verdict=deny");
+      expect(filtered.ok()).toBe(true);
+      const filteredReceipts = (await filtered.json()).receipts;
+      expect(filteredReceipts.length).toBeGreaterThan(0);
+      expect(filteredReceipts.every((receipt) => receipt.event.verdict === "deny")).toBe(true);
+      const invalidPage = await context.request.get(web.origin + "/api/v1/evidence/receipts?after=7&through=6");
+      expect(invalidPage.status()).toBe(400);
+      expect((await invalidPage.json()).error.code).toBe("invalid_input");
+      expect((await context.request.get(web.origin + "/api/v1/evidence/private-key")).status()).toBe(404);
       await page.getByRole("link",{name:"#1",exact:true}).click();
       await expect(page.getByRole("heading",{name:"Receipt 1"})).toBeVisible();
       await capture(page, info, "05-evidence");
