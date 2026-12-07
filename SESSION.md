@@ -11,6 +11,10 @@
 
 The clean assignment checkout and private origin matched `a4e642cbe82c3fa2f89cdde5a7e61332eb6de7c1`. Supported escalation, Rust 1.100.1, Windows MSVC, Node 22.17.0 and pnpm 10.12.4 worked. All pre-existing local gates passed, including 68 Rust tests, 24 real MCP subprocess tests and two frontend tests. The integrated M4 case verified 20 receipts, matched seven recorded evaluations, and left the upstream count at four throughout analysis. [M4 handoff](docs/engineering/handoffs/WW-M4-01.md) · [M4 CI](https://github.com/shikhar-sahay/writwell/actions/runs/47897037261)
 
+## Real browser checkpoint
+
+The loopback API connects through the gateway owner and the eight React pages consume actual state. Chromium passed the real browser workflow, including authenticated exact approval, no dispatch on approval, replay rejection, process-kill recovery, signed downloads, tamper rejection, replay divergence and counterexample reproduction. The independently recorded upstream count remained three during offline analysis. A populated editor's label was corrected after the first browser run exposed an accessibility failure. Final security and visual review, full gates, documentation and delivery remain.
+
 ## Implementation plan
 
 1. Preserve exclusive SQLite ownership and MCP stdio. Add bounded workstation operations to the existing mutually authenticated operator channel.

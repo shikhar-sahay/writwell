@@ -1,0 +1,283 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+import { binary, connect, contract, initialize, raw, request, setup, tool, waitFor } from "../harness.mjs";
+
+const assets = fileURLToPath(new URL("../../../frontend/dist", import.meta.url));
+
+async function workstation(fixture) {
+  initialize(fixture);
+  const child = spawn(binary, ["workstation", "serve", "--config", fixture.configPath,
+    "--assets", assets, "--port", "0"], { cwd: fixture.root, stdio: ["ignore","pipe","pipe"] });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+  const exited = once(child, "exit");
+  fixture.cleanup.push(async () => { child.kill(); await exited; });
+  await waitFor(() => /^One-use workstation code \(expires in 120 seconds\) [a-f0-9]{64}\s*$/m.test(stdout) || child.exitCode !== null);
+  const origin = stdout.match(/^Workstation (http:\/\/127\.0\.0\.1:\d+)\s*$/m)?.[1];
+  const code = stdout.match(/^One-use workstation code \(expires in 120 seconds\) ([a-f0-9]{64})\s*$/m)?.[1];
+  assert.ok(origin && code, stderr || "workstation failed to start");
+  return { origin, code };
+}
+
+async function download(page, name) {
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name }).click()]);
+  return readFileSync(await file.path(), "utf8");
+}
+
+function sorted(value) {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key,sorted(value[key])]));
+  return value;
+}
+
+function hash(domain, value) {
+  return createHash("sha256").update(domain).update(Buffer.from([0])).update(JSON.stringify(sorted(value))).digest("hex");
+}
+
+function shortened(text) {
+  const bundle = JSON.parse(text);
+  bundle.receipts.pop();
+  const last = bundle.receipts.at(-1);
+  bundle.manifest.head = { sequence:last.body.sequence,commitment:hash("writwell.evidence.link.v1",last) };
+  bundle.manifest_commitment = hash("writwell.evidence.manifest.v1",bundle.manifest);
+  return JSON.stringify(bundle);
+}
+
+async function dashboard(page, name) {
+  await page.getByRole("navigation", { name:"Workstation navigation" }).getByRole("link", { name, exact:true }).click();
+  return page.locator("main");
+}
+
+async function capture(page, info, name) {
+  await page.screenshot({ path:info.outputPath(name + ".png"), fullPage:false, animations:"disabled" });
+}
+
+async function fits(page, width, height) {
+  await page.setViewportSize({ width,height });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+}
+
+const approvalPolicy = contract.replace("max_dispatches: 1", "max_dispatches: 3");
+
+test("authenticated browser workflows use the real gateway and offline engines", async ({ page, context }, info) => {
+  const cleanup = [];
+  const fixture = setup({ after: (fn) => cleanup.push(fn) }, { contract:approvalPolicy, captureReplay:true });
+  try {
+    let live = await connect(null, fixture);
+    const web = await workstation(fixture);
+    const unauthorized = await context.request.get(web.origin + "/api/v1/runtime");
+    expect(unauthorized.status()).toBe(401);
+    expect((await context.request.get(web.origin + "/api/v1/events")).status()).toBe(401);
+    expect((await context.request.get(web.origin + "/api/v1/runtime", {headers:{Origin:"http://untrusted.invalid"}})).status()).toBe(403);
+    await page.goto(web.origin + "/overview");
+    await expect(page.getByRole("heading",{ name:"Connect as operator" })).toBeVisible();
+    await capture(page, info, "00-sign-in");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button", {name:"Connect workstation"}).click();
+    await expect(page.getByRole("heading", {name:"Overview", exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Runtime health"})).toBeVisible();
+    await context.tracing.start({ screenshots:true,snapshots:true,sources:false });
+    expect((await context.request.post(web.origin + "/api/v1/auth/bootstrap", {headers:{Origin:web.origin}, data:{code:web.code}})).status()).toBe(401);
+    const auth = await (await context.request.get(web.origin + "/api/v1/auth")).json();
+    const headers = { Origin:web.origin, "X-Writwell-CSRF":auth.csrf };
+    expect((await context.request.post(web.origin + "/api/v1/auth/logout",{headers:{Origin:web.origin},data:{}})).status()).toBe(403);
+    expect((await context.request.post(web.origin + "/api/v1/jobs",{headers:{...headers,Origin:"http://untrusted.invalid"},data:{}})).status()).toBe(403);
+
+    await test.step("observe allowed and denied operations", async () => {
+      const allowed = await tool(live.client,"write_note","allowed.txt","synthetic browser approval workflow");
+      expect(allowed.structuredContent.written).toBe("allowed.txt");
+      expect(fixture.invocations()).toHaveLength(1);
+      await assert.rejects(tool(live.client,"write_note","denied.txt"), (error) => error.code === -32030);
+      expect(fixture.invocations()).toHaveLength(1);
+      expect(fixture.exists("denied.txt")).toBe(false);
+      await expect(page.getByRole("table",{name:"Security activity"}).getByText("denied",{exact:true})).toBeVisible();
+      await capture(page, info, "01-overview");
+      await dashboard(page,"Live Sessions");
+      await page.getByRole("link",{name:"integration",exact:true}).click();
+      await expect(page.getByRole("heading",{name:"Security context"})).toBeVisible();
+      await expect(page.getByRole("table",{name:"Persistent request ledger"}).getByText("explicit deny")).toBeVisible();
+      await capture(page, info, "02-session");
+    });
+
+    await test.step("review an exact request and consume one grant", async () => {
+      let id;
+      const payload = "browser approved fixture";
+      await assert.rejects(tool(live.client,"write_note","approval.txt",payload), (error) => {
+        id = error.data?.challenge;
+        return error.code === -32031 && typeof id === "string";
+      });
+      expect(fixture.invocations()).toHaveLength(1);
+      await dashboard(page,"Approvals");
+      await page.getByRole("link", {name:id,exact:true}).click();
+      await expect(page.getByRole("heading",{name:"Review approval"})).toBeVisible();
+      await expect(page.getByText("approval.txt",{exact:true})).toBeVisible();
+      const original = await (await context.request.get(web.origin + "/api/v1/approvals/" + id)).json();
+      const review = { action:"approve", confirmation:"APPROVE " + id, digest:original.digest, revision:original.session_revision };
+      expect((await context.request.post(web.origin + "/api/v1/approvals/" + id + "/review",
+        {headers,data:{...review,revision:review.revision+1}})).status()).toBe(409);
+      expect((await context.request.post(web.origin + "/api/v1/approvals/" + id + "/review",
+        {headers,data:{...review,digest:"0".repeat(64)}})).status()).toBe(409);
+      await capture(page, info, "03-approval");
+      await page.getByRole("button",{name:"Approve request"}).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("button",{name:"Confirm decision"})).toBeDisabled();
+      await capture(page, info, "03-approval-confirmation");
+      await dialog.getByLabel("Confirmation phrase").fill("APPROVE " + id);
+      await dialog.getByRole("button",{name:"Confirm decision"}).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(page.locator(".approval-strip")).toContainText("approved");
+      expect(fixture.invocations()).toHaveLength(1);
+      const resubmitted = await tool(live.client,"write_note","approval.txt",payload);
+      expect(resubmitted.structuredContent.written).toBe("approval.txt");
+      expect(fixture.output("approval.txt")).toBe(payload);
+      expect(fixture.invocations()).toHaveLength(2);
+      await expect(page.locator(".approval-strip")).toContainText("consumed");
+      await assert.rejects(tool(live.client,"write_note","approval.txt",payload), (error) => error.code === -32030);
+      expect(fixture.invocations()).toHaveLength(2);
+    });
+
+    await test.step("inspect active policy and validate a draft", async () => {
+      await dashboard(page,"Contracts");
+      await expect(page.getByRole("heading",{name:"Active contract"})).toBeVisible();
+      await capture(page, info, "04-contract");
+      await page.getByRole("link",{name:"Validate contract"}).click();
+      await page.getByLabel("Contract source",{exact:true}).fill("invalid: [");
+      await page.getByRole("button",{name:"Validate draft"}).click();
+      await expect(page.getByRole("heading",{name:"Compiler result"})).toBeVisible();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await capture(page, info, "04-contract-invalid");
+      await page.getByLabel("Contract source",{exact:true}).fill(approvalPolicy);
+      await page.getByRole("button",{name:"Validate draft"}).click();
+      await expect(page.getByRole("table",{name:"Compiled rules"})).toBeVisible();
+    });
+
+    await test.step("show real recovered uncertainty without redispatch", async () => {
+      await live.client.close();
+      const interrupted = raw(null,fixture,"observed");
+      interrupted.send(request("ready","server/discover"));
+      expect((await interrupted.next()).id).toBe("ready");
+      interrupted.send(request("interrupted","tools/call",{name:"write_note",arguments:{path:"second.txt",value:"isolated interrupted write"}}));
+      await waitFor(() => fixture.exists("checkpoint"));
+      expect(fixture.output("second.txt")).toBe("isolated interrupted write");
+      expect(fixture.invocations()).toHaveLength(3);
+      expect(interrupted.child.kill("SIGKILL")).toBe(true);
+      await interrupted.exited;
+      live = await connect(null, fixture);
+      await dashboard(page,"Overview");
+      await expect(page.getByRole("table",{name:"Security activity"}).getByText("recovered unknown",{exact:true})).toBeVisible();
+      expect(fixture.invocations()).toHaveLength(3);
+    });
+
+    let bundle, key, anchor;
+    await test.step("export and independently verify signed evidence", async () => {
+      await dashboard(page,"Evidence");
+      await expect(page.getByRole("heading",{name:"Current chain"})).toBeVisible();
+      await page.getByRole("link",{name:"#1",exact:true}).click();
+      await expect(page.getByRole("heading",{name:"Receipt 1"})).toBeVisible();
+      await capture(page, info, "05-evidence");
+      await page.getByRole("link",{name:"Back to evidence"}).click();
+      bundle = await download(page,"Export evidence bundle");
+      key = await download(page,"Export public key");
+      anchor = await download(page,"Export checkpoint");
+      await page.getByRole("link",{name:"Verify evidence",exact:true}).click();
+      const verify = async (input, signingKey, checkpoint, coverage) => {
+        await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(input);
+        await page.getByLabel("Trusted public key JSON",{exact:true}).fill(signingKey);
+        await page.getByLabel("Trusted checkpoint JSON (optional)",{exact:true}).fill(checkpoint);
+        await page.getByRole("button",{name:"Verify bundle"}).click();
+        await expect(page.locator("section.panel").filter({has:page.getByRole("heading",{name:"Verification result"})}).locator(".badge")).toHaveText(coverage);
+      };
+      await verify(bundle,key,anchor,"valid checkpoint anchored");
+      const changed = JSON.parse(bundle);
+      changed.receipts[2].event.reason = "default_deny";
+      await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(JSON.stringify(changed));
+      await page.getByRole("button",{name:"Verify bundle"}).click();
+      await expect(page.getByRole("alert")).toContainText(/signature/i);
+      await capture(page, info, "05-evidence-invalid");
+      const wrong = JSON.parse(key);
+      wrong.public_key = "0".repeat(64);
+      await verify(bundle,JSON.stringify(wrong),anchor,"invalid");
+      const prefix = shortened(bundle);
+      await verify(prefix,key,"","valid unanchored");
+      await verify(prefix,key,anchor,"valid prefix incomplete checkpoint");
+    });
+
+    await test.step("replay original and alternative contracts without tool calls", async () => {
+      await dashboard(page,"Replay Lab");
+      await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(bundle);
+      await page.getByLabel("Trusted public key JSON",{exact:true}).fill(key);
+      await page.getByLabel("Contract YAML",{exact:true}).fill(approvalPolicy);
+      await page.getByRole("button",{name:"Run replay"}).click();
+      await expect(page.getByRole("table",{name:"Decision comparison"})).toBeVisible();
+      await expect(page.getByText("matched",{exact:true})).toBeVisible();
+      const stricter = approvalPolicy.replace("denials:\n","denials:\n  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}\n");
+      await page.getByLabel("Replay mode").selectOption("sequential");
+      await page.getByLabel("Contract YAML",{exact:true}).fill(stricter);
+      await page.getByRole("button",{name:"Run replay"}).click();
+      await expect(page.getByText(/first divergence/, {exact:false}).last()).toBeVisible();
+      await expect(page.getByText("hypothetical continuation").first()).toBeVisible();
+      expect(fixture.invocations()).toHaveLength(3);
+      await capture(page, info, "06-replay");
+    });
+
+    await test.step("discover and reproduce a counterexample, then hit bounds", async () => {
+      await dashboard(page,"Verification");
+      await page.getByRole("button",{name:"Load restrictive example"}).click();
+      await page.getByRole("button",{name:"Run bounded check"}).click();
+      await expect(page.getByText(/no counterexample within bounds|exhaustive for declared finite model/).first()).toBeVisible();
+      await page.getByRole("button",{name:"Load insecure example"}).click();
+      await page.getByRole("button",{name:"Run bounded check"}).click();
+      await expect(page.getByRole("heading",{name:"Counterexample",exact:true})).toBeVisible();
+      await expect(page.getByText("Violating state",{exact:true})).toBeVisible();
+      await capture(page, info, "07-counterexample");
+      await page.getByRole("button",{name:"Reproduce counterexample",exact:true}).click();
+      await expect(page.getByText("reproduced",{exact:true}).first()).toBeVisible();
+      await page.getByLabel("Maximum states").fill("1");
+      await page.getByRole("button",{name:"Run bounded check"}).click();
+      await expect(page.getByText("inconclusive resource limit",{exact:true}).first()).toBeVisible();
+      await capture(page, info, "07-inconclusive");
+      expect(fixture.invocations()).toHaveLength(3);
+    });
+
+    await test.step("disconnect, reconnect, inspect responsive widths, and log out", async () => {
+      await dashboard(page,"Settings");
+      await expect(page.getByRole("heading",{name:"Operator session"})).toBeVisible();
+      await capture(page, info, "08-settings");
+      await live.client.close();
+      await expect(page.locator(".account .badge")).toHaveText("disconnected");
+      const restarted = await connect(null,fixture);
+      await expect(page.locator(".account .badge")).toHaveText("connected");
+      const current = await (await context.request.get(web.origin + "/api/v1/runtime")).json();
+      expect(current.latest.session.consumed).toBe(3);
+      expect(fixture.invocations()).toHaveLength(3);
+      await fits(page,1280,800);
+      await fits(page,1024,768);
+      await fits(page,390,844);
+      await page.getByRole("button",{name:"Toggle navigation"}).click();
+      await dashboard(page,"Overview");
+      await expect(page.getByRole("heading",{name:"Overview",exact:true})).toBeVisible();
+      await capture(page, info, "09-mobile");
+      await fits(page,390,844);
+      await page.getByRole("button",{name:"Sign out",exact:true}).click();
+      await expect(page.getByRole("heading",{name:"Connect as operator"})).toBeVisible();
+      expect((await context.request.get(web.origin + "/api/v1/runtime")).status()).toBe(401);
+      await restarted.client.close();
+    });
+    await context.tracing.stop();
+    console.log("Real browser acceptance observed three upstream calls before and after all offline analysis.");
+  } catch (error) {
+    await context.tracing.stop({path:info.outputPath("trace.zip")}).catch(() => {});
+    throw error;
+  } finally {
+    for (const after of cleanup.reverse()) await after();
+  }
+});
