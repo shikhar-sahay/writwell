@@ -7,10 +7,10 @@ describe("static operator workstation", () => {
     const screen = renderToStaticMarkup(<App />);
 
     expect(screen).toContain("<h1>Autonomy, duly authorized.</h1>");
-    expect(screen).toContain("Current milestone · M3");
-    expect(screen).toContain("Durable Authorization &amp; Recovery");
+    expect(screen).toContain("Current milestone · M4");
+    expect(screen).toContain("Evidence &amp; Verification");
     expect(screen).toContain("MCP 2026-07-28");
-    expect(screen).toContain("operator CLI");
+    expect(screen).toContain("verify evidence");
   });
 
   it("links keyboard navigation to the main landmark", () => {

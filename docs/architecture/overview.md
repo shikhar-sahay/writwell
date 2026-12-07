@@ -1,6 +1,6 @@
 # System architecture
 
-M3 mediates MCP 2026-07-28 tools over local stdio using durable authorization, verified one-use operator approvals and conservative recovery. The offline contract commands and static workstation continue to use the established project boundaries.
+The MCP 2026-07-28 gateway uses durable authorization, one-use operator approvals and conservative recovery. M4 commits signed evidence with operational state and supports offline verification and analysis.
 
 ## Runtime and trust boundaries
 
@@ -35,14 +35,35 @@ Direct children use explicit executable paths, argument vectors, a configured wo
 | --- | --- | --- |
 | `writwell-core` | M1 | Validated domain values and normalized requests. |
 | `writwell-contract` | M1 | Compilation, pure evaluation and in-memory session state. Uses core. |
-| `writwell-mcp` | M2 | Strict bounded JSON-RPC messages and stdio framing. Independent of policy. |
+| `writwell-mcp` | M2 | Strict bounded JSON-RPC messages and stdio framing. Uses the core JSON reader. |
 | `writwell-runtime` | M2 | Trusted bindings, process supervision, authenticated operator service and dispatch permits. Uses core, contract, MCP and storage. |
-| `writwell-cli` | M0 | Operator entry points and stdio service. Uses core, contract and runtime. |
-| `writwell-storage` | M3 | SQLite authority, approvals and execution recovery. Uses core and contract. |
-| `writwell-evidence`, `writwell-verification` | Planned M4 | Evidence, independent validation and shared-semantics replay. |
+| `writwell-cli` | M0 | Operator and offline analysis entry points. Uses core, contract, runtime, evidence and verification. |
+| `writwell-storage` | M3 | SQLite authority, approvals, execution recovery and atomic receipt appends. Uses core, contract and evidence. |
+| `writwell-evidence` | M4 | Canonical signed receipts, checkpoints and portable bundle verification. Uses core and typed contract verdicts. |
+| `writwell-verification` | M4 | Baseline and counterfactual replay and finite invariant searches. Uses core, contract and evidence. |
 | `writwell-api` | Planned M5 | Authenticated local operator control plane. |
 
 The React workstation displays static implementation status. The [MCP integration specification](../specifications/mcp-integration.md) records the wire subset and [gateway configuration](../specifications/gateway-configuration.md) defines the operator inputs and boundary limits.
+
+## Evidence and offline analysis
+
+```mermaid
+flowchart LR
+    Request[Validated MCP request] --> Evaluation[Contract evaluator]
+    Evaluation --> Reservation[SQLite reservation and receipts]
+    Key[Protected signing identity] --> Reservation
+    Reservation --> Attempt[Committed attempt and receipt]
+    Key --> Attempt
+    Attempt --> Tool[Supervised upstream]
+    Tool --> Outcome[Committed observed outcome and receipt]
+    Outcome --> Bundle[Offline portable bundle]
+    Checkpoint[Independently retained key and checkpoint] --> Verifier[Offline evidence verifier]
+    Bundle --> Verifier
+    Verifier --> Replay[Offline baseline and counterfactual replay]
+    Scenario[Finite scenario] --> Checker[Offline bounded checker]
+```
+
+Replay and the checker use the contract evaluator and reservation calculation through a dispatch-free dependency graph. See [evidence](../specifications/evidence.md) and [verification](../specifications/verification.md).
 
 ## Persistence and failure boundaries
 

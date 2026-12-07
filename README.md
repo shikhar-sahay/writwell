@@ -6,7 +6,7 @@
 
 **Define. Enforce. Verify.**
 
-Writwell is a contract-driven security runtime for autonomous AI agents. M3 mediates configured MCP stdio tool calls with durable authorization, single-use human approval and crash recovery. The operator workstation displays milestone status.
+Writwell is a contract-driven security runtime for autonomous AI agents. The local MCP gateway mediates configured tools with durable authorization, single-use human approval and crash recovery. M4 signs those decisions and outcomes and provides offline trace replay and bounded invariant verification. The workstation displays the current milestone.
 
 An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
@@ -41,6 +41,25 @@ writwell operator --config <path> sessions inspect
 ```
 
 Approval requires typing `APPROVE <challenge-id>` after reading the exact review record. Resubmit the same tool call after approval. To recover, relaunch with the same configuration and inspect the session and executions again. The [gateway configuration specification](docs/specifications/gateway-configuration.md) explains enrollment and provides the tested configuration fixture.
+
+## Verify evidence and analyze a trace
+
+Use `writwell storage init --config <path> --capture-replay` when initializing a new session whose normalized authorization metadata may be included in evidence. The default capture retains commitments and excludes resource labels and raw payloads. Existing M3 state can be upgraded offline with `writwell storage migrate --config <path>`. The activation receipt labels earlier history as unsigned.
+
+Stop the gateway before exporting evidence. Choose protected output locations and retain the checkpoint and trusted public key independently.
+
+```text
+writwell evidence key --config gateway.json --out trusted-key.json
+writwell evidence checkpoint --config gateway.json --out checkpoint.json
+writwell evidence export --config gateway.json --out evidence.json
+writwell evidence verify --bundle evidence.json --trusted-key trusted-key.json --checkpoint checkpoint.json --json
+writwell replay baseline --bundle evidence.json --trusted-key trusted-key.json --contract contract.yaml --json
+writwell replay compare --bundle evidence.json --trusted-key trusted-key.json --contract alternative.yaml --mode sequential --json
+writwell verify check --scenario verification/examples/sensitive-transfer.json --out counterexample.json --json
+writwell verify reproduce --counterexample counterexample.json --json
+```
+
+The included synthetic scenario is intentionally over-permissive and returns exit code 5 with a real model counterexample. The pinned integration suite above demonstrates allowed and denied MCP calls, approval, process termination, anchored evidence, tamper detection and zero new upstream calls during offline analysis. Its fixture runs on Linux and Windows. See the [CLI reference](docs/specifications/cli.md), [signed evidence](docs/specifications/evidence.md), [trace replay](docs/specifications/replay.md) and [bounded verification](docs/specifications/verification.md).
 
 ## Offline contract quickstart
 
@@ -82,7 +101,7 @@ pnpm --dir frontend dev
 | Static operator workstation | Implemented |
 | MCP 2026-07-28 stdio mediation and pinned tool binding validation | Implemented in M2 |
 | Durable authorization, one-use operator grants and conservative crash recovery | Implemented in M3 |
-| Signed receipts, counterfactual replay and bounded invariant verification | Planned for M4 |
+| Signed receipts, independent checkpoints, counterfactual replay and bounded invariant verification | Implemented in M4 |
 | Host sandboxing and general-purpose data provenance | Outside project scope |
 
 The gateway derives exact resource labels from validated arguments and trusts operator-controlled tool bindings and confidentiality metadata. Upstream filesystem access and effects remain the executable's responsibility. The [threat model](docs/security/threat-model.md) describes the limits of this boundary.
@@ -95,15 +114,18 @@ The gateway derives exact resource labels from validated arguments and trusts op
 | `crates/writwell-contract/` | Compilation, canonical identity, evaluation and in-memory state |
 | `crates/writwell-mcp/` | Bounded MCP JSON-RPC and stdio framing |
 | `crates/writwell-runtime/` | Trusted bindings, authenticated operator transport and supervised dispatch |
-| `crates/writwell-storage/` | Versioned SQLite authority, approvals and execution ledger |
-| `crates/writwell-cli/` | Gateway and offline contract commands |
+| `crates/writwell-storage/` | SQLite authority, approvals, execution ledger and signed evidence |
+| `crates/writwell-evidence/` | Receipt encoding, Ed25519, checkpoint and bundle verification |
+| `crates/writwell-verification/` | Offline replay and finite authorization exploration |
+| `crates/writwell-cli/` | Gateway, operator and offline analysis commands |
 | `integration/mcp/` | Official SDK and independent filesystem interoperability tests |
 | `contracts/examples/` | Synthetic, runnable contract fixtures |
+| `verification/examples/` | Synthetic finite verification scenarios |
 | `frontend/` | Static React workstation |
 | `docs/` | Specifications, architecture, security and engineering handoffs |
 | `assets/brand/` | Canonical provisional SVG assets |
 | `scripts/` | Documentation checks |
 
-See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M3 handoff](docs/engineering/handoffs/WW-M3-01.md).
+See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M4 handoff](docs/engineering/handoffs/WW-M4-01.md).
 
 Licensing and public release decisions require owner approval.

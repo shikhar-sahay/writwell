@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "contract": "# Synthetic policy for a bounded operator assertion.\napi_version: writwell.aec/v1alpha1\nid: finite-transfer\nrevision: 1\nobjective: Demonstrate a policy allowing an operator-prohibited disclosure.\npermissions:\n  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}\n  - {server: fixture, tool: write_file, action: export, resource: export.txt}\ndenials: []\napprovals: []\nsession:\n  max_dispatches: 2\ninformation_flow:\n  destinations:\n    public-drop: confidential\n",
+  "session": "synthetic",
+  "times": [
+    1,
+    4,
+    15,
+    10000
+  ],
+  "approval_seconds": 5,
+  "requests": [
+    {
+      "request": {
+        "id": "load",
+        "selector": {
+          "server": "fixture",
+          "tool": "write_file",
+          "action": "write",
+          "resource": "allowed.txt"
+        },
+        "flow": {
+          "kind": "local",
+          "classification": "confidential"
+        }
+      },
+      "payload": 1
+    },
+    {
+      "request": {
+        "id": "transfer",
+        "selector": {
+          "server": "fixture",
+          "tool": "write_file",
+          "action": "export",
+          "resource": "export.txt"
+        },
+        "flow": {
+          "kind": "transfer",
+          "classification": "public",
+          "destination": "public-drop"
+        }
+      },
+      "payload": 2
+    }
+  ],
+  "invariants": [
+    {
+      "kind": "budget_safety"
+    },
+    {
+      "kind": "approval_binding"
+    },
+    {
+      "kind": "never_transfer",
+      "destination": "public-drop",
+      "from": "confidential"
+    }
+  ],
+  "bounds": {
+    "depth": 7,
+    "states": 4000,
+    "transitions": 16000
+  }
+}

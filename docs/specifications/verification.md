@@ -1,15 +1,31 @@
-# Replay and invariant verification
+# Bounded authorization verification
 
-Status **provisional**. M1 provides the pure evaluator for future replay and bounded exploration. Both verification workflows are planned for M4.
+The checker explores a finite declared authorization model using the production contract compiler, deterministic evaluator and shared reservation accounting. The offline verification crate has no process, network, database, or transport dependency.
 
-## Counterfactual replay
+## Scenario format
 
-Use the same compiled contract semantics as live evaluation over an ordered, verified trace. Inputs are normalized requests, starting session state, policy and catalog revisions, and recorded external inputs such as time and approval evidence. The replay evaluator has no tool transport. Reconstruct the observed evaluation under its original contract first. Reject incomplete, contradictory or unsupported evidence for any claim that requires it.
+A strict JSON scenario contains version 1, one embedded AEC YAML contract, a session identifier, one to sixteen ascending Unix timestamps, an approval lifetime of one to 300 seconds, one to sixteen operations, named invariants and bounds. The session starts at the first time with an empty ledger, zero budget consumed and public confidentiality. An operation contains a validated request and an unsigned 8-bit symbol representing a finite argument commitment. Its exact identity combines the selector, flow and that symbol. Request IDs can deliberately coincide to model conflicts. File and parser bounds are 128 KiB, depth 32 and 8,000 nodes.
 
-Compare each supported transition under an alternative revision. Report the first differing decision or reservation and include the sequence, normalized request reference, state inputs and reason codes. Once dispatch diverges, later recorded tool effects or agent inputs may depend on the original decision. Stop faithful comparison there or mark subsequent supplied inputs explicitly hypothetical and state the assumptions used. Approvals bound to the original contract cannot be silently reused. Replay evaluates supplied inputs under changed policy and cannot predict a real agent's changed behavior.
+The model reuses the contract's allowed, denied, and approval-required verdicts, trusted destination clearance and lifetime. It models submitting competing or incompatible requests, challenge creation, approval, denial, revocation and expiry, single-use consumption, reservation, logical dispatch attempt, termination, and atomic recovery of all unfinished executions in the modeled ledger. The scheduler can advance only to the next listed time. Deduplication includes the entire policy state, the time index, and all finite ledger entries, including original IDs, phase, expiry, reservation revision and approval-use count. One session, one contract and immutable bindings are fixed within a scenario. Session/contract isolation outside that finite model is covered by storage and real MCP tests.
 
-## Bounded exploration
+An authorization mutation represents one atomic step. A logical attempt checks the current revision, active session and existing reservation. Recovery marks operations unknown and never schedules a send. Upstream results and side effects, SQLite locks, real scheduling, cryptography, external agents and host containment are outside the model. The code checks operational transition facts, plus independent policy assertions that can fail on a syntactically correct but over-permissive contract.
 
-Model dispatch count, finite tool and resource labels, approval lifecycle, decision and reservation as finite transitions. Use a deterministic enumeration order over supplied actions and configured time buckets. Explore to explicit depth and state limits and report the model version, input alphabet, limits and any incomplete exploration. The initial invariants are dispatch count within budget and absence of dispatch for an exact selector.
+## Invariants
 
-A counterexample contains the violated invariant, initial state and ordered transitions, each with proposed input, decision and resulting state. A successful result says that no violation was found in the fully explored bounded model. Exhausted search limits produce an inconclusive result. Transport behavior, host access, upstream internals and unmodeled concurrency are outside the claim. Use integration tests to review the model-to-runtime assumptions before publishing any security guarantee.
+The built-in kinds cover authorization safety, explicit-deny precedence, budget safety, approval necessity, single-use approval, exact approval binding, confidentiality monotonicity, destination clearance, inactive sessions, duplicate/conflicting requests, and recovery safety. Operator properties can forbid an exact resource, require approval for a named tool, prohibit a selected classification threshold to a destination, or forbid an action at or above a modeled session confidentiality threshold. The scenario accepts declared property types only.
+
+## Search and reproduction
+
+Breadth-first search uses scenario declaration order, deterministic transition order and a full-state visited set. It stores parent edges to regenerate a shortest counterexample in that explored transition model. Maximum supported depth is 32, reached states 50,000 and action attempts 500,000. The effective limits can be lower than the declared limits. Action attempts include disabled and duplicate transitions. The report distinguishes depth-bounded exploration, exhaustion of the explored finite frontier, resource limits and counterexamples. A state or transition limit yields an explicit inconclusive result. No result generalizes to unseen inputs or behavior outside the declared abstraction.
+
+A portable counterexample embeds the scenario, contract and scenario commitments, semantics versions, invariant, initial state, ordered actions and resulting states, and an artifact commitment. `verify reproduce` independently regenerates the transitions and checks the claimed invariant at the final step. It requires no gateway or evidence database. The checker returns 5 for a counterexample, 4 for a resource limit, 3 for invalid input, and 0 for a completed bounded or exhaustive search without a counterexample.
+
+Example from the repository root:
+
+```sh
+cargo build --locked -p writwell-cli
+target/debug/writwell verify check --scenario verification/examples/sensitive-transfer.json --out counterexample.json --json
+target/debug/writwell verify reproduce --counterexample counterexample.json --json
+```
+
+On Windows use `target\debug\writwell.exe`. The checked scenario deliberately permits a transfer that violates the supplied operator assertion. See [trace replay](replay.md) for recorded history analysis.

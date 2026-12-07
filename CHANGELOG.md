@@ -4,6 +4,10 @@
 
 ### Added
 
+- Transactional Ed25519 receipts, explicit M3 migration, public-key export, independent checkpoints and offline verification.
+- Opt-in normalized authorization trace capture with baseline, independent and sequential counterfactual replay.
+- Bounded authorization scenarios, built-in invariant checks and reproducible counterexamples.
+
 - Versioned SQLite authorization with exclusive ownership, durable budgets and confidentiality.
 - Request-bound, one-use approvals and authenticated local review, denial, revocation and credential rotation.
 - Durable execution intent and outcome tracking, with process-kill regressions for conservative recovery.
@@ -26,6 +30,6 @@
 
 ### Changed
 
-- The static workstation now reports durable M3 scope and identifies the CLI as the operator interface.
+- The static workstation and CLI status now show the evidence and verification milestone.
 
 - Migrated the workstation linter configuration to Biome's recommended preset and verified the owner-generated frontend lockfile.

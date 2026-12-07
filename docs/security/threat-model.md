@@ -1,8 +1,8 @@
 # Threat model
 
-M3 commits durable policy authority before forwarding supported tool calls through the local stdio gateway. The scenario table includes both implemented controls and later design work.
+The local stdio gateway commits durable policy authority and signed evidence before forwarding supported tool calls. The scenario table includes current controls and later design work.
 
-## M3 trust boundary
+## Runtime trust boundary
 
 The downstream client is untrusted. The operator controls the gateway configuration, executable paths, parameters, working directories, environment inheritance, contract and binding pins. The gateway validates the wire request, derives exact policy labels from the pinned binding and forwards the same validated arguments only after atomic reservation. Upstream catalog and result messages are untrusted. The configured executable remains trusted to honor its reviewed semantics.
 
@@ -20,7 +20,7 @@ Assets include operator authority, normalized requests, session identity and bud
 
 Trust boundaries are client to mediator, mediator to upstream, users to the local control plane, and evidence producer to verifier. See the [architecture](../architecture/overview.md) for the live reservation boundary.
 
-| Scenario or surface | Planned control | Residual risk |
+| Scenario or surface | Control | Residual risk |
 | --- | --- | --- |
 | Indirect prompt injection or malicious tool output | Independently evaluate every mediated dispatch and constrain output presentation. | Allowed operations can still be harmful within granted authority. |
 | Unauthorized resource access | Pin tool bindings and schemas, normalize typed resources and deny unknown inputs. | Upstream resource resolution and side effects can differ from the model. |
@@ -36,3 +36,14 @@ Trust boundaries are client to mediator, mediator to upstream, users to the loca
 | Direct tools or host access | Deployment restricts available paths and ambient upstream credentials. | Writwell cannot govern actions that bypass mediation. |
 
 Comprehensive host sandboxing, perfect data provenance, semantic injection detection and universal MCP compatibility are outside scope.
+
+## Evidence and analysis boundaries
+
+| Surface | Implemented control | Residual risk |
+| --- | --- | --- |
+| Receipt modification, substitution and format downgrade | Bounded strict decoding, version/domain checks, trusted Ed25519 key, signed context and linked sequence. | A malicious signer can issue false assertions. A compromised private key can produce equally valid signatures. |
+| Database rollback and suffix deletion | Startup validates signatures and checks covered operational fields. A separate, trusted checkpoint establishes coverage through its retained sequence. | Coordinated rollback to a valid earlier state is detectable only with a later external anchor. A locally colocated checkpoint provides no independence. |
+| Sensitive normalized data | Default evidence excludes resource labels, full arguments and results. Replay metadata requires explicit capture. | Identifiers and low-entropy commitments can reveal operational details. Private directories depend on OS identity and trustworthy host access. |
+| Analysis inputs and conclusions | Strict finite scenarios, explicit model bounds and verified metadata, with missing data and resource exhaustion reported separately. | Alternative responses and future decisions are unknown. The model covers its declared finite abstraction. |
+
+See [signed evidence](../specifications/evidence.md), [trace replay](../specifications/replay.md) and [bounded verification](../specifications/verification.md).

@@ -31,9 +31,9 @@ Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M3 — Durable Authorization, Approvals & Recovery
-The local MCP 2026-07-28 gateway uses durable authorization and operator approvals.
-Offline contract commands remain available.";
+M4 — Evidence & Verification
+The MCP 2026-07-28 gateway signs durable authorization and operator approval records.
+Offline evidence verification, trace replay and bounded scenario checking are available.";
 
 fn main() -> ExitCode {
     match run() {

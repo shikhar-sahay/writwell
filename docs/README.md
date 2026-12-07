@@ -9,8 +9,10 @@
 
 - [Product](specifications/product.md) defines users, workflows and MVP acceptance.
 - [Execution contract](specifications/execution-contract.md) defines the implemented M1 grammar, canonical identity, session behavior and decision semantics.
-- [Evidence](specifications/evidence.md) defines planned receipt encoding, signing and trust assumptions.
-- [Verification](specifications/verification.md) defines offline replay and bounded exploration.
+- [Evidence](specifications/evidence.md) defines receipt encoding, signing, checkpoint trust and independent verification.
+- [Replay](specifications/replay.md) defines trace capture, baseline checks and counterfactual comparisons.
+- [Verification](specifications/verification.md) defines finite scenarios and bounded exploration.
+- [CLI reference](specifications/cli.md) lists M4 commands, input requirements and exit codes.
 - [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
 - [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
 - [Durable authorization](specifications/durable-authorization.md) defines SQLite state, ownership and reservation transactions.
@@ -44,6 +46,7 @@
 - [0004 MCP stdio](architecture/decisions/0004-mcp-stdio.md)
 - [0005 Shared semantics](architecture/decisions/0005-shared-policy-semantics.md)
 - [0006 Dark-first workstation](architecture/decisions/0006-dark-first-workstation.md)
+- [0007 Transactional evidence](architecture/decisions/0007-transactional-evidence.md)
 
 ## Archived handoffs
 
@@ -52,3 +55,4 @@
 - [WW-M1-01](engineering/handoffs/WW-M1-01.md) records the compiler, evaluator and delivery verification.
 - [WW-M2-01](engineering/handoffs/WW-M2-01.md) records the real gateway and interoperability evidence.
 - [WW-M3-01](engineering/handoffs/WW-M3-01.md) records durable authority and process-kill evidence.
+- [WW-M4-01](engineering/handoffs/WW-M4-01.md) records signed evidence, replay and bounded verification.

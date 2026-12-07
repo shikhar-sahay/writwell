@@ -25,11 +25,12 @@ export function App() {
         </div>
 
         <section aria-labelledby="milestone-title" className="milestone">
-          <p className="label milestone-label">Current milestone · M3</p>
-          <h2 id="milestone-title">Durable Authorization &amp; Recovery</h2>
+          <p className="label milestone-label">Current milestone · M4</p>
+          <h2 id="milestone-title">Evidence &amp; Verification</h2>
           <p>
-            The MCP 2026-07-28 gateway persists authorization and execution
-            state. Review approvals and recovered outcomes in the operator CLI.
+            The MCP 2026-07-28 gateway signs authorization and execution
+            records. Use the CLI to verify evidence, replay decisions, and check
+            bounded policy scenarios.
           </p>
         </section>
       </main>

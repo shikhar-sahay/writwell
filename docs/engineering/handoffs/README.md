@@ -6,3 +6,4 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-M1-01 contract compiler and authorization](WW-M1-01.md)
 - [WW-M2-01 real MCP gateway](WW-M2-01.md)
 - [WW-M3-01 durable authorization and recovery](WW-M3-01.md)
+- [WW-M4-01 evidence and verification](WW-M4-01.md)
