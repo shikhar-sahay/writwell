@@ -5,6 +5,7 @@ mod gateway;
 mod operator;
 mod replay;
 mod verify;
+mod workstation;
 
 use std::env;
 use std::ffi::OsStr;
@@ -26,6 +27,7 @@ Commands:
   evidence        Export and independently verify signed evidence
   replay          Reevaluate signed authorization traces offline
   verify          Explore bounded authorization scenarios
+  workstation     Serve the authenticated local workstation
 
 Options:
   -h, --help      Print help
@@ -65,6 +67,9 @@ fn run() -> io::Result<ExitCode> {
     }
     if argument.as_deref() == Some(OsStr::new("evidence")) {
         return evidence::run(args.collect());
+    }
+    if argument.as_deref() == Some(OsStr::new("workstation")) {
+        return workstation::run(args.collect());
     }
     if argument.as_deref() == Some(OsStr::new("operator")) {
         return operator::operator(args.collect());

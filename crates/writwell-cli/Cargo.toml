@@ -11,6 +11,7 @@ name = "writwell"
 path = "src/main.rs"
 
 [dependencies]
+writwell-api = { path = "../writwell-api" }
 writwell-evidence = { path = "../writwell-evidence" }
 writwell-verification = { path = "../writwell-verification" }
 serde.workspace = true
