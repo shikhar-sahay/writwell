@@ -216,7 +216,9 @@ impl Authority {
         )?;
         let result = json!({
             "session": self.context.session, "contract": self.context.contract.digest(),
+            "configuration": writwell_evidence::Bytes(self.context.configuration),
             "status": status, "revision": state.revision, "expires_at": state.expires,
+            "created_at": state.created, "updated_at": state.last_seen,
             "consumed": state.consumed, "budget": state.budget, "remaining": state.budget - state.consumed,
             "confidentiality": state.classification, "pending": pending, "incomplete": incomplete, "unknown": unknown,
         });
@@ -225,12 +227,23 @@ impl Authority {
     }
 
     pub fn terminate(&mut self, at: Timestamp) -> Result<(), StorageError> {
+        self.terminate_at_revision(None, at)
+    }
+
+    pub fn terminate_at_revision(
+        &mut self,
+        expected_revision: Option<i64>,
+        at: Timestamp,
+    ) -> Result<(), StorageError> {
         let tx = self
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let state = touch(&tx, &self.context, &self.journal, at)?;
-        if state.terminated.is_some() || state.expires <= sql_at(at)? {
+        if state.terminated.is_some()
+            || state.expires <= sql_at(at)?
+            || expected_revision.is_some_and(|expected| expected != state.revision)
+        {
             tx.commit()?;
             return Err(StorageError::State);
         }

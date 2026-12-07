@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 const KEY_FILE: &str = ".writwell-signing-key";
 
 pub(crate) struct Journal {
-    id: Bytes<32>,
+    pub(crate) id: Bytes<32>,
     context: EvidenceContext,
     signer: Signer,
     pub(crate) capture: Capture,
@@ -163,6 +163,29 @@ impl Journal {
         Ok(self.signer.checkpoint(&chain, at)?)
     }
 
+    pub(crate) fn head_checkpoint(
+        &self,
+        connection: &Connection,
+        at: Timestamp,
+    ) -> Result<Checkpoint, StorageError> {
+        let head = read_head(connection)?;
+        let bytes: Vec<u8> = connection.query_row(
+            "SELECT receipt FROM evidence_receipts WHERE sequence=?1",
+            [i64::try_from(head.sequence).map_err(|_| StorageError::Corrupt)?],
+            |row| row.get(0),
+        )?;
+        let receipt: Receipt = decode(&bytes, MAX_RECEIPT_BYTES, 150)?;
+        if receipt.body.sequence != head.sequence
+            || receipt.commitment()? != head.commitment
+            || receipt.body.chain != self.id
+            || receipt.body.context != self.context
+            || receipt.body.at > at
+        {
+            return Err(StorageError::Corrupt);
+        }
+        Ok(self.signer.checkpoint_head(self.id, head, at)?)
+    }
+
     fn read_chain(&self, connection: &Connection) -> Result<(Chain, Vec<Receipt>), StorageError> {
         let head = read_head(connection)?;
         let mut chain = Chain::new(self.id, self.context.clone(), self.public())?;
@@ -192,7 +215,7 @@ impl Journal {
     }
 }
 
-fn read_head(connection: &Connection) -> Result<Head, StorageError> {
+pub(crate) fn read_head(connection: &Connection) -> Result<Head, StorageError> {
     let (sequence, commitment): (u32, Vec<u8>) = connection.query_row(
         "SELECT sequence,commitment FROM evidence_head WHERE singleton=1",
         [],

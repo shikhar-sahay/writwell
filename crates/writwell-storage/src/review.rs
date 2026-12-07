@@ -18,6 +18,7 @@ pub enum ReviewAction {
 pub enum Entries {
     Approvals,
     Executions,
+    Requests,
 }
 
 impl Entries {
@@ -25,6 +26,7 @@ impl Entries {
         match self {
             Self::Approvals => "r.approval<>'none'",
             Self::Executions => "r.revision IS NOT NULL",
+            Self::Requests => "1=1",
         }
     }
 }
@@ -40,6 +42,24 @@ impl Authority {
         offset: u32,
         now: Timestamp,
     ) -> Result<Value, StorageError> {
+        self.list_filtered(entries, offset, None, now)
+    }
+
+    pub fn list_filtered(
+        &mut self,
+        entries: Entries,
+        offset: u32,
+        status: Option<&str>,
+        now: Timestamp,
+    ) -> Result<Value, StorageError> {
+        if status.is_some_and(|value| {
+            !matches!(
+                value,
+                "pending" | "approved" | "consumed" | "denied" | "revoked" | "expired"
+            )
+        }) {
+            return Err(StorageError::State);
+        }
         if offset > self.context.max_records {
             return Err(StorageError::Limits);
         }
@@ -50,11 +70,11 @@ impl Authority {
         touch(&tx, &self.context, &self.journal, now)?;
         let values = {
             let mut query = tx.prepare(&format!(
-                "{SELECT} WHERE {} ORDER BY r.created_at DESC,r.id LIMIT 15 OFFSET ?1",
+                "{SELECT} WHERE {} AND (?2 IS NULL OR r.approval=?2) ORDER BY r.created_at DESC,r.id LIMIT 15 OFFSET ?1",
                 entries.filter()
             ))?;
             query
-                .query_map([offset], entry)?
+                .query_map(params![offset, status], entry)?
                 .collect::<Result<Vec<_>, _>>()?
         };
         tx.commit()?;
@@ -72,7 +92,7 @@ impl Authority {
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        touch(&tx, &self.context, &self.journal, now)?;
+        let session = touch(&tx, &self.context, &self.journal, now)?;
         let value = tx
             .query_row(
                 &format!("{SELECT} WHERE {} AND r.id=?1", entries.filter()),
@@ -91,6 +111,7 @@ impl Authority {
         tx.commit()?;
         let mut value = value.ok_or(StorageError::State)?;
         value["events"] = json!(history);
+        value["session_revision"] = json!(session.revision);
         Ok(value)
     }
 
@@ -101,11 +122,26 @@ impl Authority {
         action: ReviewAction,
         now: Timestamp,
     ) -> Result<Value, StorageError> {
+        self.review_bound(id, digest, action, None, now)
+    }
+
+    pub fn review_bound(
+        &mut self,
+        id: &RequestId,
+        digest: &str,
+        action: ReviewAction,
+        expected_revision: Option<i64>,
+        now: Timestamp,
+    ) -> Result<Value, StorageError> {
         let tx = self
             .db
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let session = touch(&tx, &self.context, &self.journal, now)?;
+        if expected_revision.is_some_and(|expected| expected != session.revision) {
+            tx.commit()?;
+            return Err(StorageError::State);
+        }
         let (from, to, change) = match action {
             ReviewAction::Approve => ("pending", "approved", ApprovalChange::Approved),
             ReviewAction::Deny => ("pending", "denied", ApprovalChange::Denied),

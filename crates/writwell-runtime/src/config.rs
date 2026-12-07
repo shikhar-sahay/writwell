@@ -29,6 +29,7 @@ impl Error for ConfigError {}
 pub struct Config {
     pub(crate) settings: Settings,
     pub(crate) contract: Arc<CompiledContract>,
+    source: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -160,6 +161,8 @@ impl Config {
         Ok(Self {
             settings,
             contract: Arc::new(contract),
+            source: String::from_utf8(bytes)
+                .map_err(|_| ConfigError("contract must be UTF-8".into()))?,
         })
     }
 
@@ -169,6 +172,15 @@ impl Config {
 
     pub fn session_id(&self) -> &SessionId {
         &self.settings.session_id
+    }
+
+    /// This is the exact operator-selected source that compiled at configuration load.
+    pub fn contract_source(&self) -> &str {
+        &self.source
+    }
+
+    pub fn configured_upstreams(&self) -> impl Iterator<Item = &ServerId> {
+        self.settings.upstreams.iter().map(|upstream| &upstream.id)
     }
 
     pub fn binding_count(&self) -> usize {

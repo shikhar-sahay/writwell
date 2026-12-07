@@ -8,6 +8,8 @@ mod files;
 mod request;
 mod review;
 mod session;
+mod workspace;
+pub use workspace::{EventKind, ReceiptQuery};
 
 pub use review::{Entries, ReviewAction};
 

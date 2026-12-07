@@ -68,13 +68,26 @@ impl Signer {
         if self.public() != chain.trust || chain.last_time.is_none_or(|last| at < last) {
             return Err(Error::Checkpoint);
         }
+        self.checkpoint_head(chain.id, chain.head, at)
+    }
+
+    /// Sign the authoritative head of an owner-validated chain.
+    pub fn checkpoint_head(
+        &self,
+        id: Bytes<32>,
+        head: Head,
+        at: Timestamp,
+    ) -> Result<Checkpoint, Error> {
+        if !(1..=MAX_RECEIPTS as u64).contains(&head.sequence) {
+            return Err(Error::Checkpoint);
+        }
         let body = CheckpointBody {
             version: VERSION,
             algorithm: ALGORITHM.into(),
-            chain: chain.id,
-            head: chain.head,
+            chain: id,
+            head,
             at,
-            key_id: chain.trust.key_id,
+            key_id: self.public().key_id,
         };
         Ok(Checkpoint {
             signature: self.sign(CHECKPOINT, &body)?,

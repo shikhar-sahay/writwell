@@ -51,6 +51,28 @@ pub enum OperatorCommand {
         action: ReviewAction,
     },
     Terminate,
+    WorkstationStatus,
+    WorkstationContract,
+    WorkstationReceipts {
+        query: writwell_storage::ReceiptQuery,
+    },
+    WorkstationKey,
+    WorkstationCheckpoint,
+    WorkstationList {
+        entries: Entries,
+        offset: u32,
+        status: Option<String>,
+    },
+    WorkstationReview {
+        id: RequestId,
+        digest: String,
+        action: ReviewAction,
+        revision: i64,
+    },
+    WorkstationTerminate {
+        id: writwell_core::SessionId,
+        revision: i64,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -312,6 +334,30 @@ fn execute(
         }
         OperatorCommand::Terminate => {
             authority.terminate(now)?;
+            Ok(json!({"status":"terminated"}))
+        }
+        OperatorCommand::WorkstationStatus => authority.workstation_status(now),
+        OperatorCommand::WorkstationContract => authority.workstation_contract(),
+        OperatorCommand::WorkstationReceipts { query } => authority.receipts(&query),
+        OperatorCommand::WorkstationKey => Ok(json!(authority.public_key())),
+        OperatorCommand::WorkstationCheckpoint => Ok(json!(authority.workstation_checkpoint(now)?)),
+        OperatorCommand::WorkstationList {
+            entries,
+            offset,
+            status,
+        } => authority.list_filtered(entries, offset, status.as_deref(), now),
+        OperatorCommand::WorkstationReview {
+            id,
+            digest,
+            action,
+            revision,
+        } => authority.review_bound(&id, &digest, action, Some(revision), now),
+        OperatorCommand::WorkstationTerminate { id, revision } => {
+            let status = authority.status(now)?;
+            if status["session"] != json!(id) {
+                return Err(writwell_storage::StorageError::State);
+            }
+            authority.terminate_at_revision(Some(revision), now)?;
             Ok(json!({"status":"terminated"}))
         }
     }
