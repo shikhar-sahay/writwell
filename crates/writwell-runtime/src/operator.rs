@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     fmt::Write,
     fs,
     net::{Ipv4Addr, SocketAddrV4},
@@ -23,7 +24,7 @@ use tokio::{
     task::{JoinHandle, JoinSet},
     time::timeout,
 };
-use writwell_core::{RequestId, Timestamp};
+use writwell_core::{RequestId, ServerId, Timestamp};
 use writwell_mcp::{FrameReader, strict_json, write_frame};
 use writwell_storage::{Authority, Entries, ReviewAction, create_private_file, read_private_file};
 
@@ -32,6 +33,33 @@ const TIME: Duration = Duration::from_secs(4);
 
 type Key = [u8; 32];
 pub(crate) type Shared = Arc<Mutex<Authority>>;
+
+#[derive(Default, Serialize)]
+pub(crate) struct Observations {
+    upstreams: BTreeMap<ServerId, (&'static str, Timestamp)>,
+    dispatch_quarantined: bool,
+}
+
+pub(crate) type RuntimeHealth = Arc<Mutex<Observations>>;
+
+pub(crate) fn observe(
+    health: &RuntimeHealth,
+    server: &ServerId,
+    state: &'static str,
+    clock: Clock,
+) {
+    if let Some(at) = clock.now()
+        && let Ok(mut health) = health.lock()
+    {
+        health.upstreams.insert(server.clone(), (state, at));
+    }
+}
+
+pub(crate) fn quarantine(health: &RuntimeHealth) {
+    if let Ok(mut health) = health.lock() {
+        health.dispatch_quarantined = true;
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "operation", deny_unknown_fields, rename_all = "snake_case")]
@@ -52,7 +80,6 @@ pub enum OperatorCommand {
     },
     Terminate,
     WorkstationStatus,
-    WorkstationContract,
     WorkstationReceipts {
         query: writwell_storage::ReceiptQuery,
     },
@@ -225,6 +252,7 @@ pub(crate) async fn listen(
     security: &Security,
     authority: Shared,
     clock: Clock,
+    health: RuntimeHealth,
 ) -> Result<OperatorServer, String> {
     let key = authority
         .lock()
@@ -265,8 +293,9 @@ pub(crate) async fn listen(
                     let Ok((socket,remote)) = accepted else { break; };
                     if remote.ip().is_loopback() && tasks.len() < 8 {
                         let authority = authority.clone();
+                        let health = health.clone();
                         tasks.spawn(async move {
-                            let _ = timeout(TIME,handle(socket,key,authority,clock,address.to_string())).await;
+                            let _ = timeout(TIME,handle(socket,key,authority,clock,address.to_string(), health)).await;
                         });
                     }
                 }
@@ -282,6 +311,7 @@ async fn handle(
     authority: Shared,
     clock: Clock,
     endpoint: String,
+    health: RuntimeHealth,
 ) -> Result<(), String> {
     let (rx, mut tx) = socket.into_split();
     let mut rx = FrameReader::new(BufReader::new(rx), FRAME);
@@ -306,7 +336,7 @@ async fn handle(
     let time = clock.now().ok_or("trusted clock unavailable")?;
     let result = {
         let mut db = authority.lock().map_err(|_| "durable state unavailable")?;
-        execute(&mut db, command, time, endpoint)
+        execute(&mut db, command, time, endpoint, &health)
     };
     let body = match result {
         Ok(value) => json!({"ok":true,"result":value}),
@@ -320,6 +350,7 @@ fn execute(
     command: OperatorCommand,
     now: Timestamp,
     endpoint: String,
+    health: &RuntimeHealth,
 ) -> Result<Value, writwell_storage::StorageError> {
     match command {
         OperatorCommand::Status => {
@@ -336,8 +367,16 @@ fn execute(
             authority.terminate(now)?;
             Ok(json!({"status":"terminated"}))
         }
-        OperatorCommand::WorkstationStatus => authority.workstation_status(now),
-        OperatorCommand::WorkstationContract => authority.workstation_contract(),
+        OperatorCommand::WorkstationStatus => {
+            let mut status = authority.workstation_status(now)?;
+            let health = health
+                .lock()
+                .map_err(|_| writwell_storage::StorageError::State)?;
+            status["upstreams"] = json!(health.upstreams.iter().map(|(server, (state, at))|
+                json!({"server":server,"last_observed":state,"observed_at":at})).collect::<Vec<_>>());
+            status["dispatch_quarantined"] = json!(health.dispatch_quarantined);
+            Ok(status)
+        }
         OperatorCommand::WorkstationReceipts { query } => authority.receipts(&query),
         OperatorCommand::WorkstationKey => Ok(json!(authority.public_key())),
         OperatorCommand::WorkstationCheckpoint => Ok(json!(authority.workstation_checkpoint(now)?)),

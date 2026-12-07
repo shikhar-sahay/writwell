@@ -33,9 +33,9 @@ Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M4 — Evidence & Verification
+M5 — Connected Operator Workstation
 The MCP 2026-07-28 gateway signs durable authorization and operator approval records.
-Offline evidence verification, trace replay and bounded scenario checking are available.";
+The authenticated local workstation connects to the gateway and runs offline evidence, replay and bounded analysis.";
 
 fn main() -> ExitCode {
     match run() {

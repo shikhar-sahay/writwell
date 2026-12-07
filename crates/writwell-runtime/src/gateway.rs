@@ -1,6 +1,6 @@
 use crate::{
     config::{Config, Limits, Logging},
-    operator::{self, OperatorServer, Shared},
+    operator::{self, OperatorServer, RuntimeHealth, Shared},
     schema::{BoundTool, Candidate, CheckedCall, SchemaError},
     upstream::{Upstream, UpstreamError},
 };
@@ -89,6 +89,7 @@ struct Gateway {
     authority: Shared,
     operator: Option<OperatorServer>,
     storage_failed: bool,
+    health: RuntimeHealth,
     checkpoint: fn(Checkpoint),
     session_id: SessionId,
     digest: ContractDigest,
@@ -190,6 +191,7 @@ async fn establish(
         authority,
         operator: None,
         storage_failed: false,
+        health: RuntimeHealth::default(),
         checkpoint,
         session_id: settings.session_id,
         digest,
@@ -215,6 +217,7 @@ async fn establish(
                 .await
                 .map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
             catalogs.insert(server.id.clone(), catalog);
+            operator::observe(&gateway.health, &server.id, "catalog_verified", clock);
         }
         for binding in settings.bindings {
             let process = gateway
@@ -278,9 +281,14 @@ async fn establish(
             .as_ref()
             .ok_or_else(|| GatewayError("durable security configuration required".into()))?;
         gateway.operator = Some(
-            operator::listen(security, gateway.authority.clone(), clock)
-                .await
-                .map_err(GatewayError)?,
+            operator::listen(
+                security,
+                gateway.authority.clone(),
+                clock,
+                gateway.health.clone(),
+            )
+            .await
+            .map_err(GatewayError)?,
         );
         Ok(())
     })
@@ -393,6 +401,12 @@ impl Gateway {
             .get_mut(&call.request.selector.server)
             .ok_or_else(|| Fault::new(-32034, "Upstream unavailable"))?;
         if process.check_binding(&call).is_err() {
+            operator::observe(
+                &self.health,
+                &call.request.selector.server,
+                "unavailable",
+                self.clock,
+            );
             let _ = process.shutdown().await;
             return Err(Fault::new(-32034, "Upstream unavailable"));
         }
@@ -454,6 +468,12 @@ impl Gateway {
         (self.checkpoint)(Checkpoint::ReservationCommitted);
         let now = self.clock.now().ok_or_else(session_fault)?;
         if process.check_binding(&call).is_err() {
+            operator::observe(
+                &self.health,
+                &call.request.selector.server,
+                "unavailable",
+                self.clock,
+            );
             let _ = finish(&self.authority, &id, Outcome::StoppedBeforeSend, now);
             let _ = process.shutdown().await;
             return Err(Fault::new(-32034, "Upstream unavailable"));
@@ -525,6 +545,8 @@ impl Gateway {
             .is_none_or(|time| finish(&self.authority, &id, outcome, time).is_err())
         {
             self.storage_failed = true;
+            operator::quarantine(&self.health);
+            operator::observe(&self.health, &trace.server, "unavailable", self.clock);
             let _ = process.shutdown().await;
             return Err(Fault::unknown(
                 "Durable execution outcome could not be recorded",
@@ -532,7 +554,10 @@ impl Gateway {
         }
         trace.write(label, None, used);
         if retire {
+            operator::observe(&self.health, &trace.server, "unavailable", self.clock);
             let _ = process.shutdown().await;
+        } else {
+            operator::observe(&self.health, &trace.server, "response_observed", self.clock);
         }
         reply
     }

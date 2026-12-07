@@ -2,8 +2,9 @@ use crate::{Authority, StorageError, evidence::read_head};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use writwell_core::{RequestId, Timestamp};
-use writwell_evidence::{Checkpoint, MAX_RECEIPT_BYTES, MAX_RECEIPTS, Receipt, decode};
+use writwell_contract::Verdict;
+use writwell_core::{RequestId, SessionId, Timestamp};
+use writwell_evidence::{Checkpoint, Execution, MAX_RECEIPT_BYTES, MAX_RECEIPTS, Receipt, decode};
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -35,6 +36,11 @@ pub struct ReceiptQuery {
     pub through: Option<u32>,
     pub kind: Option<EventKind>,
     pub request: Option<RequestId>,
+    pub session: Option<SessionId>,
+    pub verdict: Option<Verdict>,
+    pub outcome: Option<Execution>,
+    pub from: Option<u64>,
+    pub until: Option<u64>,
 }
 
 impl Authority {
@@ -60,15 +66,18 @@ impl Authority {
         }))
     }
 
-    pub fn workstation_contract(&self) -> Result<Value, StorageError> {
-        let canonical: Value = serde_json::from_slice(self.context.contract.canonical_json())
-            .map_err(|_| StorageError::Corrupt)?;
-        Ok(
-            json!({"compiled":canonical,"digest":self.context.contract.digest(),"session":self.context.session}),
-        )
-    }
-
     pub fn receipts(&self, query: &ReceiptQuery) -> Result<Value, StorageError> {
+        let sql_time = |value: Option<u64>| {
+            value
+                .map(i64::try_from)
+                .transpose()
+                .map_err(|_| StorageError::Limits)
+        };
+        let from = sql_time(query.from)?;
+        let until = sql_time(query.until)?;
+        if matches!((from,until), (Some(start),Some(end)) if start > end) {
+            return Err(StorageError::Limits);
+        }
         if query.after > MAX_RECEIPTS as u32
             || query
                 .through
@@ -82,11 +91,20 @@ impl Authority {
             .through
             .unwrap_or(head.sequence as u32)
             .min(head.sequence as u32);
+        let field = |value: Value| value.as_str().map(str::to_owned);
+        let verdict = field(json!(query.verdict));
+        let outcome = field(json!(query.outcome));
         let mut statement = self.db.conn.prepare(
             "SELECT receipt FROM evidence_receipts WHERE sequence>?1 AND sequence<=?2
              AND (?3 IS NULL OR json_extract(CAST(receipt AS TEXT),'$.event.kind')=?3)
              AND (?4 IS NULL OR coalesce(json_extract(CAST(receipt AS TEXT),'$.event.request.id'),
                  json_extract(CAST(receipt AS TEXT),'$.event.request'))=?4)
+             AND (?5 IS NULL OR json_extract(CAST(receipt AS TEXT),'$.body.context.session')=?5)
+             AND (?6 IS NULL OR json_extract(CAST(receipt AS TEXT),'$.event.verdict')=?6)
+             AND (?7 IS NULL OR (json_extract(CAST(receipt AS TEXT),'$.event.kind')='execution'
+                AND json_extract(CAST(receipt AS TEXT),'$.event.state')=?7))
+             AND (?8 IS NULL OR json_extract(CAST(receipt AS TEXT),'$.body.at')>=?8)
+             AND (?9 IS NULL OR json_extract(CAST(receipt AS TEXT),'$.body.at')<=?9)
              ORDER BY sequence LIMIT 9",
         )?;
         let rows = statement.query_map(
@@ -94,7 +112,12 @@ impl Authority {
                 query.after,
                 through,
                 query.kind.map(EventKind::name),
-                query.request.as_ref().map(ToString::to_string)
+                query.request.as_ref().map(ToString::to_string),
+                query.session.as_ref().map(ToString::to_string),
+                verdict,
+                outcome,
+                from,
+                until
             ],
             |row| row.get::<_, Vec<u8>>(0),
         )?;

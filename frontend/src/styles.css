@@ -555,6 +555,16 @@ textarea {
   min-width: 0;
   max-width: 100%;
 }
+label.inline-control {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.inline-control input {
+  accent-color: var(--brass);
+}
+
 textarea {
   font-family: var(--mono);
   font-size: 0.82rem;

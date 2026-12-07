@@ -76,21 +76,30 @@ test("authenticated browser workflows use the real gateway and offline engines",
     const unauthorized = await context.request.get(web.origin + "/api/v1/runtime");
     expect(unauthorized.status()).toBe(401);
     expect((await context.request.get(web.origin + "/api/v1/events")).status()).toBe(401);
+    expect((await context.request.get(web.origin + "/api/v1/runtime", {headers:{Host:"untrusted.invalid"}})).status()).toBe(403);
     expect((await context.request.get(web.origin + "/api/v1/runtime", {headers:{Origin:"http://untrusted.invalid"}})).status()).toBe(403);
     await page.goto(web.origin + "/overview");
     await expect(page.getByRole("heading",{ name:"Connect as operator" })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link",{name:"Skip to main content"})).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toBeFocused();
     await capture(page, info, "00-sign-in");
     await page.getByLabel("Workstation code").fill(web.code);
     await page.getByRole("button", {name:"Connect workstation"}).click();
     await expect(page.getByRole("heading", {name:"Overview", exact:true})).toBeVisible();
     await expect(page.getByRole("heading",{name:"Runtime health"})).toBeVisible();
-    await context.tracing.start({ screenshots:true,snapshots:true,sources:false });
     expect((await context.request.post(web.origin + "/api/v1/auth/bootstrap", {headers:{Origin:web.origin}, data:{code:web.code}})).status()).toBe(401);
     const auth = await (await context.request.get(web.origin + "/api/v1/auth")).json();
     const headers = { Origin:web.origin, "X-Writwell-CSRF":auth.csrf };
+    await context.tracing.start({ screenshots:true,snapshots:true,sources:false });
     expect((await context.request.post(web.origin + "/api/v1/auth/logout",{headers:{Origin:web.origin},data:{}})).status()).toBe(403);
     expect((await context.request.post(web.origin + "/api/v1/jobs",{headers:{...headers,Origin:"http://untrusted.invalid"},data:{}})).status()).toBe(403);
 
+    await dashboard(page,"Approvals");
+    await expect(page.getByText("No records match this view.").first()).toBeVisible();
+    await capture(page, info, "00-empty-approvals");
+    await dashboard(page,"Overview");
     await test.step("observe allowed and denied operations", async () => {
       const allowed = await tool(live.client,"write_note","allowed.txt","synthetic browser approval workflow");
       expect(allowed.structuredContent.written).toBe("allowed.txt");
@@ -104,6 +113,10 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await page.getByRole("link",{name:"integration",exact:true}).click();
       await expect(page.getByRole("heading",{name:"Security context"})).toBeVisible();
       await expect(page.getByRole("table",{name:"Persistent request ledger"}).getByText("explicit deny")).toBeVisible();
+      await expect(page.getByText("confidential",{exact:true}).first()).toBeVisible();
+      await assert.rejects(tool(live.client,"export_note","export.txt"), (error) => error.code === -32030);
+      expect(fixture.exists("export.txt")).toBe(false);
+      expect(fixture.invocations()).toHaveLength(1);
       await capture(page, info, "02-session");
     });
 
@@ -186,6 +199,7 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await capture(page, info, "05-evidence");
       await page.getByRole("link",{name:"Back to evidence"}).click();
       bundle = await download(page,"Export evidence bundle");
+      console.log(`Browser exported ${JSON.parse(bundle).receipts.length} signed receipts.`);
       key = await download(page,"Export public key");
       anchor = await download(page,"Export checkpoint");
       await page.getByRole("link",{name:"Verify evidence",exact:true}).click();
@@ -202,6 +216,7 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(JSON.stringify(changed));
       await page.getByRole("button",{name:"Verify bundle"}).click();
       await expect(page.getByRole("alert")).toContainText(/signature/i);
+      await page.getByRole("heading",{name:"Verification result"}).scrollIntoViewIfNeeded();
       await capture(page, info, "05-evidence-invalid");
       const wrong = JSON.parse(key);
       wrong.public_key = "0".repeat(64);
@@ -219,13 +234,15 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await page.getByRole("button",{name:"Run replay"}).click();
       await expect(page.getByRole("table",{name:"Decision comparison"})).toBeVisible();
       await expect(page.getByText("matched",{exact:true})).toBeVisible();
+      expect(await page.getByRole("table",{name:"Decision comparison"}).locator("tbody tr").count()).toBe(7);
       const stricter = approvalPolicy.replace("denials:\n","denials:\n  - {server: fixture, tool: write_file, action: write, resource: allowed.txt}\n");
       await page.getByLabel("Replay mode").selectOption("sequential");
       await page.getByLabel("Contract YAML",{exact:true}).fill(stricter);
       await page.getByRole("button",{name:"Run replay"}).click();
-      await expect(page.getByText(/first divergence/, {exact:false}).last()).toBeVisible();
+      await expect(page.getByText("Receipt 3",{exact:true})).toBeVisible();
       await expect(page.getByText("hypothetical continuation").first()).toBeVisible();
       expect(fixture.invocations()).toHaveLength(3);
+      await page.getByRole("heading",{name:"Replay result"}).scrollIntoViewIfNeeded();
       await capture(page, info, "06-replay");
     });
 
@@ -234,16 +251,23 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await page.getByRole("button",{name:"Load restrictive example"}).click();
       await page.getByRole("button",{name:"Run bounded check"}).click();
       await expect(page.getByText(/no counterexample within bounds|exhaustive for declared finite model/).first()).toBeVisible();
+      const panel = page.locator("section.panel").filter({has:page.getByRole("heading",{name:"Verification result"})});
+      console.log("Restrictive scenario: " + (await panel.locator("dl").innerText()).replaceAll("\n"," "));
       await page.getByRole("button",{name:"Load insecure example"}).click();
       await page.getByRole("button",{name:"Run bounded check"}).click();
       await expect(page.getByRole("heading",{name:"Counterexample",exact:true})).toBeVisible();
       await expect(page.getByText("Violating state",{exact:true})).toBeVisible();
+      await expect(page.locator(".counter-steps .violation").getByText("export.txt",{exact:true})).toBeVisible();
+      await page.getByRole("heading",{name:"Counterexample",exact:true}).scrollIntoViewIfNeeded();
       await capture(page, info, "07-counterexample");
+      const resultData = await page.locator("section.panel").filter({has:page.getByRole("heading",{name:"Verification result"})}).locator("dl").innerText();
+      console.log("Insecure scenario: " + resultData.replaceAll("\n"," "));
       await page.getByRole("button",{name:"Reproduce counterexample",exact:true}).click();
       await expect(page.getByText("reproduced",{exact:true}).first()).toBeVisible();
       await page.getByLabel("Maximum states").fill("1");
       await page.getByRole("button",{name:"Run bounded check"}).click();
       await expect(page.getByText("inconclusive resource limit",{exact:true}).first()).toBeVisible();
+      await page.getByRole("heading",{name:"Verification result"}).scrollIntoViewIfNeeded();
       await capture(page, info, "07-inconclusive");
       expect(fixture.invocations()).toHaveLength(3);
     });
@@ -252,6 +276,10 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await dashboard(page,"Settings");
       await expect(page.getByRole("heading",{name:"Operator session"})).toBeVisible();
       await capture(page, info, "08-settings");
+      await page.getByLabel("Use compact sidebar").check();
+      await page.reload();
+      await expect(page.getByLabel("Use compact sidebar")).toBeChecked();
+      await page.getByLabel("Use compact sidebar").uncheck();
       await live.client.close();
       await expect(page.locator(".account .badge")).toHaveText("disconnected");
       const restarted = await connect(null,fixture);
@@ -260,7 +288,9 @@ test("authenticated browser workflows use the real gateway and offline engines",
       expect(current.latest.session.consumed).toBe(3);
       expect(fixture.invocations()).toHaveLength(3);
       await fits(page,1280,800);
+      await capture(page, info, "08-settings-laptop");
       await fits(page,1024,768);
+      await capture(page, info, "08-settings-compact");
       await fits(page,390,844);
       await page.getByRole("button",{name:"Toggle navigation"}).click();
       await dashboard(page,"Overview");
@@ -277,6 +307,39 @@ test("authenticated browser workflows use the real gateway and offline engines",
   } catch (error) {
     await context.tracing.stop({path:info.outputPath("trace.zip")}).catch(() => {});
     throw error;
+  } finally {
+    for (const after of cleanup.reverse()) await after();
+  }
+});
+
+test("commitments-only replay reports missing inputs after gateway shutdown", async ({ page }, info) => {
+  const cleanup = [];
+  const fixture = setup({ after: (fn) => cleanup.push(fn) }, { contract:approvalPolicy });
+  try {
+    const live = await connect(null, fixture);
+    const web = await workstation(fixture);
+    await page.goto(web.origin + "/evidence");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button",{name:"Connect workstation"}).click();
+    await expect(page.getByRole("heading",{name:"Current chain"})).toBeVisible();
+    await tool(live.client,"write_note","allowed.txt","isolated capture-disabled check");
+    expect(fixture.invocations()).toHaveLength(1);
+    const bundle = await download(page,"Export evidence bundle");
+    const key = await download(page,"Export public key");
+    const checkpoint = await download(page,"Export checkpoint");
+    await live.client.close();
+    await expect(page.locator(".account .badge")).toHaveText("disconnected");
+    await dashboard(page,"Replay Lab");
+    await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(bundle);
+    await page.getByLabel("Trusted public key JSON",{exact:true}).fill(key);
+    await page.getByLabel("Trusted checkpoint JSON (optional)",{exact:true}).fill(checkpoint);
+    await page.getByLabel("Contract YAML",{exact:true}).fill(approvalPolicy);
+    await page.getByRole("button",{name:"Run replay"}).click();
+    await expect(page.getByText("missing authorization metadata",{exact:true})).toBeVisible();
+    await expect(page.getByText("inconclusive",{exact:true})).toBeVisible();
+    expect(fixture.invocations()).toHaveLength(1);
+    await page.getByRole("heading",{name:"Replay result"}).scrollIntoViewIfNeeded();
+    await capture(page,info,"10-replay-missing-metadata");
   } finally {
     for (const after of cleanup.reverse()) await after();
   }

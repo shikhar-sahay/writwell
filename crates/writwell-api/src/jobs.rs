@@ -104,7 +104,18 @@ impl Jobs {
             ) || job.updated.elapsed() < RETENTION
         });
         if records.len() >= CAPACITY {
-            return Err(Error::Busy);
+            let oldest = records
+                .values()
+                .filter(|job| {
+                    !matches!(
+                        job.status,
+                        Status::Queued | Status::Running | Status::CancelRequested
+                    )
+                })
+                .min_by_key(|job| job.updated)
+                .map(|job| job.id)
+                .ok_or(Error::Busy)?;
+            records.remove(&oldest);
         }
         let job = Job {
             id,

@@ -47,10 +47,17 @@ function Explorer({ epoch }: { epoch: number }) {
   const [request, setRequest] = useState(
     () => new URLSearchParams(window.location.search).get("request") ?? "",
   );
-  const [filter, setFilter] = useState(request);
+  const [filter, setFilter] = useState(() =>
+    request ? `&request=${encodeURIComponent(request)}` : "",
+  );
+  const [verdict, setVerdict] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [session, setSession] = useState("");
+  const [from, setFrom] = useState("");
+  const [until, setUntil] = useState("");
   const [after, setAfter] = useState(0);
   const receipts = useResource(
-    `/evidence/receipts?after=${after}${kind ? `&kind=${kind}` : ""}${filter ? `&request=${encodeURIComponent(filter)}` : ""}`,
+    `/evidence/receipts?after=${after}${kind ? `&kind=${kind}` : ""}${filter}`,
     epoch,
   );
   const latest = object(state.data?.latest);
@@ -125,7 +132,18 @@ function Explorer({ epoch }: { epoch: number }) {
           onSubmit={(event) => {
             event.preventDefault();
             setAfter(0);
-            setFilter(request.trim());
+            const filters = new URLSearchParams();
+            for (const [name, value] of Object.entries({
+              request: request.trim(),
+              verdict,
+              outcome,
+              session: session.trim(),
+              from,
+              until,
+            })) {
+              if (value) filters.set(name, value);
+            }
+            setFilter(filters.size ? `&${filters}` : "");
           }}
         >
           <label>
@@ -160,6 +178,75 @@ function Explorer({ epoch }: { epoch: number }) {
           <button className="button secondary" type="submit">
             Filter receipts
           </button>
+          <details className="filter-details">
+            <summary>Advanced filters</summary>
+            <div className="filters">
+              <label>
+                Session ID
+                <input
+                  maxLength={64}
+                  value={session}
+                  onChange={(event) => setSession(event.target.value)}
+                />
+              </label>
+              <label>
+                Authorization verdict
+                <select
+                  value={verdict}
+                  onChange={(event) => setVerdict(event.target.value)}
+                >
+                  <option value="">All verdicts</option>
+                  {["allow", "deny", "approval_required"].map((name) => (
+                    <option key={name} value={name}>
+                      {human(name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Execution outcome
+                <select
+                  value={outcome}
+                  onChange={(event) => setOutcome(event.target.value)}
+                >
+                  <option value="">All outcomes</option>
+                  {[
+                    "attempted",
+                    "success",
+                    "tool_error",
+                    "protocol_error",
+                    "timed_out",
+                    "cancelled_unknown",
+                    "connection_unknown",
+                    "stopped_before_send",
+                    "recovered_unknown",
+                  ].map((name) => (
+                    <option key={name} value={name}>
+                      {human(name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                From (Unix seconds)
+                <input
+                  type="number"
+                  min="0"
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+              </label>
+              <label>
+                Through (Unix seconds)
+                <input
+                  type="number"
+                  min="0"
+                  value={until}
+                  onChange={(event) => setUntil(event.target.value)}
+                />
+              </label>
+            </div>
+          </details>
         </form>
         <ResourceState state={receipts}>
           {(data) => (

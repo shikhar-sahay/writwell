@@ -191,6 +191,9 @@ async fn read(app: &App, principal: Principal, route: &str, uri: &Uri) -> Result
                 || query
                     .through
                     .is_some_and(|end| end > 16_384 || end <= query.after)
+                || matches!((query.from, query.until),(Some(start),Some(end)) if start > end)
+                || query.from.is_some_and(|at| at > i64::MAX as u64)
+                || query.until.is_some_and(|at| at > i64::MAX as u64)
             {
                 return Err(Error::Invalid);
             }

@@ -13,8 +13,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 import { binary, contract, entry, revision, cli, command, connect, initialize, operator, raw, request, setup, tool, waitFor } from "./harness.mjs";
 

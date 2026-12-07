@@ -181,7 +181,24 @@ function Workspace({
   const [path, setPath] = useState(
     window.location.pathname === "/" ? "/overview" : window.location.pathname,
   );
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(() => {
+    try {
+      return window.localStorage.getItem("writwell.sidebar") === "compact";
+    } catch {
+      return false;
+    }
+  });
+  function changeSidebar(value: boolean) {
+    setCompact(value);
+    try {
+      window.localStorage.setItem(
+        "writwell.sidebar",
+        value ? "compact" : "expanded",
+      );
+    } catch {
+      // The preference stays in memory if browser storage is unavailable.
+    }
+  }
   const [mobileOpen, setMobileOpen] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [stale, setStale] = useState(false);
@@ -271,7 +288,7 @@ function Workspace({
           <button
             className="text-button"
             type="button"
-            onClick={() => setCompact(!compact)}
+            onClick={() => changeSidebar(!compact)}
           >
             {compact ? "Expand sidebar" : "Collapse sidebar"}
           </button>
@@ -347,7 +364,12 @@ function Workspace({
             {(visible?.[0] === "/replay" ||
               visible?.[0] === "/verification") && <Analysis {...props} />}
             {visible?.[0] === "/settings" && (
-              <Settings {...props} expires={time(session.expires_at)} />
+              <Settings
+                {...props}
+                expires={time(session.expires_at)}
+                compact={compact}
+                changeSidebar={changeSidebar}
+              />
             )}
             {!visible && (
               <Notice kind="error">

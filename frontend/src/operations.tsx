@@ -1205,8 +1205,15 @@ function ContractDiff({
 export function Settings({
   epoch,
   expires,
-}: WorkspaceProps & { expires: string }) {
+  compact,
+  changeSidebar,
+}: WorkspaceProps & {
+  expires: string;
+  compact: boolean;
+  changeSidebar: (value: boolean) => void;
+}) {
   const state = useResource("/settings", epoch);
+  const [copyStatus, setCopyStatus] = useState("");
   return (
     <Page
       eyebrow="Local workstation"
@@ -1267,6 +1274,53 @@ export function Settings({
                     </a>
                   </div>
                 )}
+              </Panel>
+              <Panel title="Appearance">
+                <div className="panel-actions">
+                  <label className="inline-control">
+                    <input
+                      type="checkbox"
+                      checked={compact}
+                      onChange={(event) => changeSidebar(event.target.checked)}
+                    />
+                    Use compact sidebar
+                  </label>
+                </div>
+                <Notice>
+                  Dark theme. Motion follows your system preference.
+                </Notice>
+              </Panel>
+              <Panel title="Diagnostics">
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        formatted({
+                          version: text(data.version),
+                          protocol: text(data.protocol),
+                          connection: text(runtime.connection),
+                          storage_schema: display(
+                            object(latest.storage).schema,
+                          ),
+                          dispatch:
+                            typeof latest.dispatch_quarantined === "boolean"
+                              ? latest.dispatch_quarantined
+                                ? "quarantined"
+                                : "gateway-managed"
+                              : "unavailable",
+                        }),
+                      );
+                      setCopyStatus("Diagnostic summary copied.");
+                    } catch {
+                      setCopyStatus("Clipboard unavailable.");
+                    }
+                  }}
+                >
+                  Copy diagnostic summary
+                </button>
+                <p role="status">{copyStatus}</p>
               </Panel>
               <Panel title="Analysis limits">
                 <JsonView value={data.analysis} />

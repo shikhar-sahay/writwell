@@ -10,10 +10,11 @@ import {
   records,
   saveJson,
   text,
+  useResource,
 } from "./api";
 import { ArtifactInputs } from "./evidence";
 import { JobState, useJob } from "./jobs";
-import { Editor, type WorkspaceProps } from "./operations";
+import { Editor, ResourceState, type WorkspaceProps } from "./operations";
 import {
   Badge,
   Details,
@@ -27,6 +28,10 @@ import {
 } from "./ui";
 
 export default function Analysis(props: WorkspaceProps) {
+  const result = props.path.startsWith("/verification/results/")
+    ? props.path.split("/")[3]
+    : undefined;
+  if (result) return <StoredResult id={result} epoch={props.epoch} />;
   return props.path.startsWith("/replay") ? (
     <Replay {...props} />
   ) : (
@@ -34,7 +39,9 @@ export default function Analysis(props: WorkspaceProps) {
   );
 }
 
-function Replay({ session }: WorkspaceProps) {
+function Replay({ session, epoch }: WorkspaceProps) {
+  const live = useResource("/runtime", epoch);
+  const connected = live.data?.connection === "connected" && !live.error;
   const [bundle, setBundle] = useState("");
   const [keyText, setKey] = useState("");
   const [checkpoint, setCheckpoint] = useState("");
@@ -83,6 +90,7 @@ function Replay({ session }: WorkspaceProps) {
           <button
             type="button"
             className="button secondary"
+            disabled={!connected}
             onClick={() => load("trace")}
           >
             Load live trace
@@ -90,6 +98,7 @@ function Replay({ session }: WorkspaceProps) {
           <button
             type="button"
             className="button secondary"
+            disabled={!connected}
             onClick={() => load("key")}
           >
             Select live public key
@@ -97,6 +106,7 @@ function Replay({ session }: WorkspaceProps) {
           <button
             type="button"
             className="button secondary"
+            disabled={!connected}
             onClick={() => load("contract")}
           >
             Load active contract
@@ -158,6 +168,7 @@ function Replay({ session }: WorkspaceProps) {
 
 export function ReplayResult({ result }: { result: RecordData }) {
   const rows = records(result.comparisons);
+  const [offset, setOffset] = useState(0);
   const divergence = numeric(result.first_divergence);
   return (
     <>
@@ -206,7 +217,7 @@ export function ReplayResult({ result }: { result: RecordData }) {
       <Panel title="Decision comparison">
         <Table
           name="Decision comparison"
-          rows={rows}
+          rows={rows.slice(offset, offset + 25)}
           identity={(row) => display(row.sequence)}
           columns={[
             {
@@ -241,6 +252,29 @@ export function ReplayResult({ result }: { result: RecordData }) {
             },
           ]}
         />
+        {rows.length > 25 && (
+          <div className="pagination">
+            <button
+              className="button secondary"
+              type="button"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - 25))}
+            >
+              Previous decisions
+            </button>
+            <span className="small">
+              {offset + 1}–{Math.min(offset + 25, rows.length)} of {rows.length}
+            </span>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={offset + 25 >= rows.length}
+              onClick={() => setOffset(offset + 25)}
+            >
+              Next decisions
+            </button>
+          </div>
+        )}
       </Panel>
     </>
   );
@@ -266,6 +300,7 @@ function Verification({ session }: WorkspaceProps) {
   const [transitions, setTransitions] = useState("");
   const [error, setError] = useState("");
   const [scenarioInfo, setScenarioInfo] = useState("");
+  const [invariant, setInvariant] = useState("budget_safety");
   const [counterexample, setCounterexample] = useState("");
   const controller = useJob(session);
   const result =
@@ -346,6 +381,64 @@ function Verification({ session }: WorkspaceProps) {
             max={128 * 1024}
             rows={10}
           />
+          <div className="actions">
+            <label>
+              Built-in invariant
+              <select
+                value={invariant}
+                onChange={(event) => setInvariant(event.target.value)}
+              >
+                {[
+                  "authorization_safety",
+                  "explicit_deny_precedence",
+                  "budget_safety",
+                  "approval_necessity",
+                  "single_use_approval",
+                  "approval_binding",
+                  "confidentiality_monotonicity",
+                  "destination_clearance",
+                  "session_termination",
+                  "duplicate_protection",
+                  "recovery_safety",
+                ].map((name) => (
+                  <option key={name} value={name}>
+                    {human(name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={!scenario.trim()}
+              onClick={() => {
+                setError("");
+                try {
+                  const draft: unknown = JSON.parse(scenario);
+                  const parsed = object(draft);
+                  if (!Array.isArray(parsed.invariants))
+                    throw new Error("No invariant list");
+                  const current = records(parsed.invariants);
+                  if (
+                    !current.some((property) => property.kind === invariant)
+                  ) {
+                    setScenario(
+                      formatted({
+                        ...parsed,
+                        invariants: [...current, { kind: invariant }],
+                      }),
+                    );
+                  }
+                } catch {
+                  setError(
+                    "Supply valid scenario JSON with an invariants list.",
+                  );
+                }
+              }}
+            >
+              Add to scenario
+            </button>
+          </div>
           <div className="three-fields">
             <label>
               Maximum depth
@@ -409,6 +502,11 @@ function Verification({ session }: WorkspaceProps) {
         </form>
       </Panel>
       {result && <VerificationResult result={result} />}
+      {result && (
+        <Link href={`/verification/results/${text(controller.job?.id)}`}>
+          Open stored result
+        </Link>
+      )}
       {typeof artifact.identity === "string" && (
         <Panel title="Counterexample">
           <Counterexample artifact={artifact} />
@@ -467,6 +565,36 @@ function Verification({ session }: WorkspaceProps) {
   );
 }
 
+function StoredResult({ id, epoch }: { id: string; epoch: number }) {
+  const result = useResource(`/jobs/${encodeURIComponent(id)}`, epoch);
+  return (
+    <Page
+      eyebrow="Verification / Result"
+      title="Stored verification result"
+      actions={<Link href="/verification">Back to verification</Link>}
+    >
+      <ResourceState state={result}>
+        {(job) => {
+          const data = object(job.result);
+          const artifact = object(data.counterexample);
+          return job.status === "completed" ? (
+            <>
+              <VerificationResult result={data} />
+              {typeof artifact.identity === "string" && (
+                <Panel title="Counterexample">
+                  <Counterexample artifact={artifact} />
+                </Panel>
+              )}
+            </>
+          ) : (
+            <Notice>{human(job.status)}</Notice>
+          );
+        }}
+      </ResourceState>
+    </Page>
+  );
+}
+
 export function VerificationResult({ result }: { result: RecordData }) {
   return (
     <Panel title="Verification result" aside={<Badge value={result.status} />}>
@@ -511,6 +639,7 @@ export function VerificationResult({ result }: { result: RecordData }) {
 function Counterexample({ artifact }: { artifact: RecordData }) {
   const trace = object(artifact.trace);
   const steps = records(trace.steps);
+  const operations = records(object(trace.scenario).requests);
   return (
     <>
       <Details
@@ -527,16 +656,26 @@ function Counterexample({ artifact }: { artifact: RecordData }) {
       <ol className="counter-steps">
         {steps.map((row, index) => {
           const policy = object(object(row.state).policy);
+          const [transition, requestIndex] =
+            Object.entries(object(row.transition))[0] ?? [];
+          const request = object(
+            operations[numeric(requestIndex) ?? -1]?.request,
+          );
+          const selector = object(request.selector);
           return (
             <li
               key={formatted(row)}
               className={index + 1 === steps.length ? "violation" : ""}
             >
               <strong>
-                {index + 1}.{" "}
-                {typeof row.transition === "string"
-                  ? human(row.transition)
-                  : formatted(row.transition)}
+                {human(transition ?? row.transition)}
+                {selector.tool !== undefined && (
+                  <>
+                    {" "}
+                    · <code>{text(selector.tool)}</code> ·{" "}
+                    <code>{text(selector.resource)}</code>
+                  </>
+                )}
               </strong>
               <p>
                 Budget used {display(policy.consumed)} ·{" "}
