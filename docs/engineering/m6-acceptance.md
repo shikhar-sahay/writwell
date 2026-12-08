@@ -1,0 +1,21 @@
+# WW-M6-01 acceptance matrix
+
+The starting ref is `d9a561a2a270a4393d7b17452b5791fa94055009`. The assigned Windows checkout was clean with no divergence from private `origin/main`. The pre-change baseline passed its existing local gates and representative demonstrations. The result column changes only with observed evidence.
+
+| Requirement | Existing evidence | New work | Risk | Exact acceptance condition | Result and artifact |
+| --- | --- | --- | --- | --- | --- |
+| Prior milestone baseline | M5 handoff and exact-commit CI | Rerun all local gates, real MCP, and browser demonstration | High | All documented gates pass with counts and signed-demo observations | Passed locally with 74 Rust, 24 MCP, six Vitest, and two Chromium cases |
+| Protocol input and bounded parsing | Strict frame and JSON unit cases, real MCP transport regressions | Extend local production checks and seeded parser properties | High | Expected rejection and unchanged upstream effects with positive controls and bounded elapsed time | Pending |
+| Authorization, approval, and recovery | Durable ledger, single-use results, fault-injection suite | Extend diagnostic records and realistic workflows with independent state and file checks | Critical | Only committed exact eligible operations invoke upstream. Recovery preserves accounting and records uncertainty | Pending |
+| Evidence and analysis trust | Signed receipts, explicit trusted key and checkpoint, analysis tests | Extend mutation properties and parser cases | Critical | Invalid artifacts are rejected, incomplete coverage and limited analysis are explicit, and tool counts stay unchanged | Pending |
+| Local API and browser boundary | Real browser, exact revisions, Host and Origin and CSRF rejection | Expand defensive boundary and reliability checks | High | Privileged operations require live authority and browser proof. Imported and displayed text remains bounded and inert | Pending |
+| Independent interoperability | Official TypeScript client/server and filesystem server | Pin a maintained second language implementation and document accepted subsets | High | Discovery, listing, real allowed effects and denial are observed under both runtimes. Unsupported protocol behavior is explicit | Pending |
+| Representative workflows | Filesystem and human approval fixtures | Add distinct read-to-transfer flow and confirm three workflows | High | Actual upstream records and files establish permit, denial, and human-gated exact retry | Pending |
+| Performance and soak | M5 browser development timings | Measure direct and mediated black-box workloads, internal stages, analysis, and reliability | Medium | Repeated optimized samples, input config, independent effect counts, and documented bounds. Compatible artifacts can be compared | Pending |
+| Dependency and CI review | Locked Cargo and pnpm versions and pinned workflow actions | Scan advisories, review actual enabled rules, record notices, provenance decisions | High | Record tool versions and findings. Resolve material supported-scope advisories or record no-go | Pending |
+| Windows and Linux release candidates | Existing CI builds and local launch guide | Build, digest, verify, extract, and run package workflows from clean locations | High | Packaged binary and assets run outside source paths. Gate private Windows and Linux artifacts using identical manifests and smoke checks | Pending |
+| Readiness and delivery | M0–M5 handoffs | Update docs, claims, test records, readiness and owner checklist | High | Exact final commit and jobs verified, private main synchronized, clean tree, readiness tied to observed results | Pending |
+
+## Remediation policy
+
+Critical and high-severity defects within the supported threat model block technical readiness until corrected and verified. Any break in durable authorization, single-use approval, dispatch isolation, signature verification, checkpoint continuity, privileged browser mutation authority, or installation on a supported platform blocks readiness. Investigate medium-severity resource and performance findings against declared resource limits and usability. Record the root cause, affected boundary, regression, and residual scope in the evaluation report. This engineering evaluation uses synthetic local fixtures and published compatibility and advisory information.
