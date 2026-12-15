@@ -13,6 +13,10 @@ The file list reconciles to a single CLI, installation/build metadata, one HTML 
 
 The candidate parser rejects non-regular entries, path components outside its portable policy, case-fold duplicates, file/parent collisions and invalid sizes or modes. It verifies bounded files before creating a fresh extraction directory. Observed valid extraction covered the original Windows package locally and the original Linux archive in its hosted producing job. Verify a digest obtained through the authenticated release channel before extracting. A matching independently supplied digest proves correspondence. Authenticity still depends on trusting the source of that digest and the identity of the build.
 
+## Native installation prerequisites
+
+Original Windows PE imports include VCRUNTIME140.dll and Universal CRT API sets. Original Linux ELF imports include the glibc loader, libc, libm and libgcc_s.so.1. Version-need records include GLIBC_2.39. The install guide now calls out these external prerequisites and distinguishes the Python example from the packaged application. The Windows test ran on a host with the runtime already available. Provisioning a bare Windows OS was outside the review. [Native import records](native-imports.json) · [Install guide](../install.md)
+
 ## Provenance
 
 This is a private user-owned repository. GitHub documents Enterprise Cloud eligibility for private repository attestations. The authenticated read of the attestation endpoint for the original Windows subject returned HTTP 404. The accessible API exposed no enterprise entitlement or signed attestation to verify. Ordinary GitHub artifact digests and verified job history support integrity and association with the commit. Signed origin provenance remains unavailable in this review. Preserve the current commitments and select a trusted distribution or signed provenance model before distributing. [GitHub eligibility and verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)

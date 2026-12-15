@@ -1,0 +1,62 @@
+{
+  "windows_imports": [
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "api-ms-win-crt-heap-l1-1-0.dll",
+    "api-ms-win-crt-locale-l1-1-0.dll",
+    "api-ms-win-crt-math-l1-1-0.dll",
+    "api-ms-win-crt-runtime-l1-1-0.dll",
+    "api-ms-win-crt-stdio-l1-1-0.dll",
+    "api-ms-win-crt-string-l1-1-0.dll",
+    "api-ms-win-crt-time-l1-1-0.dll",
+    "api-ms-win-crt-utility-l1-1-0.dll",
+    "bcryptprimitives.dll",
+    "KERNEL32.dll",
+    "kernel32.dll",
+    "ntdll.dll",
+    "VCRUNTIME140.dll",
+    "WS2_32.dll",
+    "ws2_32.dll"
+  ],
+  "linux_needed": [
+    "libgcc_s.so.1",
+    "libm.so.6",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+  ],
+  "linux_symbol_versions": {
+    "libgcc_s.so.1": [
+      "GCC_3.0",
+      "GCC_3.3",
+      "GCC_4.2.0"
+    ],
+    "libm.so.6": [
+      "GLIBC_2.29"
+    ],
+    "libc.so.6": [
+      "GLIBC_2.2.5",
+      "GLIBC_2.3",
+      "GLIBC_2.3.2",
+      "GLIBC_2.3.4",
+      "GLIBC_2.4",
+      "GLIBC_2.7",
+      "GLIBC_2.9",
+      "GLIBC_2.10",
+      "GLIBC_2.14",
+      "GLIBC_2.15",
+      "GLIBC_2.16",
+      "GLIBC_2.17",
+      "GLIBC_2.18",
+      "GLIBC_2.25",
+      "GLIBC_2.28",
+      "GLIBC_2.29",
+      "GLIBC_2.30",
+      "GLIBC_2.32",
+      "GLIBC_2.33",
+      "GLIBC_2.34",
+      "GLIBC_2.39"
+    ],
+    "ld-linux-x86-64.so.2": [
+      "GLIBC_2.3"
+    ]
+  }
+}
