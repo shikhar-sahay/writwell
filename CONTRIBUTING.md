@@ -45,4 +45,6 @@ pnpm --dir integration/mcp exec playwright install chromium
 pnpm --dir integration/mcp test:browser
 ```
 
+For M6, run `node --test integration/mcp/adversarial.test.mjs` and the [Python interoperability fixture](docs/compatibility/mcp-matrix.md). The [benchmark methodology](docs/benchmarks/methodology.md) and [candidate guide](docs/release/packaging.md) contain the release checks.
+
 Submit coherent, reviewable commits with the relevant tests and documentation. State actual checks and blockers in the handoff. Use `git diff --check` before committing, and keep secrets, generated output, databases and private evidence out of Git. Keep dependency lockfiles under version control.

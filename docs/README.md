@@ -1,5 +1,14 @@
 # Writwell documentation
 
+## Release candidate
+
+- [Install](release/install.md) from a verified Windows or Linux archive.
+- [Packaging and provenance](release/packaging.md) explains identity, checksums and builds.
+- [Readiness](release/readiness.md) tracks technical and owner decisions.
+- [MCP compatibility](compatibility/mcp-matrix.md) records tested implementations.
+- [Benchmark methodology](benchmarks/methodology.md) and [results](benchmarks/results.md) describe measured workloads and limitations.
+- [Security claims](security/claims.md), [defensive evaluation](security/adversarial-evaluation.md) and [dependency audit](security/dependency-audit.md) connect controls with observed evidence.
+
 ## Getting started
 
 - [Project overview](../README.md) describes current capabilities and quickstart.

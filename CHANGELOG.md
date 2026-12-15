@@ -4,6 +4,9 @@
 
 ### Added
 
+- Private Windows and Linux candidate build and verification, including package-based browser acceptance.
+- Independent Python MCP interoperability, defensive regression reports and reproducible optimized benchmarks.
+
 - Authenticated loopback operator API and an eight-page workstation, using the gateway owner for live state and exact approval decisions.
 - Verified evidence inspection and explicit-trust export workflows, plus bounded browser replay and verification jobs.
 - Integrated Chromium acceptance with the real MCP client, instrumented upstream, SQLite storage and offline engines on Windows and Linux.

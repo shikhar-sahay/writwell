@@ -1,0 +1,18 @@
+# Private candidate packaging
+
+Build with the pinned Rust 1.100.1 toolchain, Node 22.17.0, pnpm 10.12.4 and Python 3.13.5 on the declared Windows or Ubuntu 24.04 x86_64 target. Run the frozen frontend install and build, then the locked optimized CLI build.
+
+```sh
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+cargo fetch --locked --target "$(rustc --print host-tuple)"
+cargo build --locked --release -p writwell-cli
+python scripts/candidate.py build --output target/candidate
+python scripts/candidate.py verify <archive> --commit <expected-commit> --extract <fresh-parent>
+```
+
+For PowerShell run `cargo fetch --locked --target (rustc --print host-tuple)`. The archive embeds a build identity consisting of development version, Git commit and target. The manifest lists file modes, sizes and SHA-256 hashes, toolchains, lockfile commitments and the supported protocol. The detached digest verifies the archive against a separately trusted source. The builder allows an explicitly marked development-only package for a tracked dirty tree.
+
+Archive entries use fixed ordering and normalized metadata. Compilers, native tools and runner environments can affect build bytes. Repackaging one compiled input set and independently rebuilding are different measurements. The workflow associates candidate artifacts with the exact private repository commit. GitHub artifact attestations for private repositories require eligible Enterprise Cloud access. The authenticated repository information did not expose an eligible plan, and no signed attestation has been issued. [GitHub attestation eligibility](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · [Install guide](install.md)
+
+Version `0.1.0-dev.0` plus commit and target identifies an internal candidate. Configuration, SQLite ownership and migration, evidence, replay, model and API formats carry their own versions. Use the documented migration and compatible inputs. Downgrade remains unsupported.

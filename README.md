@@ -10,6 +10,12 @@ Writwell is a contract-driven security runtime for autonomous AI agents. The loc
 
 An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
+## Install a private candidate
+
+For Windows and Linux x86_64, use the matching archive from an authorized private CI run. Verify its digest before extracting and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) · [Technical readiness](docs/release/readiness.md)
+
+Writwell mediates the MCP 2026-07-28 stdio tools subset. [Compatibility matrix](docs/compatibility/mcp-matrix.md) · [Security evaluation](docs/security/adversarial-evaluation.md) · [Performance results](docs/benchmarks/results.md)
+
 ## Run the real gateway demonstration
 
 From the repository root, build the CLI and install the pinned integration packages. The official SDK client exercises Writwell against both an instrumented MCP server and the independent filesystem server. The filesystem fixture uses a disposable temporary directory. The allowed write returns the real upstream result, and the denied write leaves the invocation count at one and the prohibited file absent.

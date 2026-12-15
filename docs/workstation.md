@@ -4,6 +4,8 @@
 
 ## Launch
 
+Use the [candidate install guide](release/install.md) for an extracted binary and its bundled workstation. Source builds follow below.
+
 From the repository root, build the CLI and React application.
 
 ```sh

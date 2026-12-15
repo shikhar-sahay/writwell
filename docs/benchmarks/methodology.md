@@ -1,0 +1,11 @@
+# Benchmark methodology
+
+Build the locked CLI in release mode and build the frontend. Set `WRITWELL_BINARY` to the exact optimized executable and run `node --test integration/mcp/benchmark.mjs` at the repository root. The default is two alternating rounds, five warmup writes and 40 measured writes per path per round. Set `WRITWELL_BENCH_REPORT` to a new path for each run. The report contains individual samples, environment, workload settings and commit identity.
+
+Direct and mediated paths use the same TypeScript 2.4.0 client and upstream filesystem fixture, matching create-new operations, payloads and independent effect checks from isolated directories. Times include client round trip and harness file verification in both cases. Added median latency is mediated minus direct. Denied attempts are a separate workload with zero effects. Approval subprocess timing excludes human deliberation. A single stdio gateway allows one in-flight operation. The saturation case measures busy replies on that session and a controlled timeout, not parallel throughput.
+
+Pure policy and durable SQLite stages are measured by `cargo run --locked --release -p writwell-storage --example measure_stages`. Each group has five warmups and 100 timed samples. Policy timings divide a 1,000-evaluation batch by its count. Signed authorization, dispatch intent and outcome timings include real production transactions and corresponding journal commits. The isolated stage sample has no upstream transport. SQLite remains WAL FULL in all measured durable paths.
+
+Offline evidence, replay and bounded analysis timings include CLI process launch and result decoding. API timings include HTTP and decoding. SSE measures first committed snapshot after each reconnection. Throughput is calculated from mean elapsed time. JavaScript reports nearest-rank percentiles and suppresses p99 below 100 samples. Compare compatible JSON reports with `python scripts/compare-performance.py baseline.json candidate.json`. Shared runner timing is descriptive and never a hard performance threshold.
+
+Results depend on the host, filesystem, runtime versions, antivirus and scheduler. Startup timing is separate from operation timing. [Observed results](results.md)

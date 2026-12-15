@@ -1,0 +1,20 @@
+# MCP interoperability
+
+Writwell supports the 2026-07-28 stdio tools subset. Discovery and supported tool requests carry protocol version and client capabilities. The gateway rejects unsupported revisions and legacy initialization. The [normative base protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic) and the [implemented wire surface](../specifications/mcp-integration.md) define the comparison.
+
+| Downstream client | Upstream server | Tested behavior | Evidence |
+| --- | --- | --- | --- |
+| Official TypeScript client 2.4.0 | Official TypeScript server 2.4.0 with Zod 4.6.6 | Discovery, real allow and deny, malformed arguments, bounded parallel submissions, timeout, cancellation and restart | `integration/mcp/demo.test.mjs` and the browser suite |
+| Official TypeScript client 2.4.0 | Official filesystem server 2.4.2 | Real allowed write to a disposable directory and absence of the denied file | `integration/mcp/demo.test.mjs` |
+| Official Python client 2.2.0 | Independently maintained official Python server 2.2.0 | Modern auto-discovery and pinned restart, real read, malformed argument rejection, blocked transfer after a confidential read, explicit legacy rejection | `integration/mcp/python_interop.py`, Windows pass |
+| JSON-RPC test driver | Self-contained standard-library fixture | From a verified package in a separate working directory, allowed and denied file creation, anchored evidence, replay and bounded reproduction | `examples/demo.py --smoke` from the package |
+
+The Python fixture logged one read and zero transfers. The transfer destination file stayed absent before and after restart. The Python SDK wraps failed legacy initialization in an AnyIO exception group and the underlying error code was `-32601`. The tests use Python 3.13.5 and the exact versions in the [requirements lock](../../integration/mcp/python-requirements.txt). [Python SDK release](https://github.com/modelcontextprotocol/python-sdk/releases/tag/v2.2.0)
+
+```sh
+python -m venv target/python-interop
+target/python-interop/bin/python -m pip install --only-binary :all: -r integration/mcp/python-requirements.txt
+target/python-interop/bin/python integration/mcp/python_interop.py
+```
+
+On Windows use `target\python-interop\Scripts\python.exe` for both commands. Build the CLI before running the fixture. The suite uses a deterministic client and synthetic files. Configure a modern agent client to launch `writwell gateway serve --config <absolute-config>` as its stdio tool server, separately from the workstation. HTTP MCP, resources, prompts, subscriptions, arbitrary extensions and older lifecycle negotiation are outside this delivery.

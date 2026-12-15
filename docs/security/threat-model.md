@@ -2,6 +2,8 @@
 
 The local stdio gateway commits durable policy authority and signed evidence before forwarding supported tool calls. The scenario table includes current controls and later design work.
 
+The [defensive evaluation matrix](adversarial-evaluation.md) ties adversarial inputs to the live boundary, independent counters or verification output and the supported scope. The [security claims matrix](claims.md) records the enforcement mechanism and assumptions.
+
 ## Runtime trust boundary
 
 The downstream client is untrusted. The operator controls the gateway configuration, executable paths, parameters, working directories, environment inheritance, contract and binding pins. The gateway validates the wire request, derives exact policy labels from the pinned binding and forwards the same validated arguments only after atomic reservation. Upstream catalog and result messages are untrusted. The configured executable remains trusted to honor its reviewed semantics.

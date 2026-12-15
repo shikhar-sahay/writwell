@@ -2,6 +2,8 @@
 
 The MCP 2026-07-28 gateway uses durable authorization, one-use operator approvals and conservative recovery. M4 commits signed evidence with operational state and supports offline verification and analysis. M5 adds an authenticated browser workstation for operating the same local gateway.
 
+The private candidate pairs the executable with a built workstation directory and a digest manifest. Installed execution resolves assets relative to the executable. [Package design](../release/packaging.md)
+
 ## Runtime and trust boundaries
 
 ```mermaid

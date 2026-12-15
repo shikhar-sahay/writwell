@@ -1,0 +1,28 @@
+# Measured benchmark results
+
+The December 15 Windows campaign ran on an Intel Core i5-13420H with 12 logical CPUs and 16.8 GB RAM, Windows build 26300, Rust 1.100.1, Node 22.17.0 and the TypeScript SDK 2.4.0. The release binary included the serde_json patch and used WAL FULL. Node returned no usable filesystem type identifier on this host. The temporary working directory was on the local Windows volume. This run used 40 timed direct and mediated operations per round after five warmups.
+
+| Workload | Round 1 median / p95, ms | Round 2 median / p95, ms |
+| --- | ---: | ---: |
+| Direct create-new write | 6.66 / 10.11 | 4.25 / 6.76 |
+| Mediated create-new write | 22.29 / 28.44 | 20.05 / 23.99 |
+| Added median latency | 15.63 | 15.80 |
+| Denied request | 6.88 / 10.64 | 6.26 / 7.02 |
+| Denser contract mediated write | 21.34 / 25.64 | 22.32 / 27.92 |
+| Verify 174 receipts with checkpoint | 81.20 / 85.08 | 74.93 / 81.57 |
+| Baseline replay of 77 evaluations | 91.73 / 105.04 | 110.48 / 131.21 |
+| Sequential comparison of 77 evaluations | 97.41 / 124.97 | 120.52 / 135.08 |
+| Bounded search and CLI output | 31.58 / 48.29 | 30.28 / 57.82 |
+| Session API | 5.97 / 9.07 | 5.14 / 12.11 |
+| Receipt list API | 6.70 / 12.20 | 5.50 / 13.66 |
+| Initial SSE snapshot on reconnect | 5.58 / 13.26 | 5.80 / 9.55 |
+
+Direct sequential throughput was 145 and 231 operations per second across rounds. Mediated throughput was 42 and 49. Anchored verification processed roughly 2,153 and 2,399 receipts per second including process launch. Baseline replay processed roughly 816 and 684 recorded evaluations per second. Denial left the upstream count unchanged. Signed analysis also left the counters unchanged. The approval-specific CLI review took 53 and 56 ms, with exact resubmission taking 21 and 22 ms. Human review time was outside the measurement.
+
+| Allow-rule count | Median policy, µs | Median signed authorization, ms | Median signed intent, ms | Median signed outcome, ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.08 | 4.26 | 3.98 | 4.08 |
+| 64 | 0.40 | 4.27 | 3.79 | 3.81 |
+| 256 | 0.71 | 4.34 | 3.86 | 3.83 |
+
+Each transaction stage includes signing and a durable commit. The measurements establish combined cost and do not separately measure an unsigned persistence path. The direct path varied markedly between rounds. These are local observations on small synthetic workloads. Raw Windows reports are retained in `target/m6/performance-2026-12-15.json` and `target/m6/stages-2026-12-15.json`. The earlier 12-sample smoke report remains unchanged. [Reproduction and definitions](methodology.md)
