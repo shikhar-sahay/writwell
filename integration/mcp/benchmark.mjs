@@ -8,11 +8,12 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { binary, command, connect, contract, entry, operator, revision, setup, tool, waitFor } from "./harness.mjs";
+import { binary, command, connect, contract, entry, operator, raw, request, revision, setup, tool, waitFor } from "./harness.mjs";
 
 const samples = Number(process.env.WRITWELL_BENCH_SAMPLES ?? 40);
 const rounds = Number(process.env.WRITWELL_BENCH_ROUNDS ?? 2);
 const warmup = 5;
+const payload = "repeatable synthetic file payload";
 assert(Number.isSafeInteger(samples) && samples >= 4 && samples <= 100);
 assert(Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 4);
 assert(process.env.WRITWELL_BINARY, "set WRITWELL_BINARY to the optimized candidate executable");
@@ -76,7 +77,7 @@ async function direct(fixture) {
 
 async function checkedWrite(client, fixture, toolName, index) {
   const name = label(index);
-  const value = "repeatable synthetic file payload";
+  const value = payload;
   const result = await tool(client, toolName, name, value);
   assert.equal(result.structuredContent.written, name);
   assert.equal(fixture.output(name), value);
@@ -194,6 +195,41 @@ async function durable(fixture, count, options) {
     upstream_before_analysis: before, upstream_after_analysis: fixture.invocations().length };
 }
 
+async function overlapAndTimeout(t) {
+  const fixture = setup(t, {
+    mode: "hang",
+    change: (config) => { config.limits.request_ms = 900; },
+  });
+  const peer = raw(t, fixture);
+  peer.send(request("discover", "tools/list"));
+  assert.equal((await peer.next()).result.tools.length, 2);
+  const call = (id, path) => request(id, "tools/call", {
+    name: "write_note", arguments: { path, value: "isolated timeout workload" },
+  });
+  const started = performance.now();
+  peer.send(call("in-flight", "allowed.txt"));
+  await waitFor(() => fixture.invocations().length === 1);
+  const contenders = 4;
+  const overlap = performance.now();
+  for (let i = 0; i < contenders; i++) peer.send(call("contender-" + i, "second.txt"));
+  for (let i = 0; i < contenders; i++) {
+    const reply = await peer.next();
+    assert.equal(reply.id, "contender-" + i);
+    assert.equal(reply.error.code, -32036);
+  }
+  const busy_batch_ms = performance.now() - overlap;
+  const result = await peer.next();
+  assert.equal(result.id, "in-flight");
+  assert.equal(result.error.code, -32035);
+  assert.equal(result.error.data.outcome, "execution_unknown");
+  assert.equal(fixture.invocations().length, 1);
+  assert.equal(fixture.exists("allowed.txt"), false);
+  assert.equal(fixture.exists("second.txt"), false);
+  peer.child.stdin.end();
+  await peer.exited;
+  return { contenders, busy_batch_ms, timeout_roundtrip_ms: performance.now() - started, invocations: 1 };
+}
+
 test("optimized release-shaped direct and mediated workloads", { timeout: 220_000 }, async (t) => {
   const count = samples + warmup;
   const report = {
@@ -204,7 +240,7 @@ test("optimized release-shaped direct and mediated workloads", { timeout: 220_00
       compiler: execFileSync("rustc", ["--version"], { encoding: "utf8" }).trim(),
       sdk: "2.4.0", profile: "release", durability: "wal_full" },
     configuration: { samples, rounds, warmup, extra_selectors: 70, max_in_flight: 1,
-      input: "flat .txt write, synthetic 33-byte payload, create-new" },
+      input: "flat .txt write, create-new", payload_bytes: Buffer.byteLength(payload), overlap: "four contenders on one stdio session" },
     rounds: [],
   };
   for (let round = 0; round < rounds; round++) {
@@ -243,6 +279,7 @@ test("optimized release-shaped direct and mediated workloads", { timeout: 220_00
     assert.equal(solver.invocations().length, before);
     result.median_overhead_ms = result.mediated.write.median_ms - result.direct.median_ms;
     result.median_overhead_ratio = result.mediated.write.median_ms / result.direct.median_ms;
+    result.overlap_timeout = await overlapAndTimeout(t);
     report.rounds.push(result);
   }
   const destination = resolve(process.env.WRITWELL_BENCH_REPORT ?? "target/m6/performance.json");
