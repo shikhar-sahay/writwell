@@ -8,12 +8,14 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { binary, connect, contract, initialize, raw, request, setup, tool, waitFor } from "../harness.mjs";
 
+const packaged = process.env.WRITWELL_PACKAGED_ACCEPTANCE === "1";
 const assets = fileURLToPath(new URL("../../../frontend/dist", import.meta.url));
+if (packaged) assert.ok(process.env.WRITWELL_BINARY, "packaged acceptance requires an extracted binary");
 
 async function workstation(fixture) {
   initialize(fixture);
   const child = spawn(binary, ["workstation", "serve", "--config", fixture.configPath,
-    "--assets", assets, "--port", "0"], { cwd: fixture.root, stdio: ["ignore","pipe","pipe"] });
+    ...(packaged ? [] : ["--assets", assets]), "--port", "0"], { cwd: fixture.root, stdio: ["ignore","pipe","pipe"] });
   let stdout = "";
   let stderr = "";
   child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
@@ -69,7 +71,8 @@ const approvalPolicy = contract.replace("max_dispatches: 1", "max_dispatches: 3"
 
 test("authenticated browser workflows use the real gateway and offline engines", async ({ page, context }, info) => {
   const cleanup = [];
-  const fixture = setup({ after: (fn) => cleanup.push(fn) }, { contract:approvalPolicy, captureReplay:true });
+  const fixture = setup({ after: (fn) => cleanup.push(fn) }, { contract:approvalPolicy, captureReplay:true, mode:packaged ? "package-recovery" : "normal",
+    change: packaged ? (config) => { config.limits.request_ms = 8_000; } : undefined });
   try {
     let live = await connect(null, fixture);
     const web = await workstation(fixture);
@@ -178,11 +181,13 @@ test("authenticated browser workflows use the real gateway and offline engines",
 
     await test.step("show real recovered uncertainty without redispatch", async () => {
       await live.client.close();
-      const interrupted = raw(null,fixture,"observed");
+      const interrupted = raw(null, fixture, packaged ? undefined : "observed");
       interrupted.send(request("ready","server/discover"));
       expect((await interrupted.next()).id).toBe("ready");
       interrupted.send(request("interrupted","tools/call",{name:"write_note",arguments:{path:"second.txt",value:"isolated interrupted write"}}));
-      await waitFor(() => fixture.exists("checkpoint"));
+      await waitFor(() => packaged
+        ? fixture.exists("second.txt") && fixture.output("second.txt") === "isolated interrupted write"
+        : fixture.exists("checkpoint"));
       expect(fixture.output("second.txt")).toBe("isolated interrupted write");
       expect(fixture.invocations()).toHaveLength(3);
       expect(interrupted.child.kill("SIGKILL")).toBe(true);
@@ -214,6 +219,10 @@ test("authenticated browser workflows use the real gateway and offline engines",
       console.log(`Browser exported ${JSON.parse(bundle).receipts.length} signed receipts.`);
       key = await download(page,"Export public key");
       anchor = await download(page,"Export checkpoint");
+      if (packaged) {
+        await live.client.close();
+        await expect(page.locator(".account .badge")).toHaveText("disconnected");
+      }
       await page.getByRole("link",{name:"Verify evidence",exact:true}).click();
       const verify = async (input, signingKey, checkpoint, coverage) => {
         await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(input);
@@ -292,7 +301,7 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await page.reload();
       await expect(page.getByLabel("Use compact sidebar")).toBeChecked();
       await page.getByLabel("Use compact sidebar").uncheck();
-      await live.client.close();
+      if (!packaged) await live.client.close();
       await expect(page.locator(".account .badge")).toHaveText("disconnected");
       const restarted = await connect(null,fixture);
       await expect(page.locator(".account .badge")).toHaveText("connected");

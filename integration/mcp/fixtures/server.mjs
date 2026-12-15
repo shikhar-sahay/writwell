@@ -34,6 +34,10 @@ serveStdio(() => {
         return { isError: true, content: [{ type: "text", text: process.cwd() }] };
       }
       writeFileSync(path, value, { flag: "wx" });
+      if (mode === "package-recovery" && path === "second.txt") {
+        // Keep the real result pending until the harness has observed the file and stopped the gateway.
+        await delay(5_000);
+      }
       return {
         content: [{ type: "text", text: `wrote ${path}` }],
         structuredContent: { written: path, bytes: Buffer.byteLength(value) },

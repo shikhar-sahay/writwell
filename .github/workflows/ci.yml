@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   rust:
     name: Rust (${{ matrix.os }})
@@ -120,3 +124,54 @@ jobs:
           path: integration/mcp/test-results/workstation/
           if-no-files-found: ignore
           retention-days: 5
+
+  candidate:
+    name: Private candidate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.17.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.5'
+      - run: npm install --global pnpm@10.12.4
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend build
+      - run: pnpm --dir integration/mcp install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm --dir integration/mcp exec playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: pnpm --dir integration/mcp exec playwright install chromium
+      - run: cargo build --locked --release -p writwell-cli
+      - name: Build, verify, and smoke test the extracted package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/candidate.py build --output target/candidate
+          for checksum in target/candidate/*.sha256; do
+            archive=${checksum%.sha256}
+            install=$(python scripts/candidate.py verify "$archive" --commit "$GITHUB_SHA" --extract "$RUNNER_TEMP")
+            python "$install/examples/demo.py" --smoke
+            command="$install/writwell"
+            if [ "$RUNNER_OS" = Windows ]; then command="$command.exe"; fi
+            WRITWELL_BINARY="$command" WRITWELL_PACKAGED_ACCEPTANCE=1 pnpm --dir integration/mcp test:browser
+            WRITWELL_BINARY="$command" WRITWELL_SECURITY_REPORT=target/m6/security-evaluation.json node --test integration/mcp/adversarial.test.mjs
+          done
+      - name: Retain private candidate artifacts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: candidate-${{ matrix.os }}
+          path: target/candidate/
+          if-no-files-found: error
+          retention-days: 14
