@@ -4,7 +4,7 @@
 | --- | --- |
 | Milestone | M6 in progress |
 | Task | WW-M6-01 Adversarial Evaluation and Release Readiness |
-| Updated | 2026-12-08 IST |
+| Updated | 2026-12-15 IST |
 | Branch | `main` |
 
 ## Delivered checkpoint
@@ -18,3 +18,9 @@ The reviewed implementation `bb0fe4b3147e1752ae389ad249404466368b0814` passed al
 ## M6 starting checkpoint
 
 The assignment checkout matched private main at `d9a561a2a270a4393d7b17452b5791fa94055009` and started clean. Rust 1.100.1, Node 22.17.0 and pnpm 10.12.4 were present. The complete pre-change baseline passed with 74 Rust, 24 MCP, six Vitest, and two Chromium cases. Browser verification exported 18 receipts and preserved the independent upstream invocation count at three throughout offline analysis. The [M6 acceptance matrix](docs/engineering/m6-acceptance.md) records remediation policy and exit conditions. Public distribution, licensing, naming and deployment remain owner decisions.
+
+## M6 continuation checkpoint
+
+Local main recovered at `1731b2f`, one commit ahead of private main `d9a561a`. The index was unstaged. The existing production regression report has 18 cases with passing observations, plus two parent tests. The 12-sample benchmark smoke report remains at `target/m6/performance-smoke.json`. RustSec and pnpm advisory scans and the patched reports are in `target/m6/`.
+
+Recovered unstaged work contains the serde_json and Zod security updates, a pinned Python SDK fixture, a benchmark runner, the candidate builder, a package demo and executable-relative workstation assets. No archives or hosted M6 runs existed at recovery. Subsequent Windows extraction verified nine receipts, three replay evaluations and upstream count 2 to 2. Chromium against the same extracted production build verified 18 receipts and upstream count 3 to 3. Python MCP 2.2.0 client and server passed on Windows, including explicit legacy rejection and a prohibited transfer before and after restart. The two 40-sample benchmark rounds are preserved at `target/m6/performance-2026-12-15.json`. Stage timings are at `target/m6/stages-2026-12-15.json`. Verify the Python fixture and first Windows archive, then connect extracted binaries to the browser and cross-platform CI. Compare optimized measurements in a separate report. Keep the original smoke report.
