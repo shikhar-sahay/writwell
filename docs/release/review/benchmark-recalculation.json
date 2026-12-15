@@ -1,0 +1,196 @@
+{
+  "historical_commit": "1002b361b2ea0eaa171e56f3b14c5fc90e8df616",
+  "historical_nearest_rank_and_throughput_groups_checked": 28,
+  "historical_nearest_rank_key_workloads": [
+    {
+      "direct": {
+        "count": 40,
+        "p50": 6.1188,
+        "p95": 9.0137
+      },
+      "evidence": {
+        "count": 8,
+        "p50": 75.7515,
+        "p95": 100.1266
+      },
+      "mediated": {
+        "count": 40,
+        "p50": 26.3179,
+        "p95": 42.2219
+      },
+      "replay": {
+        "count": 8,
+        "p50": 100.5458,
+        "p95": 110.7428
+      }
+    },
+    {
+      "direct": {
+        "count": 40,
+        "p50": 6.1864,
+        "p95": 10.9518
+      },
+      "evidence": {
+        "count": 8,
+        "p50": 83.8716,
+        "p95": 122.2687
+      },
+      "mediated": {
+        "count": 40,
+        "p50": 26.1536,
+        "p95": 39.9747
+      },
+      "replay": {
+        "count": 8,
+        "p50": 100.14,
+        "p95": 180.1769
+      }
+    }
+  ],
+  "metrics_order": [
+    "samples",
+    "median_ms",
+    "p95_nearest_rank_ms"
+  ],
+  "rounds": [
+    [
+      [
+        "direct",
+        [
+          40,
+          6.15105,
+          9.0137
+        ]
+      ],
+      [
+        "mediated",
+        [
+          40,
+          26.51145,
+          42.2219
+        ]
+      ],
+      [
+        "evidence",
+        [
+          8,
+          78.26205,
+          100.1266
+        ]
+      ],
+      [
+        "replay",
+        [
+          8,
+          101.93265,
+          110.7428
+        ]
+      ]
+    ],
+    [
+      [
+        "direct",
+        [
+          40,
+          6.18905,
+          10.9518
+        ]
+      ],
+      [
+        "mediated",
+        [
+          40,
+          26.21655,
+          39.9747
+        ]
+      ],
+      [
+        "evidence",
+        [
+          8,
+          85.90475,
+          122.2687
+        ]
+      ],
+      [
+        "replay",
+        [
+          8,
+          101.2285,
+          180.1769
+        ]
+      ]
+    ]
+  ],
+  "stages": [
+    {
+      "allow_rules": 1,
+      "policy_ms": [
+        100,
+        0.000155,
+        0.000283
+      ],
+      "signed_authorization_commit_ms": [
+        100,
+        5.10735,
+        5.9792
+      ],
+      "signed_dispatch_intent_ms": [
+        100,
+        4.43095,
+        5.4821
+      ],
+      "signed_outcome_commit_ms": [
+        100,
+        4.4232,
+        5.1631
+      ]
+    },
+    {
+      "allow_rules": 64,
+      "policy_ms": [
+        100,
+        0.000731,
+        0.000976
+      ],
+      "signed_authorization_commit_ms": [
+        100,
+        5.16805,
+        8.1801
+      ],
+      "signed_dispatch_intent_ms": [
+        100,
+        4.44145,
+        5.6875
+      ],
+      "signed_outcome_commit_ms": [
+        100,
+        4.58065,
+        5.5216
+      ]
+    },
+    {
+      "allow_rules": 256,
+      "policy_ms": [
+        100,
+        0.001022,
+        0.001244
+      ],
+      "signed_authorization_commit_ms": [
+        100,
+        4.9184,
+        5.7081
+      ],
+      "signed_dispatch_intent_ms": [
+        100,
+        4.25565,
+        5.4145
+      ],
+      "signed_outcome_commit_ms": [
+        100,
+        4.4073,
+        5.2753
+      ]
+    }
+  ]
+}

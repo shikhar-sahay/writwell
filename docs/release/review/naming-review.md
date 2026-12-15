@@ -1,0 +1,14 @@
+# Preliminary naming review
+
+Search date December 15, 2026 IST. Terms included `"Writwell"`, `"WriteWell"`, `"Writ Well"`, `"Writwell" software trademark company github npm pypi`, `"Writwell" site:github.com OR site:npmjs.com OR site:pypi.org OR site:crates.io`, `"Writwell" trademark "WriteWell" trademark software writewell`, and `"writwell.com"`. Public software listings and registries were supplemented with trademark-resource access checks. Results are preliminary and do not establish current register status or legal clearance.
+
+| Search | Observation and uncertainty |
+| --- | --- |
+| India, exact spelling | Delhi High Court case CS(OS) 2639/2010 lists historical MBD WRITWELL application 1953157 in Class 16 and Hindi/Punjabi variants in the April 2010 table. The order concerns a separate MBD dispute and records historical status only. The present register interface requested OTP and CAPTCHA. Verify live status, ownership and classes with a qualified reviewer. [Court-order reproduction](https://lawlens.in/doc/a3a20797-bfa5-42ad-babc-85acbfaa9fc4) · [India public search](https://tmrsearch.ipindia.gov.in/tmrpublicsearch/) |
+| Software and developer overlap | WriteWell is active in AI-assisted nonfiction drafting. The similar name and AI audience are relevant even though the published product category is writing. [WriteWell](https://writewell.sh/) |
+| Australia, similar name | Writewell Systems provides industrial control system design and programming. Its public site also uses the Writwell spelling in the header metadata. Current trademark rights were not established. [Business site](https://www.writewellsystems.com.au/about-us.html) |
+| US and international | USPTO and WIPO register entry points are available. The review did not complete an authenticated or manually adjudicated live clearance in these systems. WIPO asks users to complement its database with national registers. [USPTO](https://www.uspto.gov/trademarks/search) · [WIPO](https://www.wipo.int/en/web/global-brand-database/index) |
+| Public repository and registry names | Indexed searches did not establish an exact competing public MCP security project. Exact npm, PyPI and crates.io public API lookups returned HTTP 404. Absence from these checks does not reserve a name or cover similar names. [npm registry lookup](https://registry.npmjs.org/writwell) · [PyPI lookup](https://pypi.org/pypi/writwell/json) · [crates.io lookup](https://crates.io/api/v1/crates/writwell) |
+| Domain | The .com registry RDAP query returned an existing WRITWELL.COM registration with client-prohibited status flags. No attempt to purchase or contact a holder was made. [Verisign RDAP](https://rdap.verisign.com/com/v1/domain/writwell.com) |
+
+Keep the name provisional. Involve the owner before any branded release and verify the wordmark, visuals, jurisdictions, relevant goods and services, similar names and intended distribution channels.

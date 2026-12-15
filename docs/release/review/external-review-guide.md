@@ -1,0 +1,9 @@
+# External reviewer guide draft
+
+This is a guide for a future authorized reviewer. The release assurance record documents internal engineering self-review.
+
+1. Identify the commit and download the matching private packages through an approved channel. Verify the archive digest, manifest and candidate identity. Inspect the architecture and threat model before evaluating guarantees. [Artifact assurance](artifact-assurance.md) · [Architecture](../../architecture/overview.md) · [Threat model](../../security/threat-model.md)
+2. Focus on the trusted binding and argument derivation in writwell-runtime, the immediate SQLite decision and intent transactions in writwell-storage, and the non-cloneable dispatch permit in the gateway. Trace a configured tool through its validated request, exact approval, reservation and possible unknown outcome. [Security review](security-review.md)
+3. Inspect canonical receipts and explicit key/checkpoint inputs in writwell-evidence, then the shared evaluator and finite abstraction in writwell-verification. Inspect loopback authentication and owner delegation in writwell-api. [Evidence specification](../../specifications/evidence.md) · [Operator security](../../security/workstation.md)
+4. Run the isolated package demo with synthetic state. Review effect counters, timeouts and positive controls in the hosted or local fixtures. Run the published benchmark method when performance is in scope. [Install guide](../install.md) · [Defensive test evidence](../../security/adversarial-evaluation.md) · [Benchmark methodology](../../benchmarks/methodology.md)
+5. Keep independent copies of trusted evidence inputs. Flag unsupported host assumptions, ambiguous claims, stale data and missing redistribution evidence. Coordinate any issue disclosure through a route the owner has approved. [Evidence ledger](evidence-ledger.md) · [Disclosure proposal](maintenance-disclosure.md)

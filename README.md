@@ -12,7 +12,7 @@ An **Agent Execution Contract (AEC)** defines the server, tool, action and resou
 
 ## Install a private candidate
 
-For Windows and Linux x86_64, use the matching archive from an authorized private CI run. Verify its digest before extracting and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) · [Technical readiness](docs/release/readiness.md)
+Internal candidates target Windows x86_64 and Ubuntu 24.04 x86_64. Obtain the matching archive through authorized private CI access, verify its expected digest before extraction, and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) · [Release assurance](docs/release/review/README.md)
 
 Writwell mediates the MCP 2026-07-28 stdio tools subset. [Compatibility matrix](docs/compatibility/mcp-matrix.md) · [Security evaluation](docs/security/adversarial-evaluation.md) · [Performance results](docs/benchmarks/results.md)
 
@@ -123,7 +123,7 @@ Evaluation uses a fresh session snapshot and returns a policy decision. It makes
 | Signed receipts, independent checkpoints, counterfactual replay and bounded invariant verification | Implemented in M4 |
 | Host sandboxing and general-purpose data provenance | Outside project scope |
 
-The gateway derives exact resource labels from validated arguments and trusts operator-controlled tool bindings and confidentiality metadata. Upstream filesystem access and effects remain the executable's responsibility. The [threat model](docs/security/threat-model.md) describes the limits of this boundary.
+The gateway derives exact resource labels from validated arguments and trusts operator-controlled tool bindings and confidentiality metadata. Upstream filesystem access and effects remain the executable's responsibility. Direct tool access remains outside this boundary. An interrupted call can have an unknown outcome. Review upstream state before deliberately submitting another operation. The [threat model](docs/security/threat-model.md) describes the remaining assumptions.
 
 ## Repository structure
 

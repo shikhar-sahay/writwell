@@ -2,10 +2,19 @@
 
 | Field | Value |
 | --- | --- |
-| Milestone | M6 candidate delivered to private main |
-| Task | WW-M6-01 Adversarial Evaluation and Release Readiness |
+| Task | WW-RC-01 release assurance and publication decision support |
 | Updated | 2026-12-15 IST |
-| Branch | `main` |
+| Branch | main |
+
+## WW-RC-01 recovery checkpoint
+
+The one-time date guard was verified on December 15, 2026 IST. The assignment checkout was clean and synchronized at M6 commit 54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9. The authenticated private remote and hosted workflow Quality gates agreed. All eleven baseline jobs succeeded. The artifact API returned both original, unexpired artifact IDs, 16862722328 and 16862455778. Their job metadata shows only irrelevant OS setup and failure-only diagnostic steps skipped.
+
+Original wrapper and archive digests, package logs and every manifest item verified. Fresh Windows smoke and original packaged Chromium passed. Current RustSec, pnpm and Python advisory metadata returned no listed issues. The investigation found five missing Cargo notices in both originals. Commit 5f192634cbc2c4fbc8db249db0f6299534267ae6 corrects the notices, and the modified Windows package verified and passed its standalone demo. Full runtime regressions, two isolated rebuilds, the benchmark retry and exact final hosted CI are the remaining evidence checkpoints. The review ledger and owner decision materials are under docs/release/review. Publication, a project license and any repository administration change require separate authorization.
+
+## Archived M6 state
+
+The following checkpoint preserves the previous session record. See the [M6 handoff](docs/engineering/handoffs/WW-M6-01.md) for recorded commands and delivery evidence.
 
 ## Delivered checkpoint
 

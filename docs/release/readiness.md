@@ -4,6 +4,10 @@ Local verification covers the production-boundary regression suite, a Windows ca
 
 Windows and Linux hosted package smoke and browser acceptance passed. The final synchronized main commit must pass its own hosted matrix to clear technical delivery. Public authorization is reserved for the owner. [Acceptance matrix](../engineering/m6-acceptance.md) · [Exact main workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
+## Release assurance review
+
+WW-RC-01 independently rechecked the original artifact bytes and selected runtime guarantees, identified an upstream notice gap in the original archives and documented the remaining decisions. See the [review index](review/README.md) and [readiness scorecard](review/final-verdict.md).
+
 ## Owner checklist
 
 - Choose a project license and review dependency notice and redistribution obligations.

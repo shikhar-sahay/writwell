@@ -1,0 +1,94 @@
+[
+  {
+    "artifact": 16862722328,
+    "assets": [
+      "workstation/assets/analysis-Cyo6ewJF.js",
+      "workstation/assets/evidence-DyBEvgYp.js",
+      "workstation/assets/index-CpkaAbXj.js",
+      "workstation/assets/index-DA3ZqOJp.css"
+    ],
+    "bytes": 5903988,
+    "content_marker_file_counts": {
+      "personal_linux_path": 0,
+      "personal_windows_path": 0,
+      "private_key_pem": 0,
+      "sqlite_file_header": 0
+    },
+    "dependency_counts": {
+      "cargo": 125,
+      "npm": 4
+    },
+    "digest_matches_all_manifest_files": true,
+    "entries_including_manifest": 227,
+    "executable_format": "PE AMD64",
+    "executable_sha256": "3b69b1dfefd1719da2c442e49c82636ab2c16814836d08a009179431c1706feb",
+    "job": 152405139475,
+    "lockfiles": {
+      "Cargo.lock": "8f48ea585ec6cf26c61b979bb2754bee5182d3acd70e4d1691c53f47661d45b8",
+      "frontend/pnpm-lock.yaml": "d7029322f49cf459812db07e1d507c5af961ff180281a0217bfcbf92ed765c37",
+      "integration/mcp/pnpm-lock.yaml": "0edf5cc30d3dcac3b86e0d15a07f49d8c92645fdb39a4a0bf545f8ddd45d8b4d"
+    },
+    "package": {
+      "files": 226,
+      "git_commit": "54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9",
+      "identity": "writwell-0.1.0-dev.0-54f1ddb86583-windows-x86_64",
+      "sha256": "f322b3a81afa77ba06460369196a41116d3eabcc249974551edb6a1dcb409c4e"
+    },
+    "product_version": "0.1.0-dev.0",
+    "target": "x86_64-pc-windows-msvc",
+    "toolchains": {
+      "node": "v22.17.0",
+      "packaging": "3.13.5",
+      "pnpm": "10.12.4",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+    },
+    "unexpected_entries": [],
+    "wrapper": "sha256:cd506785293f051516ffb981b4292b16422731f1ad434b6d57144225d2cd7a81"
+  },
+  {
+    "artifact": 16862455778,
+    "assets": [
+      "workstation/assets/analysis-Cyo6ewJF.js",
+      "workstation/assets/evidence-DyBEvgYp.js",
+      "workstation/assets/index-CpkaAbXj.js",
+      "workstation/assets/index-DA3ZqOJp.css"
+    ],
+    "bytes": 6269135,
+    "content_marker_file_counts": {
+      "personal_linux_path": 0,
+      "personal_windows_path": 0,
+      "private_key_pem": 0,
+      "sqlite_file_header": 0
+    },
+    "dependency_counts": {
+      "cargo": 126,
+      "npm": 4
+    },
+    "digest_matches_all_manifest_files": true,
+    "entries_including_manifest": 229,
+    "executable_format": "ELF64 x86_64",
+    "executable_sha256": "83fad18d4268cfb49331b7edee47220bec5a4f5ffd3c110114a63e3c5c73a4a2",
+    "job": 152405139061,
+    "lockfiles": {
+      "Cargo.lock": "8f48ea585ec6cf26c61b979bb2754bee5182d3acd70e4d1691c53f47661d45b8",
+      "frontend/pnpm-lock.yaml": "d7029322f49cf459812db07e1d507c5af961ff180281a0217bfcbf92ed765c37",
+      "integration/mcp/pnpm-lock.yaml": "0edf5cc30d3dcac3b86e0d15a07f49d8c92645fdb39a4a0bf545f8ddd45d8b4d"
+    },
+    "package": {
+      "files": 228,
+      "git_commit": "54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9",
+      "identity": "writwell-0.1.0-dev.0-54f1ddb86583-linux-x86_64",
+      "sha256": "c956c69b80093aa686cdfb16c9a57b54028c3ddc0f611f1665d47dfdc0ebcb15"
+    },
+    "product_version": "0.1.0-dev.0",
+    "target": "x86_64-unknown-linux-gnu",
+    "toolchains": {
+      "node": "v22.17.0",
+      "packaging": "3.13.5",
+      "pnpm": "10.12.4",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+    },
+    "unexpected_entries": [],
+    "wrapper": "sha256:d92958f0e8cfb8c94dea5617ff00ad38a06828d0ed5902683e191816b80a66c9"
+  }
+]

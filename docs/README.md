@@ -5,6 +5,7 @@
 - [Install](release/install.md) from a verified Windows or Linux archive.
 - [Packaging and provenance](release/packaging.md) explains identity, checksums and builds.
 - [Readiness](release/readiness.md) tracks technical and owner decisions.
+- [WW-RC-01 release assurance](release/review/README.md) records review evidence, findings and publication decision support.
 - [MCP compatibility](compatibility/mcp-matrix.md) records tested implementations.
 - [Benchmark methodology](benchmarks/methodology.md) and [results](benchmarks/results.md) describe measured workloads and limitations.
 - [Security claims](security/claims.md), [defensive evaluation](security/adversarial-evaluation.md) and [dependency audit](security/dependency-audit.md) connect controls with observed evidence.
@@ -71,3 +72,4 @@
 - [WW-M3-01](engineering/handoffs/WW-M3-01.md) records durable authority and process-kill evidence.
 - [WW-M4-01](engineering/handoffs/WW-M4-01.md) records signed evidence, replay and bounded verification.
 - [WW-M5-01](engineering/handoffs/WW-M5-01.md) records the operator API, connected frontend and real browser acceptance.
+- [WW-RC-01](engineering/handoffs/WW-RC-01.md) records the release assurance review and remaining owner decisions.

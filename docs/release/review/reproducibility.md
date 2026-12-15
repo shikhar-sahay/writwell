@@ -1,0 +1,5 @@
+# Bounded reproducibility assessment
+
+The baseline builds use Rust 1.100.1, Node 22.17.0, pnpm 10.12.4 and Python 3.13.5. Two independent local output trees are populated with `git archive --format=zip` for commit `54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9`. Each tree gets its own Cargo target and frozen frontend installation. They use the same machine, local dependency caches and pinned lockfiles. This controls the input revision and tool versions while varying the source directory and build time. The original hosted Windows and Linux archives are retained separately.
+
+The candidate packager sorts entries and normalizes ZIP and tar.gz member attributes, entry ordering and gzip timestamp. Fixed archive inputs and stable envelope normalization can establish repeatable packaging without establishing repeatable executable bytes. The historical M6 records demonstrated repackaging the same inputs. Artifact integrity, reproducibility and attested build provenance require different evidence. [M6 handoff](../../engineering/handoffs/WW-M6-01.md) · [Artifact assurance](artifact-assurance.md)
