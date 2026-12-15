@@ -19,6 +19,9 @@ MAX_BYTES = 128 * 1024 * 1024
 MAX_FILES = 1024
 MANIFEST = "MANIFEST.json"
 PROTOCOL = "2026-07-28"
+WINDOWS_DEVICES = {"con", "prn", "aux", "nul", *(
+    f"{prefix}{index}" for prefix in ("com", "lpt") for index in range(1, 10)
+)}
 
 
 def run(*arguments):
@@ -191,7 +194,8 @@ def unpack(source):
         parts = PurePosixPath(name).parts
         if (len(entries) >= MAX_FILES or not parts or name != "/".join(parts)
                 or not all(re.fullmatch(r"[A-Za-z0-9._-]+", part)
-                           and part not in {".", ".."} and not part.endswith(".") for part in parts)
+                           and part not in {".", ".."} and not part.endswith(".")
+                           and part.split(".", 1)[0].lower() not in WINDOWS_DEVICES for part in parts)
                 or name.casefold() in entries or total + size > MAX_BYTES or mode not in {0o644, 0o755}):
             raise ValueError("unsafe package entry")
         data = read()
@@ -215,12 +219,18 @@ def unpack(source):
                 admit(item.name, item.size, item.mode, lambda: archive.extractfile(item).read())
     else:
         raise ValueError("unsupported candidate archive type")
+    for name in entries:
+        parents = PurePosixPath(name).parents
+        if any(str(parent) in entries for parent in parents):
+            raise ValueError("package file collides with a parent directory")
     return {name: (data, mode) for name, data, mode in entries.values()}
 
 
 def verify(args):
     source = args.archive.resolve()
     checksum = source.with_name(source.name + ".sha256")
+    if checksum.stat().st_size > 512:
+        raise ValueError("oversized candidate checksum")
     line = checksum.read_text(encoding="ascii").strip().split()
     if line != [sha(load_file(source)), source.name]:
         raise ValueError("archive digest or checksum filename does not match")
@@ -231,8 +241,17 @@ def verify(args):
     files = manifest["files"]
     if manifest["format"] != "writwell.candidate/v1" or set(files) != set(entries):
         raise ValueError("package manifest path set does not match")
-    if args.commit and manifest["git_commit"] != args.commit:
-        raise ValueError("package Git commit does not match expected commit")
+    if args.commit and (manifest["git_commit"] != args.commit or manifest["working_tree"]):
+        raise ValueError("package is not a clean build of the expected commit")
+    allowed = {"writwell", "writwell.exe", "INSTALL.md", "BUILD.txt"}
+    required = {"INSTALL.md", "BUILD.txt", "workstation/index.html", "notices/dependencies.json"}
+    if not required.issubset(entries) or manifest["entrypoint"] not in {"writwell", "writwell.exe"}:
+        raise ValueError("required candidate paths are missing")
+    if entries.get(manifest["entrypoint"], (None, None))[1] != 0o755:
+        raise ValueError("candidate entrypoint must be executable")
+    for name in entries:
+        if name not in allowed and not name.startswith(("workstation/", "examples/", "notices/")):
+            raise ValueError("unexpected candidate content")
     for name, (data, mode) in entries.items():
         if files[name] != {"sha256": sha(data), "size": len(data), "mode": format(mode, "04o")}:
             raise ValueError(f"package manifest mismatch for {name}")
