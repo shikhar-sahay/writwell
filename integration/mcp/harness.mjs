@@ -69,7 +69,11 @@ function setup(t, edits = {}) {
     write: () => writeFileSync(configPath, JSON.stringify(config)),
     invocations: () => {
       const log = join(root, "invocations.jsonl");
-      return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map(JSON.parse) : [];
+      if (!existsSync(log)) return [];
+      const recorded = readFileSync(log, "utf8");
+      const end = recorded.lastIndexOf("\n");
+      // A polling read can observe an append before the writer has completed the record.
+      return end < 0 ? [] : recorded.slice(0, end).split("\n").map(JSON.parse);
     },
     output: (path) => readFileSync(join(root, path), "utf8"),
     exists: (path) => existsSync(join(root, path)),

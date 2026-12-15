@@ -26,3 +26,13 @@ Direct sequential throughput was 145 and 231 operations per second across rounds
 | 256 | 0.71 | 4.34 | 3.86 | 3.83 |
 
 Each transaction stage includes signing and a durable commit. The measurements establish combined cost and do not separately measure an unsigned persistence path. The direct path varied markedly between rounds. These are local observations on small synthetic workloads. Raw Windows reports are retained in `target/m6/performance-2026-12-15.json` and `target/m6/stages-2026-12-15.json`. The earlier 12-sample smoke report remains unchanged. [Reproduction and definitions](methodology.md)
+
+## Candidate dependency rerun
+
+The optimized Serde 1.0.230 rerun measured direct medians of **6.12 and 6.19 ms** and mediated medians of **26.32 and 26.15 ms**. Added latency was **20.20 and 19.97 ms**. Direct p95 was 9.01 and 10.95 ms. Mediated p95 was 42.22 and 39.98 ms. The corresponding mediated throughput was 36 and 34 operations per second. Denial medians were 7.28 and 7.64 ms with zero added upstream effects. The four contention responses completed in 3.12 and 2.65 ms. The controlled timeout case produced one invocation and an unknown outcome. Its original measurement included cleanup and took 1.23 and 1.20 seconds. The runner now captures response time before shutdown.
+
+Anchored verification of 174 receipts had medians of 75.75 and 83.87 ms. Baseline replay of 77 decisions had medians of 100.55 and 100.14 ms. Counterfactual replay had medians of 112.95 and 93.60 ms. The depth-two counterexample had medians of 32.02 and 21.82 ms including process launch. Session API medians were 6.25 ms in both rounds. Receipt list medians were 7.04 and 7.55 ms. SSE initial snapshot medians were 5.81 and 9.54 ms.
+
+The 1, 64 and 256 allow-rule groups measured per-evaluation medians of 0.155, 0.731 and 1.022 µs. Median signed authorization commits were 5.11, 5.17 and 4.92 ms. Intent commits were 4.43, 4.44 and 4.26 ms. Outcome commits were 4.42, 4.58 and 4.41 ms. Local test and compilation activity overlapped portions of the wider campaign. The performance figures are descriptive and cannot attribute differences solely to dependency changes.
+
+[Raw candidate benchmark](data/windows-performance.json) · [Raw transaction benchmark](data/windows-stages.json)

@@ -2,7 +2,7 @@
 
 Local verification covers the production-boundary regression suite, a Windows candidate installation, the packaged Chromium workflow, independent Python MCP interoperability and optimized benchmarks. The candidate contains the CLI, workstation assets, examples, an integrity manifest and dependency notices. Independent digest and trusted repository identity remain the inputs for package verification.
 
-The remaining acceptance items are tracked in the [M6 acceptance matrix](../engineering/m6-acceptance.md). The technical verdict depends on Windows and Linux package acceptance and final hosted checks. Public authorization is reserved for the owner.
+Windows and Linux hosted package smoke and browser acceptance passed. The final synchronized main commit must pass its own hosted matrix to clear technical delivery. Public authorization is reserved for the owner. [Acceptance matrix](../engineering/m6-acceptance.md) · [Exact main workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Owner checklist
 

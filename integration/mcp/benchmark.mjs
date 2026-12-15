@@ -225,9 +225,10 @@ async function overlapAndTimeout(t) {
   assert.equal(fixture.invocations().length, 1);
   assert.equal(fixture.exists("allowed.txt"), false);
   assert.equal(fixture.exists("second.txt"), false);
+  const timeout_roundtrip_ms = performance.now() - started;
   peer.child.stdin.end();
   await peer.exited;
-  return { contenders, busy_batch_ms, timeout_roundtrip_ms: performance.now() - started, invocations: 1 };
+  return { contenders, busy_batch_ms, timeout_roundtrip_ms, invocations: 1 };
 }
 
 test("optimized release-shaped direct and mediated workloads", { timeout: 220_000 }, async (t) => {

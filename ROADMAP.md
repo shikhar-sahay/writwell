@@ -8,6 +8,6 @@
 | M3 Durable authorization, approvals and recovery | Complete | SQLite preserves contract/session associations, budgets and one-use approvals across restart. Concurrent and crash-window tests validate reservation and recovery behavior. |
 | M4 Evidence, replay and invariant verification | Complete | An independent verifier detects altered anchored evidence. Replay reports a known first divergence, and bounded exploration emits a reproducible counterexample and bounds. |
 | M5 Operator workstation | Complete | An authenticated local control plane supports real session inspection, approval and evidence lookup in the UI. Browser tests cover accessible core workflows. |
-| M6 Interoperability, adversarial testing, benchmarks and release preparation | Acceptance in progress | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
+| M6 Interoperability, adversarial testing, benchmarks and release preparation | Private candidate delivered | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
