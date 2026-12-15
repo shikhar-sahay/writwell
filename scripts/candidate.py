@@ -19,6 +19,16 @@ MAX_BYTES = 128 * 1024 * 1024
 MAX_FILES = 1024
 MANIFEST = "MANIFEST.json"
 PROTOCOL = "2026-07-28"
+UPSTREAM_CARGO_LICENSES = {
+    ("jsonschema-regex", "0.64.1"): "jsonschema/LICENSE",
+    ("jsonschema-value", "0.64.1"): "jsonschema/LICENSE",
+    ("uuid-simd", "0.8.0"): "simd/LICENSE",
+    ("vsimd", "0.8.0"): "simd/LICENSE",
+}
+CARGO_NOTICE_NAME = re.compile(
+    r"^(?:(?:LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE)(?:[._-].*|$)|(?:MIT|Apache)-LICENSE)$",
+    re.I,
+)
 WINDOWS_DEVICES = {"con", "prn", "aux", "nul", *(
     f"{prefix}{index}" for prefix in ("com", "lpt") for index in range(1, 10)
 )}
@@ -72,18 +82,27 @@ def declared_cargo_licenses(triple):
                   key=lambda package: (package["name"], package["version"]))
 
 
+def cargo_notice_files(package):
+    name, version = package["name"], package["version"]
+    parent = Path(package["manifest_path"]).parent
+    candidates = {path for path in parent.iterdir()
+                  if path.is_file() and CARGO_NOTICE_NAME.fullmatch(path.name)}
+    if package["license_file"]:
+        candidates.add(parent / package["license_file"])
+    fallback = UPSTREAM_CARGO_LICENSES.get((name, version))
+    if not candidates and fallback:
+        candidates.add(ROOT / "third-party" / fallback)
+    if not candidates:
+        raise ValueError(f"missing upstream license notice for {name} {version}")
+    return sorted(candidates)
+
+
 def notices(entries, triple):
     inventory = []
     for package in declared_cargo_licenses(triple):
         name, version = package["name"], package["version"]
-        parent = Path(package["manifest_path"]).parent
-        explicit = package["license_file"]
-        candidates = {path for path in parent.iterdir() if path.is_file() and re.match(
-            r"^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE)([._-].*|$)", path.name, re.I)}
-        if explicit:
-            candidates.add(parent / explicit)
         paths = []
-        for path in sorted(candidates):
+        for path in cargo_notice_files(package):
             location = f"notices/rust/{name}-{version}/{path.name}"
             entries[location] = (load_file(path), 0o644)
             paths.append(location)

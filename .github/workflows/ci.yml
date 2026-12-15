@@ -160,6 +160,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python -m unittest discover -s scripts -p 'test_candidate.py'
           python scripts/candidate.py build --output target/candidate
           for checksum in target/candidate/*.sha256; do
             archive=${checksum%.sha256}
