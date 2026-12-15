@@ -148,7 +148,8 @@ test("duplicate in-flight IDs, cancellation, and EOF terminate their own child",
 
 test("timeout and crash retain reservations and never retry", { timeout: 20_000 }, async (t) => {
   for (const mode of ["hang", "crash"]) {
-    const fixture = setup(t, { mode, change: (cfg) => { cfg.limits.request_ms = 1_250; } });
+    // Discovery shares this deadline. The hanging tool still never replies.
+    const fixture = setup(t, { mode, change: (cfg) => { cfg.limits.request_ms = 4_000; } });
     const peer = raw(t, fixture);
     const invoke = (id) => peer.send(request(id, "tools/call", { name: "write_note", arguments: { path: "allowed.txt", value: id } }));
     invoke("initial");

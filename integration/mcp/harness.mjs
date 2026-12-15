@@ -57,6 +57,8 @@ function setup(t, edits = {}) {
     finally { rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }); }
   });
   const config = JSON.parse(readFileSync(template, "utf8"));
+  // The independent SDK's cold catalog RPC shares the request deadline.
+  if (edits.reference) config.limits.request_ms = 6_000;
   Object.assign(config.upstreams[0], {
     executable: process.execPath,
     args: edits.reference ? [referenceEntry, root] : [edits.wire ? wireEntry : entry, "normal"],

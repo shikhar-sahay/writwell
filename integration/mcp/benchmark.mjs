@@ -13,6 +13,7 @@ import { binary, command, connect, contract, entry, operator, raw, request, revi
 const samples = Number(process.env.WRITWELL_BENCH_SAMPLES ?? 40);
 const rounds = Number(process.env.WRITWELL_BENCH_ROUNDS ?? 2);
 const warmup = 5;
+const overlapRequestMs = 4_000;
 const payload = "repeatable synthetic file payload";
 assert(Number.isSafeInteger(samples) && samples >= 4 && samples <= 100);
 assert(Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 4);
@@ -198,7 +199,9 @@ async function durable(fixture, count, options) {
 async function overlapAndTimeout(t) {
   const fixture = setup(t, {
     mode: "hang",
-    change: (config) => { config.limits.request_ms = 900; },
+    // The same deadline covers the initial catalog RPC. Let discovery finish
+    // on slower hosts before timing a fixture that intentionally never replies.
+    change: (config) => { config.limits.request_ms = overlapRequestMs; },
   });
   const peer = raw(t, fixture);
   peer.send(request("discover", "tools/list"));
@@ -241,7 +244,8 @@ test("optimized release-shaped direct and mediated workloads", { timeout: 220_00
       compiler: execFileSync("rustc", ["--version"], { encoding: "utf8" }).trim(),
       sdk: "2.4.0", profile: "release", durability: "wal_full" },
     configuration: { samples, rounds, warmup, extra_selectors: 70, max_in_flight: 1,
-      input: "flat .txt write, create-new", payload_bytes: Buffer.byteLength(payload), overlap: "four contenders on one stdio session" },
+      input: "flat .txt write, create-new", payload_bytes: Buffer.byteLength(payload),
+      overlap: "four contenders on one stdio session", overlap_request_ms: overlapRequestMs },
     rounds: [],
   };
   for (let round = 0; round < rounds; round++) {
