@@ -1,0 +1,125 @@
+{
+  "baseline": "54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9",
+  "original_windows": {
+    "sha256": "f322b3a81afa77ba06460369196a41116d3eabcc249974551edb6a1dcb409c4e",
+    "binary": "3b69b1dfefd1719da2c442e49c82636ab2c16814836d08a009179431c1706feb",
+    "pe": {
+      "coff_timestamp": 1797326462,
+      "codeview_record_present": true,
+      "codeview_records_source_directory": false,
+      "msvc_redistributable_strings": [
+        "API-MS-WIN-CRT-HEAP-L1-1-0.DLL",
+        "API-MS-WIN-CRT-LOCALE-L1-1-0.DLL",
+        "API-MS-WIN-CRT-MATH-L1-1-0.DLL",
+        "API-MS-WIN-CRT-RUNTIME-L1-1-0.DLL",
+        "API-MS-WIN-CRT-STDIO-L1-1-0.DLL",
+        "API-MS-WIN-CRT-STRING-L1-1-0.DLL",
+        "API-MS-WIN-CRT-TIME-L1-1-0.DLL",
+        "API-MS-WIN-CRT-UTILITY-L1-1-0.DLL",
+        "VCRUNTIME140.DLL"
+      ]
+    }
+  },
+  "original_linux": {
+    "sha256": "c956c69b80093aa686cdfb16c9a57b54028c3ddc0f611f1665d47dfdc0ebcb15",
+    "binary": "83fad18d4268cfb49331b7edee47220bec5a4f5ffd3c110114a63e3c5c73a4a2"
+  },
+  "original_frontend_assets_match_across_platforms": true,
+  "same_input_repack_matches_original_windows": true,
+  "same_input_repack_matches_original_linux": true,
+  "windows_clean_builds": [
+    {
+      "binary_sha256": "99c2568a918879bc8cb3f36913b885d9b83ee36efddd35eee8e2624abe77dd50",
+      "binary_size": 14187520,
+      "assets": {
+        "workstation/assets/analysis-Cyo6ewJF.js": "b3e595c0e50407f2e7af305e216681e40961ddd8b8b8245a15e2a53688cee79e",
+        "workstation/assets/evidence-DyBEvgYp.js": "6a38400da5252955059f7ab54e5aee2694746fe196d6f9b28f68b2ec347e9c84",
+        "workstation/assets/index-CpkaAbXj.js": "e5f7894baca8740faf4337ecac53523886e11b9a5a7e4e95ac6526c51b2008f5",
+        "workstation/assets/index-DA3ZqOJp.css": "674208c62dc981e950dab0f4ee8c4fadfa692c190eaea91b4c3dfe0012f86a88",
+        "workstation/index.html": "0cd5010ca1099d1912d741fdb5886745b6fa1b5ff534e512da4b62f78ee2ebaa"
+      },
+      "derived_manifest_sha256": "667f1656b6a56b81be66b2e7259727364d74cce62168fe796c02fcaf08d83034",
+      "normalized_archive_sha256": "1b502cfb96696a608c0d2baf0efcc7671e16fa295a000baeee117e63206c6de2",
+      "pe": {
+        "coff_timestamp": 1797341521,
+        "codeview_record_present": true,
+        "codeview_records_source_directory": false,
+        "msvc_redistributable_strings": [
+          "API-MS-WIN-CRT-HEAP-L1-1-0.DLL",
+          "API-MS-WIN-CRT-LOCALE-L1-1-0.DLL",
+          "API-MS-WIN-CRT-MATH-L1-1-0.DLL",
+          "API-MS-WIN-CRT-RUNTIME-L1-1-0.DLL",
+          "API-MS-WIN-CRT-STDIO-L1-1-0.DLL",
+          "API-MS-WIN-CRT-STRING-L1-1-0.DLL",
+          "API-MS-WIN-CRT-TIME-L1-1-0.DLL",
+          "API-MS-WIN-CRT-UTILITY-L1-1-0.DLL",
+          "VCRUNTIME140.DLL"
+        ]
+      }
+    },
+    {
+      "binary_sha256": "f65e62c2ba67ba628a8639cb582fee365fc7877be247f2c97d098116719aa06e",
+      "binary_size": 14187520,
+      "assets": {
+        "workstation/assets/analysis-Cyo6ewJF.js": "b3e595c0e50407f2e7af305e216681e40961ddd8b8b8245a15e2a53688cee79e",
+        "workstation/assets/evidence-DyBEvgYp.js": "6a38400da5252955059f7ab54e5aee2694746fe196d6f9b28f68b2ec347e9c84",
+        "workstation/assets/index-CpkaAbXj.js": "e5f7894baca8740faf4337ecac53523886e11b9a5a7e4e95ac6526c51b2008f5",
+        "workstation/assets/index-DA3ZqOJp.css": "674208c62dc981e950dab0f4ee8c4fadfa692c190eaea91b4c3dfe0012f86a88",
+        "workstation/index.html": "0cd5010ca1099d1912d741fdb5886745b6fa1b5ff534e512da4b62f78ee2ebaa"
+      },
+      "derived_manifest_sha256": "139f842fbc7a46592b18a1057efa465951cddffeb845259bb7d20211902222aa",
+      "normalized_archive_sha256": "5f4713b9029b0c5dec980b7a2f8528bc4e13cc171550bb082d4328e0d80d5194",
+      "pe": {
+        "coff_timestamp": 1797342324,
+        "codeview_record_present": true,
+        "codeview_records_source_directory": false,
+        "msvc_redistributable_strings": [
+          "API-MS-WIN-CRT-HEAP-L1-1-0.DLL",
+          "API-MS-WIN-CRT-LOCALE-L1-1-0.DLL",
+          "API-MS-WIN-CRT-MATH-L1-1-0.DLL",
+          "API-MS-WIN-CRT-RUNTIME-L1-1-0.DLL",
+          "API-MS-WIN-CRT-STDIO-L1-1-0.DLL",
+          "API-MS-WIN-CRT-STRING-L1-1-0.DLL",
+          "API-MS-WIN-CRT-TIME-L1-1-0.DLL",
+          "API-MS-WIN-CRT-UTILITY-L1-1-0.DLL",
+          "VCRUNTIME140.DLL"
+        ]
+      }
+    }
+  ],
+  "pe_comparison": {
+    "build_a": {
+      "file_length": 14187520,
+      "embedded_build_path_markers": 0,
+      "codeview": [
+        {
+          "timestamp": 1797341521,
+          "guid_hex": "50c3b7da50f62940b82b0e9d28bb3a8c",
+          "absolute_pdb_path": false,
+          "pdb_path_uses_build_directory": false
+        }
+      ]
+    },
+    "build_b": {
+      "file_length": 14187520,
+      "embedded_build_path_markers": 0,
+      "codeview": [
+        {
+          "timestamp": 1797342324,
+          "guid_hex": "1c7deaa2e2972440b0953c9e606a121d",
+          "absolute_pdb_path": false,
+          "pdb_path_uses_build_directory": false
+        }
+      ]
+    },
+    "matching_sections": [
+      ".data",
+      ".pdata",
+      ".reloc",
+      ".text"
+    ],
+    "different_sections": [
+      ".rdata"
+    ]
+  }
+}

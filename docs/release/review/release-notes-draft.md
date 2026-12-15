@@ -1,7 +1,8 @@
 # First authorized release notes draft
 
-**Version:** <owner-approved version>
-**Status:** Unpublished draft
+**Proposed version** <owner-approved version>
+
+**Status** Unpublished draft
 
 Writwell governs configured MCP tool calls using Agent Execution Contracts. An authenticated local workstation reviews exact requests and inspects durable session state and signed receipts. The CLI and workstation can verify evidence, replay captured policy decisions, compare alternatives and explore finite scenarios.
 

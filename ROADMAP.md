@@ -11,3 +11,5 @@
 | M6 Interoperability, adversarial testing, benchmarks and release preparation | Private candidate delivered | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
+
+WW-RC-01 reviews the private M6 candidate and prepares owner publication decisions outside milestone development. [Review dossier](docs/release/review/README.md)

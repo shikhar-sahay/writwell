@@ -22,7 +22,7 @@
 | Project licensing | Blocked | Owner must approve project licensing and contributor rights |
 | Publication authorization | Blocked | Owner approval pending |
 
-**Technical readiness:** Eligible for an authorized private preview after verifying the final delivered commit and corrected artifacts. The review found no confirmed critical or high-severity runtime defect within the evaluated boundary. [Security review](security-review.md) · [Artifact assurance](artifact-assurance.md)
+**Technical readiness:** The corrected Windows and Linux checkpoint passed the private matrix and both artifacts verified. Use the exact verified final revision for any owner-approved preview. The review found no confirmed critical or high-severity runtime defect within the evaluated boundary. [Security review](security-review.md) · [Artifact assurance](artifact-assurance.md)
 
 **Artifact distribution readiness:** Conditional. Retain verified corrected packages, choose the digest/provenance channel, clear actual third-party and toolchain obligations, and approve recipients. The original archives served as review evidence and retained the notice gap. [Redistribution](redistribution.md)
 

@@ -13,6 +13,17 @@ The file list reconciles to a single CLI, installation/build metadata, one HTML 
 
 The candidate parser rejects non-regular entries, path components outside its portable policy, case-fold duplicates, file/parent collisions and invalid sizes or modes. It verifies bounded files before creating a fresh extraction directory. Observed valid extraction covered the original Windows package locally and the original Linux archive in its hosted producing job. Verify a digest obtained through the authenticated release channel before extracting. A matching independently supplied digest proves correspondence. Authenticity still depends on trusting the source of that digest and the identity of the build.
 
+## Corrected hosted checkpoint
+
+[Quality gates on dcdab37](https://github.com/shikhar-sahay/writwell/actions/runs/49552661828) completed all eleven jobs successfully. Both platform logs show three upstream notice tests, extracted CLI smoke, two packaged Chromium cases, 20 defensive test entries and Python MCP 2.2.0 interoperability. Fresh downloads matched the GitHub wrappers and the inner digests reported by the producing jobs. Every dependency row had its referenced notice file in the verified extraction. [Checkpoint machine report](corrected-checkpoint-artifacts.json)
+
+| Candidate | Archive bytes | SHA-256 |
+| --- | ---: | --- |
+| [Windows checkpoint ZIP](https://github.com/shikhar-sahay/writwell/actions/runs/49552661828/artifacts/16885189531) | 5,912,440 | `45ee5e77253d64c98ca574c21074a4bfc78f145a5ee4405850e00c668bdebe67` |
+| [Linux checkpoint tar.gz](https://github.com/shikhar-sahay/writwell/actions/runs/49552661828/artifacts/16885369252) | 6,270,422 | `643e69c7cbeb1c57000dfb6d576238d05be0f4800d6dfda13f84cf95c09542cb` |
+
+These are corrected checkpoint artifacts. Select the signed-off commit’s matching archives for any future authorized distribution.
+
 ## Native installation prerequisites
 
 Original Windows PE imports include VCRUNTIME140.dll and Universal CRT API sets. Original Linux ELF imports include the glibc loader, libc, libm and libgcc_s.so.1. Version-need records include GLIBC_2.39. The install guide now calls out these external prerequisites and distinguishes the Python example from the packaged application. The Windows test ran on a host with the runtime already available. Provisioning a bare Windows OS was outside the review. [Native import records](native-imports.json) · [Install guide](../install.md)
@@ -20,3 +31,7 @@ Original Windows PE imports include VCRUNTIME140.dll and Universal CRT API sets.
 ## Provenance
 
 This is a private user-owned repository. GitHub documents Enterprise Cloud eligibility for private repository attestations. The authenticated read of the attestation endpoint for the original Windows subject returned HTTP 404. The accessible API exposed no enterprise entitlement or signed attestation to verify. Ordinary GitHub artifact digests and verified job history support integrity and association with the commit. Signed origin provenance remains unavailable in this review. Preserve the current commitments and select a trusted distribution or signed provenance model before distributing. [GitHub eligibility and verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+
+## Future provenance policy
+
+If the owner authorizes a plan or visibility change that supports repository attestations, scope attestation permissions to the producing job and issue a signed provenance statement per archive subject. External verification should pin the expected repository, producing workflow, commit and SHA-256. For a private preview, choose an authenticated digest channel and explicit access policy. Owner-approved detached signing is another option when provenance must be verified without suitable GitHub support.

@@ -1,0 +1,28 @@
+[
+  {
+    "platform": "linux",
+    "workflow": "https://github.com/shikhar-sahay/writwell/actions/runs/49552661828",
+    "job": 152570795896,
+    "artifact": 16885369252,
+    "expires": "2026-12-29T13:40:07Z",
+    "wrapper_sha256": "sha256:e42fc719f77aee35507abf98f39770a4b77ce0fab2bd4e38a79e16378068f553",
+    "archive": "writwell-0.1.0-dev.0-dcdab37d9f2e-linux-x86_64.tar.gz",
+    "bytes": 6270422,
+    "sha256": "643e69c7cbeb1c57000dfb6d576238d05be0f4800d6dfda13f84cf95c09542cb",
+    "manifest_files": 234,
+    "all_inventory_rows_have_notices": true
+  },
+  {
+    "platform": "windows",
+    "workflow": "https://github.com/shikhar-sahay/writwell/actions/runs/49552661828",
+    "job": 152570796016,
+    "artifact": 16885189531,
+    "expires": "2026-12-29T13:47:46Z",
+    "wrapper_sha256": "sha256:e87c1de74261f4c07095eb55fee52f6488b02edf7c960b308177607c598d3c1e",
+    "archive": "writwell-0.1.0-dev.0-dcdab37d9f2e-windows-x86_64.zip",
+    "bytes": 5912440,
+    "sha256": "45ee5e77253d64c98ca574c21074a4bfc78f145a5ee4405850e00c668bdebe67",
+    "manifest_files": 232,
+    "all_inventory_rows_have_notices": true
+  }
+]

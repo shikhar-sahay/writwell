@@ -6,11 +6,15 @@
 | Updated | 2026-12-15 IST |
 | Branch | main |
 
-## WW-RC-01 recovery checkpoint
+## WW-RC-01 verification and delivery
 
-The one-time date guard was verified on December 15, 2026 IST. The assignment checkout was clean and synchronized at M6 commit 54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9. The authenticated private remote and hosted workflow Quality gates agreed. All eleven baseline jobs succeeded. The artifact API returned both original, unexpired artifact IDs, 16862722328 and 16862455778. Their job metadata shows only irrelevant OS setup and failure-only diagnostic steps skipped.
+Recovered a clean private main at M6 commit 54f1ddb86583d5ca7a1e4b8d4a0c6577369a0eb9. Original hosted acceptance and both artifact wrappers, archives and manifests verified. Windows original extraction passed the CLI smoke, interactive setup and two packaged Chromium cases. Original Ubuntu package execution was corroborated by its hosted job.
 
-Original wrapper and archive digests, package logs and every manifest item verified. Fresh Windows smoke and original packaged Chromium passed. Current RustSec, pnpm and Python advisory metadata returned no listed issues. The investigation found five missing Cargo notices in both originals. Commit 5f192634cbc2c4fbc8db249db0f6299534267ae6 corrects the notices, and the modified Windows package verified and passed its standalone demo. Full runtime regressions, two isolated rebuilds, the benchmark retry and exact final hosted CI are the remaining evidence checkpoints. The review ledger and owner decision materials are under docs/release/review. Publication, a project license and any repository administration change require separate authorization.
+The five missing dependency notices were corrected in 5f192634cbc2c4fbc8db249db0f6299534267ae6. The review ledger and owner decision materials were committed in dcdab37d9f2ed90ff1003fc36d548c76adaa5011. Both corrected artifacts from that checkpoint were independently verified and its eleven jobs passed. Native installation prerequisites were documented in 5beb41714fa842effe29b82e7565f7e8c9f77359. Fixture-only readiness fixes in b4c57222bf07a0ecf0d387ce6a68862b18793516 passed the full optimized benchmark and real MCP suite while preserving their assertions.
+
+Local verification includes 77 Rust tests, 24 final real MCP cases, 20 defensive entries, six Vitest cases, two original packaged Chromium cases and three packaging regressions. Fresh RustSec, pnpm and Python version metadata had no listed findings. The two clean Windows builds matched assets and differed in native binary digest. The two original archives reproduced from their original compiled inputs. The optimized 12-sample rounds measured 14.06 and 16.86 ms added p50. Failed benchmark and MCP attempts are recorded in the handoff.
+
+The closure commit contains local and checkpoint evidence. Verify the private Quality gates run and package identities against the exact current HEAD whenever selecting distribution artifacts. The review provides an owner decision register. The next action requiring authorization is a decision about whether to use a private preview and which artifact trust policy and redistribution terms to apply. Public distribution remains pending. [Review index](docs/release/review/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-01.md) · [Private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Archived M6 state
 

@@ -9,3 +9,4 @@
 | P2 | WW-M4-01 Receipts, replay and bounded checks | WW-M3-01 | Complete | Verify anchored evidence, first divergence and counterexample traces independently. |
 | P2 | WW-M5-01 Operator control plane and workstation | WW-M4-01 | Complete | Test authenticated status and approval workflows against persisted runtime state. |
 | P2 | WW-M6-01 Interoperability and release readiness | WW-M5-01 | Private candidate delivered | Record package/transport compatibility and reproducible defensive validation and benchmark results. Prepare owner release review. |
+| P2 | WW-RC-01 Private release assurance | WW-M6-01 | Review and private verification | Use the exact reviewed commit and approved distribution terms. Publication awaits the owner decisions in the [register](docs/release/review/owner-decisions.md). |

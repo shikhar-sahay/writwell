@@ -37,6 +37,8 @@
 
 ### Changed
 
+- Private candidates now include upstream license notices for five previously uncovered crates and reject missing notices. Installation documents the observed Visual C++ and glibc prerequisites.
+- Release assurance records artifact verification, package acceptance, two clean rebuilds, new benchmark samples and pending publication decisions. MCP and benchmark fixtures budget for cold discovery before their intentional timeout checks.
 - The CLI status reflects the connected operator workstation milestone.
 
 - Migrated the workstation linter configuration to Biome's recommended preset and verified the owner-generated frontend lockfile.
