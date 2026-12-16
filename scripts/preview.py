@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 import preview_package as package
 import preview_report as reporting
 import preview_diagnostics as diagnostics
+import preview_triage as triage
 import preview_run as run
 import preview_state as state
 
@@ -127,7 +128,7 @@ def execute(args):
                 if args.command != "resume" and retain:
                     report.snapshot = root / diagnostics.SNAPSHOT
                     report.write_snapshot(report.snapshot)
-                evaluation = run.Evaluation(root / "runtime rÃ©sumÃ©", report, interactive=args.command == "tour")
+                evaluation = run.Evaluation(root / "runtime rÃƒÂ©sumÃƒÂ©", report, interactive=args.command == "tour")
                 if args.command in {"smoke", "tour"}:
                     evaluation.run()
                 elif args.command == "resume":
@@ -222,7 +223,21 @@ def main():
     primary.add_argument("--report", type=Path, help="explicitly selected synthetic report")
     diagnose.add_argument("--previous-report", type=Path)
     diagnose.add_argument("--output", type=Path, help="new local output directory")
+    draft = commands.add_parser("triage", help="write a local issue draft from redacted diagnostics")
+    draft.add_argument("--diagnostic", required=True, type=Path)
+    draft.add_argument("--output", required=True, type=Path, help="new local Markdown file")
+    draft.add_argument("--category", choices=sorted(triage.CATEGORIES))
+    draft.add_argument("--impact", choices=sorted(triage.IMPACT), default="unknown")
+    draft.add_argument("--severity", choices=sorted(triage.SEVERITY), default="unassessed")
     args = parser.parse_args()
+    if args.command == "triage":
+        try:
+            triage.write(args)
+            print("Local issue draft written.")
+            return 0
+        except ERRORS:
+            print("Triage stopped. Check the diagnostic and use a new local output path.", file=sys.stderr)
+            return 1
     if args.command == "diagnose":
         try:
             raw, lifecycle = diagnostics.load(args)
