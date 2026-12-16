@@ -124,7 +124,9 @@ class Gateway:
     def request(self, method, **params):
         self.send(method, **params)
         result = json.loads(receive(self.messages, self.budget, FRAME))
-        require(result["id"] == self.index, "invalid_output")
+        require(isinstance(result, dict) and result.get("jsonrpc") == "2.0"
+                and result.get("id") == self.index and ("result" in result) != ("error" in result),
+                "mcp_protocol")
         return result
 
     def call(self, path, payload, name="write_note", *, interrupted=False):
@@ -224,6 +226,17 @@ class Evaluation:
         self.budget = Budget(420 if interactive else 150)
         self.stage = "configuration"
 
+    @property
+    def stage(self):
+        return self._stage
+
+    @stage.setter
+    def stage(self, name):
+        self._stage = name
+        if self.report.snapshot is not None:
+            self.report.data["active_step"] = name
+            self.report.write_snapshot(self.report.snapshot)
+
     def command(self, cwd, *args, **options):
         return execute(self.budget, cwd, *args, **options)
 
@@ -245,6 +258,8 @@ class Evaluation:
     def authorize(self, client):
         self.stage = "allowed"
         allowed = client.call("allowed.txt", PAYLOAD)
+        if isinstance(allowed.get("result"), dict):
+            require(not allowed["result"].get("isError"), "upstream_result")
         require(allowed["result"]["resultType"] == "complete" and invocation_count(self.root) == 1
                 and (self.root / "allowed.txt").read_text(encoding="utf-8") == PAYLOAD, "unexpected_outcome")
         self.done(upstream=1)

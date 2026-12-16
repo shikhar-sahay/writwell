@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from subprocess import TimeoutExpired
 
 from preview_package import Blocked, COMMIT, HEX, VERSION, require
@@ -35,7 +36,7 @@ CATEGORIES = {
     "unsafe_workspace", "workspace_permissions", "replaced_workspace", "workspace_marker",
     "workspace_lock", "workspace_busy", "workspace_limit", "unsafe_workspace_entry",
     "interrupt", "configuration", "doctor_required", "loopback", "approval_required",
-    "auth_bootstrap", "auth_session", "auth_logout", "auth_revocation",
+    "auth_bootstrap", "auth_session", "auth_logout", "auth_revocation", "mcp_protocol", "upstream_result",
 }
 HINTS = {
     "platform": "Use a supported Windows or Ubuntu 24.04 package.",
@@ -67,6 +68,7 @@ def failure(error):
 
 class Report:
     def __init__(self, system, architecture):
+        self.snapshot = None
         self.data = {
             "format": "writwell.preview-report/v1",
             "fixture": "writwell.synthetic-preview/v1",
@@ -110,12 +112,29 @@ class Report:
         if safe:
             row["observed"] = safe
         self.data["checks"].append(row)
+        if self.snapshot is not None:
+            self.write_snapshot(self.snapshot)
+
+    def write_snapshot(self, path):
+        data = {key: value for key, value in self.data.items() if key != "signer_fingerprint"}
+        encoded = (json.dumps(data, sort_keys=True) + "\n").encode()
+        require(len(encoded) <= 32 * 1024, "invalid_output")
+        with NamedTemporaryFile(dir=path.parent, prefix=".checkpoint-", delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(encoded)
+                stream.close()
+                temporary.replace(path)
+            finally:
+                stream.close()
+                temporary.unlink(missing_ok=True)
 
     def finish(self, state, cleanup):
         require(state in {"pass", "failed", "blocked", "interrupted"}
                 and cleanup in {"removed", "retained", "blocked", "not_created", "not_requested"},
                 "invalid_output")
         self.data["state"], self.data["cleanup"] = state, cleanup
+        self.data.pop("active_step", None)
 
     def json(self):
         return json.dumps(self.data, indent=2, sort_keys=True) + "\n"

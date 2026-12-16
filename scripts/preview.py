@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 
 import preview_package as package
 import preview_report as reporting
+import preview_diagnostics as diagnostics
 import preview_run as run
 import preview_state as state
 
@@ -122,18 +123,24 @@ def execute(args):
             root, instance = state.create()
         retain = retain or getattr(args, "keep", False)
         with state.locked(root, instance):
-            evaluation = run.Evaluation(root / "runtime résumé", report, interactive=args.command == "tour")
-            if args.command in {"smoke", "tour"}:
-                evaluation.run()
-            elif args.command == "resume":
-                state.bounded_tree(root)
-                # The retained bundle and trusted artifacts can be examined without opening SQLite.
-                result = evaluation.result("evidence", "verify", "--bundle", "evidence.json", "--trusted-key",
-                                           "public.json", "--checkpoint", "checkpoint.json", "--json")
-                package.require(result["coverage"] == "valid_checkpoint_anchored", "unexpected_outcome")
-                report.check("evidence", receipts=result["receipt_count"])
-            else:
-                configure(evaluation)
+            try:
+                if args.command != "resume" and retain:
+                    report.snapshot = root / diagnostics.SNAPSHOT
+                    report.write_snapshot(report.snapshot)
+                evaluation = run.Evaluation(root / "runtime rÃ©sumÃ©", report, interactive=args.command == "tour")
+                if args.command in {"smoke", "tour"}:
+                    evaluation.run()
+                elif args.command == "resume":
+                    state.bounded_tree(root)
+                    # The retained bundle and trusted artifacts can be examined without opening SQLite.
+                    result = evaluation.result("evidence", "verify", "--bundle", "evidence.json", "--trusted-key",
+                                               "public.json", "--checkpoint", "checkpoint.json", "--json")
+                    package.require(result["coverage"] == "valid_checkpoint_anchored", "unexpected_outcome")
+                    report.check("evidence", receipts=result["receipt_count"])
+                else:
+                    configure(evaluation)
+            finally:
+                report.snapshot = None
         outcome = "pass"
     except ERRORS as error:
         category = reporting.failure(error)
@@ -153,6 +160,14 @@ def execute(args):
                 except ERRORS as error:
                     cleanup, outcome = "blocked", "failed"
                     report.check("cleanup", "blocked", reporting.failure(error))
+    if cleanup == "retained" and instance is not None:
+        report.finish(outcome, cleanup)
+        try:
+            with state.locked(root, instance):
+                report.write_snapshot(root / diagnostics.SNAPSHOT)
+        except ERRORS as error:
+            outcome = "failed"
+            report.check("workspace", "failed", reporting.failure(error))
     return finish(report, output, outcome, cleanup)
 
 
@@ -201,7 +216,22 @@ def main():
             command.add_argument("run", help="retained run name for offline evidence inspection")
     cleanup = commands.add_parser("cleanup")
     cleanup.add_argument("run", help="retained synthetic run name, with interactive confirmation")
+    diagnose = commands.add_parser("diagnose", help="collect redacted synthetic diagnostics locally")
+    primary = diagnose.add_mutually_exclusive_group(required=True)
+    primary.add_argument("--run", help="tracked retained synthetic run name")
+    primary.add_argument("--report", type=Path, help="explicitly selected synthetic report")
+    diagnose.add_argument("--previous-report", type=Path)
+    diagnose.add_argument("--output", type=Path, help="new local output directory")
     args = parser.parse_args()
+    if args.command == "diagnose":
+        try:
+            raw, lifecycle = diagnostics.load(args)
+            earlier = diagnostics.read_json(args.previous_report, diagnostics.LIMIT) if args.previous_report else None
+            print(diagnostics.write(diagnostics.collect(raw, lifecycle, earlier), args.output), end="")
+            return 0
+        except ERRORS:
+            print("Diagnostic collection stopped. Check the selected report or retained synthetic run.", file=sys.stderr)
+            return 1
     return clean(args) if args.command == "cleanup" else execute(args)
 
 
