@@ -53,12 +53,16 @@ def test_supervisor_exit(command, cwd, environment):
             assert not watcher.is_alive()
     deadline = time.monotonic() + 8
     while True:
+        remaining = deadline - time.monotonic()
+        assert remaining > 0, "workstation port did not reach connection refused after supervisor exit"
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            # Windows can wait for TCP retries before reporting a loopback refusal.
+            with socket.create_connection(("127.0.0.1", port), timeout=min(3, remaining)):
                 pass
         except ConnectionRefusedError:
             break
-        assert time.monotonic() < deadline, "workstation still listening after supervisor exit"
+        except TimeoutError:
+            pass
         time.sleep(0.05)
 
 
