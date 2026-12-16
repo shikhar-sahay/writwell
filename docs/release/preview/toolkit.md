@@ -66,3 +66,7 @@ Run `python <preview-script> cleanup <run-name>` interactively for retained stat
 Use only the bundled synthetic resources. Never put real documents, external tools or production credentials in these commands. The runner exports JSON `writwell.preview-report/v1` and a Markdown summary. They contain package identity, platform, outcome categories, bounded check counts, verification statuses, cleanup state and a pseudonymous public-key fingerprint. By default they omit raw arguments, runtime paths, user information, process environments, cookies, operator credentials, private signing keys and tool logs. Commands print the same allowlisted JSON to stdout. There is no diagnostic ZIP or automatic upload.
 
 The terminal diagnostic stream, retained database, full receipts and traces, local process files, private keys and operator data stay local. Review reports before sharing them because structured redaction cannot rule out every possible disclosure. Record feedback in a local copy of the provided template. Send nothing until an approved evaluator, private route, contact, retention rule and scope have been recorded.
+
+## Operations for WW-PREVIEW-02 packages
+
+Use the [candidate registry and offline verifier](candidates.md) from a trusted checkout before opening bundled tools. The updated package can generate [local diagnostics](diagnostics.md) from a retained run or a selected redacted report, then produce a [local issue draft](triage.md). These relative guides ship beside this file in new engineering packages.

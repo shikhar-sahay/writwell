@@ -178,6 +178,9 @@ def build(args):
         "examples/demo.py": ROOT / "scripts/candidate_demo.py",
         "examples/preview-guide.md": ROOT / "docs/release/preview/toolkit.md",
         "examples/candidates.json": ROOT / "docs/release/preview/candidates.json",
+        "examples/candidates.md": ROOT / "docs/release/preview/candidates.md",
+        "examples/diagnostics.md": ROOT / "docs/release/preview/diagnostics.md",
+        "examples/triage.md": ROOT / "docs/release/preview/triage.md",
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
     }.items():
         entries[name] = (source_file(path, commit, dirty), 0o644)

@@ -1,0 +1,41 @@
+# Candidate registry and offline trust
+
+Use the registry from a trusted repository checkout or obtain its exact bytes through a separate trusted channel. Run the verifier from that trusted checkout before opening scripts in the archive. A checksum or registry delivered with an untrusted archive cannot establish its identity independently.
+
+```text
+python scripts/candidate_registry.py list
+python scripts/candidate_registry.py --json inspect rc02-windows
+python scripts/candidate_registry.py --json verify preview01-windows <archive>
+python scripts/candidate_registry.py --json compare <archive-a> <archive-b> --left-sha256 <trusted-a> --right-sha256 <trusted-b>
+```
+
+Supply `--registry <trusted-file>` before the command to use a different registry. Successful operations exit 0. Verification or I/O failure exits 1, invalid command syntax exits 2. Output mode applies to the full command, including errors. Verification is local, opens no package processes and performs no extraction. The [candidate installer](../packaging.md) can extract after verification when requested explicitly.
+
+## Candidate selection
+
+| Candidate IDs | Source | Tool compatibility | Engineering role |
+| --- | --- | --- | --- |
+| `rc02-windows`, `rc02-ubuntu` | `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` | Original bundled demo | Frozen reviewed archives |
+| `preview01-windows`, `preview01-ubuntu` | `f99e5975dd39075605411f84b7462ea93fd2d348` | Preview doctor, smoke, tour, resume and cleanup | Historical engineering verification |
+| `preview02-<platform>-<commit-prefix>` | Exact CI candidate source | Preview toolkit plus diagnostics and local triage | New engineering verification |
+
+Read the [historical registry](candidates.json) for exact archive and manifest digests, CI identities, supported platforms and recorded verification dates. CI builds add one new record to a separate `<archive>.registry.json` alongside the package inside the existing private artifact. This avoids embedding the hash of an archive inside that archive. Retain any independently verified registry snapshot needed for future comparisons. The command never updates a registry remotely. The optional `record` command creates a new file and records archive verification. Hosted job status and provenance evidence still require independent checking.
+
+Supersession links are ordered, same-platform references that record an engineering reason. A successor can supersede preview tooling while the older reviewed binary stays frozen. Retain rejected and superseded records and their original digests. The schema accepts those engineering dispositions. It has no distribution-approval field. The [owner decision record](authorization.md) owns cohort authorization.
+
+## Independent trust outputs
+
+| Output | What it establishes |
+| --- | --- |
+| Integrity | Content SHA-256 matches the expected digest. |
+| Manifest | Schema, exact path set, native format and architecture, embedded commit, per-file hashes and referenced notice files passed checks. |
+| CI provenance | Registry records the claimed repository, workflow, run and attempt, or has no CI record. Independently cross-check the private workflow and expected inner digest. |
+| Signed attestation | Unavailable for the verified packages. The offline verifier has no trusted signed claims to validate here. |
+| Independent rebuild | Unestablished. The separate comparison reports exact differences without altering either archive. |
+| Distribution | Requires separate owner consent for the exact candidate and scope. |
+
+The private repository’s existing credentials did not establish GitHub Enterprise Cloud eligibility. An authenticated subject-attestation lookup returned HTTP 404, which does not distinguish absence, permissions and plan support. If authorized Enterprise Cloud support becomes available, require a digest-bound attestation and independently validate the issuer, expected repository and workflow. [GitHub artifact-attestation eligibility](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+
+The verifier bounds compressed input and expanded inventory to 128 MiB each, entries to 1,024, the ZIP directory and JSON inputs independently, and JSON nesting to 32. It accepts the builder’s regular-file ZIP and USTAR forms. Its checks reject ambiguous paths, unsafe entry types, manifest disagreement and missing notice files. Notice presence is a package check. Legal clearance for distribution remains an owner decision.
+
+A comparison shows all file differences, archive and manifest digests, raw executable SHA-256, workstation equality, build metadata fields and observed Windows PE COFF timestamps. A timestamp difference does not explain all native byte differences. Build identity includes the source commit, while the archive digest distinguishes builds of that source. No native differences are normalized by the comparison.

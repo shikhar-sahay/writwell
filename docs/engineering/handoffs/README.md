@@ -13,3 +13,5 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-RC-02 private preview preparation and verification](WW-RC-02.md)
 
 - [WW-PREVIEW-01 synthetic preview toolkit](WW-PREVIEW-01.md)
+
+- [WW-PREVIEW-02 candidate trust and local preview operations](WW-PREVIEW-02.md)

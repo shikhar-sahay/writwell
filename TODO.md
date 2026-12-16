@@ -11,5 +11,6 @@
 | P2 | WW-M6-01 Interoperability and release readiness | WW-M5-01 | Private candidate delivered | Record package/transport compatibility and reproducible defensive validation and benchmark results. Prepare owner release review. |
 | P2 | WW-RC-01 Private release assurance | WW-M6-01 | Review and private verification | Use the exact reviewed commit and approved distribution terms. Publication awaits the owner decisions in the [register](docs/release/review/owner-decisions.md). |
 | P2 | WW-RC-02 Private preview preparation | WW-RC-01 | Documentation closeout, cohort on hold | Complete the [owner authorization record](docs/release/preview/authorization.md) before allowing any access to the frozen reviewed candidate. |
+| P2 | WW-PREVIEW-02 Preview operations and artifact trust | WW-PREVIEW-01 | Engineering verification | Verify the exact final private CI run and retain owner HOLD. See the [handoff](docs/engineering/handoffs/WW-PREVIEW-02.md). |
 
 WW-PREVIEW-01 verification and owner-controlled follow-up are tracked in the [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md).

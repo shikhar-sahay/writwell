@@ -183,7 +183,8 @@ def validate_manifest(manifest, files, platform, commit, require_clean):
     if PREVIEW_1_FILES & files.keys():
         require(PREVIEW_1_FILES | {"examples/preview-guide.md"} <= files.keys(), "incomplete preview toolkit")
     if PREVIEW_2_FILES & files.keys():
-        require(PREVIEW_1_FILES | PREVIEW_2_FILES | {"examples/preview-guide.md", "examples/candidates.json"} <= files.keys(),
+        require(PREVIEW_1_FILES | PREVIEW_2_FILES | {"examples/preview-guide.md", "examples/candidates.json",
+                "examples/candidates.md", "examples/diagnostics.md", "examples/triage.md"} <= files.keys(),
                 "incomplete preview operations toolkit")
     build = files["BUILD.txt"][0].splitlines()
     require(len(build) >= 3 and build[:3] == [

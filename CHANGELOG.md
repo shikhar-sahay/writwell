@@ -4,6 +4,9 @@
 
 ### Added
 
+- Strict local candidate registry and bounded offline verification with separate CI, attestation and distribution status.
+- Redacted synthetic diagnostics, local issue drafts and repeated Windows and Ubuntu package acceptance.
+
 - Packaged synthetic preview doctor, guided MCP smoke and workstation tour with redacted reporting, guarded cleanup, and cross-platform extracted-package acceptance.
 - Private preview readiness assessment, owner authorization, recipient setup and evaluation, reporting and exit criteria for WW-RC-02.
 

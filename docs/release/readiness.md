@@ -17,3 +17,7 @@ WW-RC-01 independently rechecked the original artifact bytes and selected runtim
 - Approve the exact commit, workflow run and artifact digests before tagging or publishing.
 
 A future publication can start from the verified candidate commit, reproduce private archives on supported runners, verify the published digest and provenance policy, review the intended distribution notices and only then create an approved release or registry entry. See the [claims matrix](../security/claims.md), [dependencies](../security/dependency-audit.md) and [installation](install.md).
+
+## Preview operations
+
+The [candidate registry](preview/candidates.md) separates archive verification, hosted CI evidence, signed provenance, independent rebuilds and owner authorization. [Local diagnostics](preview/diagnostics.md) and [triage](preview/triage.md) support synthetic evaluation without opening external collection.

@@ -17,6 +17,8 @@
 | Delivery | Exact final commit passes the twelve-job matrix, authenticated refs agree, and the working tree is clean. |
 | Provenance | GitHub requires eligible Enterprise Cloud access for private attestations. Repository ownership is personal and a read-only attestation lookup returned HTTP 404. No eligible signing capability was established. |
 
+Windows checkpoint 60c34e7 passed four clean extracted cycles with no fixture timeouts, preserved the three-call offline boundary, and exercised forced stop, local diagnostics, triage, retained resume and both cleanup paths. The 34 Python tests and new documentation gate passed. Exact-commit hosted validation follows delivery to private main. [Handoff](docs/engineering/handoffs/WW-PREVIEW-02.md)
+
 ## WW-PREVIEW-01 acceptance matrix
 
 Starting checkout c176234a7c06b4884528b58ab7943cddf224eb4d, clean and synchronized with authenticated private main. Rust 1.100.1, Python 3.13.5, Node 22.17.0 and pnpm 10.12.4 available. WW-RC-02 authorization remains on hold.

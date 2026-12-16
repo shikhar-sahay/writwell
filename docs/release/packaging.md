@@ -18,3 +18,7 @@ Archive entries use fixed ordering and normalized metadata. Compilers, native to
 Version `0.1.0-dev.0` plus commit and target identifies an internal candidate. Configuration, SQLite ownership and migration, evidence, replay, model and API formats carry their own versions. Use the documented migration and compatible inputs. Downgrade remains unsupported.
 
 The producer includes upstream notices from the locked target graph. Four exact crate versions need the [pinned source notices](../../third-party/README.md) because their registry archives omit the parent license. A graph entry with no matching notice fails package assembly. [Release assurance](review/artifact-assurance.md)
+
+## Preview engineering registry
+
+Use the [candidate registry and verifier](preview/candidates.md) for exact no-extraction checks and bounded comparisons. A private platform job adds an engineering-only registry sidecar to the built archive after packaged tests. It keeps the file identity and workflow evidence outside the archive it describes. The installer labels adjacent checksums separately from independently expected digests. A clean package copies tracked script and documentation bytes from the identified commit to avoid checkout line-ending variation.
