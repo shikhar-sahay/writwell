@@ -10,3 +10,4 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-M5-01 connected operator workstation](WW-M5-01.md)
 - [WW-M6-01 evaluation and release readiness](WW-M6-01.md)
 - [WW-RC-01 release assurance and publication decision support](WW-RC-01.md)
+- [WW-RC-02 private preview preparation and verification](WW-RC-02.md)

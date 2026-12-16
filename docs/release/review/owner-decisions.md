@@ -16,3 +16,5 @@ All decisions remain pending. A condition listed here applies before its stated 
 | Maintenance commitment | Choose platforms, support windows, retained artifacts and response capacity | [Maintenance and disclosure](maintenance-disclosure.md) | Public support claims and public distribution |
 | External security review | Decide whether and when to commission outside assessment | [Reviewer guide](external-review-guide.md) and risk tolerance | Any external review claim or owner-imposed threshold |
 | Final publication authorization | Decide whether to publish after reviewing the exact commit, private CI result, scope, checksums and terms | [Release checklist](release-checklist.md) | All public distribution |
+
+Use the [WW-RC-02 approval record](../preview/authorization.md) for an exact named cohort and candidate. The preview decision remains pending.

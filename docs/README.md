@@ -6,6 +6,7 @@
 - [Packaging and provenance](release/packaging.md) explains identity, checksums and builds.
 - [Readiness](release/readiness.md) tracks technical and owner decisions.
 - [WW-RC-01 release assurance](release/review/README.md) records review evidence, findings and publication decision support.
+- [WW-RC-02 private preview](release/preview/README.md) provides the owner gate, recipient materials and observed validation.
 - [MCP compatibility](compatibility/mcp-matrix.md) records tested implementations.
 - [Benchmark methodology](benchmarks/methodology.md) and [results](benchmarks/results.md) describe measured workloads and limitations.
 - [Security claims](security/claims.md), [defensive evaluation](security/adversarial-evaluation.md) and [dependency audit](security/dependency-audit.md) connect controls with observed evidence.

@@ -2,9 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-RC-01 release assurance and publication decision support |
-| Updated | 2026-12-15 IST |
+| Task | WW-RC-02 private preview preparation and local validation |
+| Updated | 2026-12-16 IST |
 | Branch | main |
+
+## WW-RC-02 private preview preparation
+
+Authenticated main matched the reviewed candidate, the exact CI run passed 11 jobs, and both Windows and Ubuntu archives verified. Fresh Windows smoke, synthetic setup and discovery, the targeted packaged Chromium scenario, and the guided bundled-fixture check passed. Linux runtime results came from the exact artifact's hosted job. The documentation is ready for the owner's recipient, terms, trust and support decisions. The preview is at the authorization gate. [Readiness assessment](docs/release/preview/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-02.md)
 
 ## WW-RC-01 verification and delivery
 
