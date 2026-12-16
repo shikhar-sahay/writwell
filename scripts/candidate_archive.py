@@ -144,13 +144,14 @@ def validate_notices(files):
             "unreferenced package notice")
 
 
-def validate_manifest(manifest, files, platform, commit):
+def validate_manifest(manifest, files, platform, commit, require_clean):
     fields(manifest, ("format", "product", "version", "identity", "git_commit", "working_tree", "source_timestamp",
                       "target", "protocol", "entrypoint", "notices", "scope", "toolchains", "lockfiles", "files"))
     triple, _, entry, _ = PLATFORMS[platform]
     require(manifest["format"] == CONTENTS and manifest["product"] == "Writwell"
             and matches(VERSION, manifest["version"]) and matches(COMMIT, manifest["git_commit"])
-            and manifest["working_tree"] is False and (commit is None or commit == manifest["git_commit"])
+            and type(manifest["working_tree"]) is bool and (not require_clean or manifest["working_tree"] is False)
+            and (commit is None or commit == manifest["git_commit"])
             and manifest["target"] == triple and manifest["protocol"] == PROTOCOL
             and manifest["entrypoint"] == entry and manifest["notices"] == NOTICES, "invalid package identity or schema")
     require(manifest["identity"] == build_identity(manifest["version"], manifest["git_commit"], platform),
@@ -177,7 +178,7 @@ def validate_manifest(manifest, files, platform, commit):
     if PREVIEW_1_FILES & files.keys():
         require(PREVIEW_1_FILES | {"examples/preview-guide.md"} <= files.keys(), "incomplete preview toolkit")
     if PREVIEW_2_FILES & files.keys():
-        require(PREVIEW_1_FILES | PREVIEW_2_FILES | {"examples/preview-guide.md"} <= files.keys(),
+        require(PREVIEW_1_FILES | PREVIEW_2_FILES | {"examples/preview-guide.md", "examples/candidates.json"} <= files.keys(),
                 "incomplete preview operations toolkit")
     build = files["BUILD.txt"][0].splitlines()
     require(len(build) >= 3 and build[:3] == [
@@ -205,10 +206,11 @@ class Package:
         return {"sha256": self.archive_digest, "manifest_sha256": self.manifest_digest,
                 "git_commit": self.manifest["git_commit"], "identity": self.manifest["identity"],
                 "platform": self.platform, "files": len(paths), "preview_toolkit": toolkit,
+                "working_tree_build": self.manifest["working_tree"],
                 "integrity": "verified-against-expected-digest", "manifest": "internally-consistent"}
 
 
-def inspect_archive(path, expected_digest, expected_commit=None):
+def inspect_archive(path, expected_digest, expected_commit=None, *, require_clean=True):
     require(matches(HEX, expected_digest) and (expected_commit is None or matches(COMMIT, expected_commit)),
             "expected digest or commit is invalid")
     require(regular(path).st_size <= MAX_PACKAGE, "archive size limit")
@@ -233,7 +235,7 @@ def inspect_archive(path, expected_digest, expected_commit=None):
     manifest_bytes, mode = inventory.files.pop(MANIFEST)
     require(mode == 0o644, "unexpected manifest mode")
     manifest = strict_json(manifest_bytes)
-    validate_manifest(manifest, inventory.files, platform, expected_commit)
+    validate_manifest(manifest, inventory.files, platform, expected_commit, require_clean)
     native = machine(inventory.files[manifest["entrypoint"]][0], platform)
     inventory.files[MANIFEST] = manifest_bytes, mode
     return Package(platform, expected_digest, sha(manifest_bytes), manifest, inventory.files, native)

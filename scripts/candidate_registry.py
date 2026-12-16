@@ -199,7 +199,8 @@ def record(args, rows):
 
 def parser():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--registry", type=Path, default=DEFAULT)
+    bundled = Path(__file__).with_name("candidates.json")
+    cli.add_argument("--registry", type=Path, default=bundled if bundled.is_file() else DEFAULT)
     cli.add_argument("--json", action="store_true")
     commands = cli.add_subparsers(dest="command", required=True)
     commands.add_parser("list")

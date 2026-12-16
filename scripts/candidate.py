@@ -14,6 +14,9 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from candidate_archive import inspect_archive
+from preview_package import Blocked, regular
+
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BYTES = 128 * 1024 * 1024
 MAX_FILES = 1024
@@ -29,10 +32,6 @@ CARGO_NOTICE_NAME = re.compile(
     r"^(?:(?:LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE)(?:[._-].*|$)|(?:MIT|Apache)-LICENSE)$",
     re.I,
 )
-WINDOWS_DEVICES = {"con", "prn", "aux", "nul", *(
-    f"{prefix}{index}" for prefix in ("com", "lpt") for index in range(1, 10)
-)}
-
 
 def run(*arguments):
     if arguments[0] == "pnpm" and platform.system() == "Windows":
@@ -147,6 +146,14 @@ def archive_bytes(entries, os_name):
     return output.getvalue()
 
 
+def source_file(path, commit, dirty):
+    # A clean build packages tracked text from the identified commit without checkout EOL conversion.
+    if dirty:
+        return load_file(path)
+    name = path.relative_to(ROOT).as_posix()
+    return subprocess.check_output(("git", "cat-file", "blob", f"{commit}:{name}"), cwd=ROOT)
+
+
 def build(args):
     os_name, triple = target()
     dirty = bool(run("git", "status", "--porcelain", "--untracked-files=no"))
@@ -165,16 +172,18 @@ def build(args):
             raise ValueError(f"unsupported workstation asset {file.name}")
         entries[f"workstation/assets/{file.name}"] = (load_file(file), 0o644)
     for path in sorted((ROOT / "contracts/examples").glob("*.yaml")):
-        entries[f"examples/{path.name}"] = (load_file(path), 0o644)
+        entries[f"examples/{path.name}"] = (source_file(path, commit, dirty), 0o644)
     for name, path in {
         "INSTALL.md": ROOT / "docs/release/install.md",
         "examples/demo.py": ROOT / "scripts/candidate_demo.py",
         "examples/preview-guide.md": ROOT / "docs/release/preview/toolkit.md",
+        "examples/candidates.json": ROOT / "docs/release/preview/candidates.json",
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
     }.items():
-        entries[name] = (load_file(path), 0o644)
-    for name in ("preview.py", "preview_package.py", "preview_report.py", "preview_state.py", "preview_run.py"):
-        entries[f"examples/{name}"] = (load_file(ROOT / "scripts" / name), 0o644)
+        entries[name] = (source_file(path, commit, dirty), 0o644)
+    for name in ("preview.py", "preview_package.py", "preview_report.py", "preview_state.py", "preview_run.py",
+                 "candidate_registry.py", "candidate_archive.py", "preview_diagnostics.py", "preview_triage.py"):
+        entries[f"examples/{name}"] = (source_file(ROOT / "scripts" / name, commit, dirty), 0o644)
     notices(entries, triple)
     identity = f"writwell-{version}-{commit[:12]}-{os_name}-x86_64"
     entries["BUILD.txt"] = (
@@ -207,90 +216,32 @@ def build(args):
                       "commit": commit, "target": triple, "files": len(entries)}))
 
 
-def unpack(source):
-    entries = {}
-    total = 0
-
-    def admit(name, size, mode, read):
-        nonlocal total
-        parts = PurePosixPath(name).parts
-        if (len(entries) >= MAX_FILES or not parts or name != "/".join(parts)
-                or not all(re.fullmatch(r"[A-Za-z0-9._-]+", part)
-                           and part not in {".", ".."} and not part.endswith(".")
-                           and part.split(".", 1)[0].lower() not in WINDOWS_DEVICES for part in parts)
-                or name.casefold() in entries or total + size > MAX_BYTES or mode not in {0o644, 0o755}):
-            raise ValueError("unsafe package entry")
-        data = read()
-        if len(data) != size:
-            raise ValueError("package entry size mismatch")
-        entries[name.casefold()] = (name, data, mode)
-        total += size
-
-    if source.name.endswith(".zip"):
-        with zipfile.ZipFile(source) as archive:
-            for item in archive.infolist():
-                mode = item.external_attr >> 16
-                if not stat.S_ISREG(mode):
-                    raise ValueError("package entries must be regular files")
-                admit(item.filename, item.file_size, stat.S_IMODE(mode), lambda: archive.read(item))
-    elif source.name.endswith(".tar.gz"):
-        with tarfile.open(source, "r:gz") as archive:
-            for item in archive:
-                if not item.isfile():
-                    raise ValueError("package entries must be regular files")
-                admit(item.name, item.size, item.mode, lambda: archive.extractfile(item).read())
-    else:
-        raise ValueError("unsupported candidate archive type")
-    for name in entries:
-        parents = PurePosixPath(name).parents
-        if any(str(parent) in entries for parent in parents):
-            raise ValueError("package file collides with a parent directory")
-    return {name: (data, mode) for name, data, mode in entries.values()}
-
-
 def verify(args):
-    source = args.archive.resolve()
-    checksum = source.with_name(source.name + ".sha256")
-    if checksum.stat().st_size > 512:
-        raise ValueError("oversized candidate checksum")
-    line = checksum.read_text(encoding="ascii").strip().split()
-    if line != [sha(load_file(source)), source.name]:
-        raise ValueError("archive digest or checksum filename does not match")
-    if args.sha256 and args.sha256 != line[0]:
-        raise ValueError("archive does not match independently supplied digest")
-    entries = unpack(source)
-    manifest = json.loads(entries.pop(MANIFEST)[0])
-    files = manifest["files"]
-    if manifest["format"] != "writwell.candidate/v1" or set(files) != set(entries):
-        raise ValueError("package manifest path set does not match")
-    if args.commit and (manifest["git_commit"] != args.commit or manifest["working_tree"]):
-        raise ValueError("package is not a clean build of the expected commit")
-    allowed = {"writwell", "writwell.exe", "INSTALL.md", "BUILD.txt"}
-    required = {"INSTALL.md", "BUILD.txt", "workstation/index.html", "notices/dependencies.json"}
-    if not required.issubset(entries) or manifest["entrypoint"] not in {"writwell", "writwell.exe"}:
-        raise ValueError("required candidate paths are missing")
-    if entries.get(manifest["entrypoint"], (None, None))[1] != 0o755:
-        raise ValueError("candidate entrypoint must be executable")
-    for name in entries:
-        if name not in allowed and not name.startswith(("workstation/", "examples/", "notices/")):
-            raise ValueError("unexpected candidate content")
-    for name, (data, mode) in entries.items():
-        if files[name] != {"sha256": sha(data), "size": len(data), "mode": format(mode, "04o")}:
-            raise ValueError(f"package manifest mismatch for {name}")
+    source = args.archive.absolute()
+    expected = args.sha256
+    if expected is None:
+        checksum = source.with_name(source.name + ".sha256")
+        if regular(checksum).st_size > 512:
+            raise ValueError("oversized candidate checksum")
+        with checksum.open("rb") as stream:
+            line = stream.read(513).decode("ascii").strip().split()
+        if len(line) != 2 or line[1] != source.name:
+            raise ValueError("checksum filename does not match")
+        expected = line[0]
+    package = inspect_archive(source, expected, args.commit, require_clean=bool(args.commit))
     if args.extract:
         parent = args.extract.resolve()
         parent.mkdir(parents=True, exist_ok=True)
         destination = Path(tempfile.mkdtemp(prefix="writwell-candidate-", dir=parent))
-        entries[MANIFEST] = (json_bytes(manifest), 0o644)
-        for name, (data, mode) in entries.items():
+        for name, (data, mode) in package.entries.items():
             file = destination.joinpath(*PurePosixPath(name).parts)
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(data)
+            with file.open("xb") as stream:
+                stream.write(data)
             file.chmod(mode)
         print(destination)
     else:
-        print(json.dumps({"sha256": line[0], "git_commit": manifest["git_commit"],
-                          "identity": manifest["identity"], "files": len(files)}))
+        print(json.dumps(package.results()))
 
 
 def main():
@@ -310,7 +261,7 @@ def main():
     args = parser.parse_args()
     try:
         args.handler(args)
-    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
+    except (Blocked, ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"candidate check failed: {error}\n")
 
 
