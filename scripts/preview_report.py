@@ -29,7 +29,7 @@ CATEGORIES = {
     "platform", "architecture", "python", "manifest_limit", "manifest_duplicate", "unsafe_file",
     "expected_digest", "archive_limit", "archive_digest", "archive_manifest", "archive_format",
     "unsafe_manifest_path", "expected_commit", "extracted_manifest", "candidate_identity",
-    "required_files", "file_size", "file_mode", "file_digest", "glibc", "native_runtime",
+    "required_files", "unexpected_package_file", "file_size", "file_mode", "file_digest", "glibc", "native_runtime",
     "temporary_state", "temporary_permissions", "binary_start", "browser_missing", "browser_optional",
     "local_io", "process_exit", "deadline", "invalid_output", "unexpected_outcome",
     "unsafe_workspace", "workspace_permissions", "replaced_workspace", "workspace_marker",

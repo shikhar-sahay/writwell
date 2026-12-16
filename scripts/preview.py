@@ -1,7 +1,6 @@
 """Doctor and guided evaluation for an extracted Writwell engineering package."""
 
 import argparse
-import json
 import platform
 import shutil
 import sys
@@ -32,10 +31,8 @@ class Parser(argparse.ArgumentParser):
 
 def doctor(args, report):
     system, architecture, target = package.host()
-    if not target or (system == "linux" and platform.freedesktop_os_release().get("ID") != "ubuntu"):
-        report.check("platform", "unsupported", "platform")
-        return False
-    if system == "linux" and platform.freedesktop_os_release().get("VERSION_ID") != "24.04":
+    release = platform.freedesktop_os_release() if system == "linux" else {}
+    if not target or (system == "linux" and (release.get("ID"), release.get("VERSION_ID")) != ("ubuntu", "24.04")):
         report.check("platform", "unsupported", "platform")
         return False
     report.check("platform")
@@ -56,12 +53,12 @@ def doctor(args, report):
     )
     for name, check in checks:
         try:
-            check()
+            observed = check()
         except ERRORS as error:
             category = "native_runtime" if name == "native_runtime" and isinstance(error, OSError) else reporting.failure(error)
             report.check(name, "blocked", category)
             return False
-        report.check(name)
+        report.check(name, **({"files": observed} if name == "integrity" else {}))
     # Packaged offline analyses use the native CLI and standard library.
     report.check("analysis")
     browser = browser_available(system)
@@ -72,6 +69,7 @@ def doctor(args, report):
 def manifest(args, report, target):
     identity = package.verify(APP, args.archive, args.commit, args.sha256, target)
     report.package(identity)
+    return identity["files"]
 
 
 def binary_check():

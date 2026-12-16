@@ -3,8 +3,8 @@
 import contextlib
 import http.client
 import importlib.util
-import os
 import json
+import os
 import queue
 import re
 import subprocess
@@ -15,6 +15,7 @@ from pathlib import Path
 from http.cookies import SimpleCookie
 
 from preview_package import Blocked, require
+from preview_state import bounded_tree
 
 
 fixture_path = Path(__file__).with_name("demo.py")
@@ -27,6 +28,7 @@ fixture_spec.loader.exec_module(demo)
 OUTPUT = 512 * 1024
 FRAME = 64 * 1024
 STAGE_SECONDS = 12
+PAYLOAD = "synthetic-preview-canary-72be1573"
 WORKSTATION = re.compile(rb"Workstation (http://127\.0\.0\.1:([0-9]+))\r?\n")
 BOOTSTRAP = re.compile(rb"One-use workstation code \(expires in 120 seconds\) ([a-f0-9]{64})\r?\n")
 
@@ -171,7 +173,7 @@ def workstation_login(budget, endpoint):
             data = response.read(FRAME + 1)
             require(len(data) <= FRAME, "invalid_output")
             return response, json.loads(data) if data else {}
-        response, login = call("POST", "/auth/bootstrap", json.dumps({"code": code}),
+        response, _ = call("POST", "/auth/bootstrap", json.dumps({"code": code}),
                                {"Origin": origin, "Content-Type": "application/json"})
         require(response.status == 200, "unexpected_outcome")
         cookie = SimpleCookie(response.getheader("Set-Cookie"))
@@ -224,6 +226,7 @@ class Evaluation:
         return self.result("operator", "--config", "gateway.json", *args, **options)
 
     def done(self, **observed):
+        bounded_tree(self.root.parent)
         self.report.check(self.stage, **observed)
 
     def denied(self, response, code, count, path):
@@ -233,16 +236,16 @@ class Evaluation:
 
     def authorize(self, client):
         self.stage = "allowed"
-        allowed = client.call("allowed.txt", "preview note")
+        allowed = client.call("allowed.txt", PAYLOAD)
         require(allowed["result"]["resultType"] == "complete" and invocation_count(self.root) == 1
-                and (self.root / "allowed.txt").read_text(encoding="utf-8") == "preview note", "unexpected_outcome")
+                and (self.root / "allowed.txt").read_text(encoding="utf-8") == PAYLOAD, "unexpected_outcome")
         self.done(upstream=1)
         self.stage = "denied"
-        self.denied(client.call("denied.txt", "preview note"), -32030, 1, "denied.txt")
+        self.denied(client.call("denied.txt", PAYLOAD), -32030, 1, "denied.txt")
         self.stage = "clearance"
-        self.denied(client.call("export.txt", "preview note", "export_note"), -32030, 1, "export.txt")
+        self.denied(client.call("export.txt", PAYLOAD, "export_note"), -32030, 1, "export.txt")
         self.stage = "approval"
-        pending = client.call("approval.txt", "preview note")["error"]
+        pending = client.call("approval.txt", PAYLOAD)["error"]
         require(pending["code"] == -32031 and invocation_count(self.root) == 1, "unexpected_outcome")
         challenge = pending["data"]["challenge"]
         review = self.operator("approvals", "show", challenge)
@@ -252,12 +255,12 @@ class Evaluation:
         else:
             self.operator("approvals", "approve", challenge, confirmation=f"APPROVE {challenge}\n".encode())
         require(invocation_count(self.root) == 1 and not (self.root / "approval.txt").exists(), "unexpected_outcome")
-        require(client.call("approval.txt", "preview note")["result"]["resultType"] == "complete"
+        require(client.call("approval.txt", PAYLOAD)["result"]["resultType"] == "complete"
                 and invocation_count(self.root) == 2 and (self.root / "approval.txt").is_file(), "unexpected_outcome")
         require(self.operator("approvals", "show", challenge)["approval"] == "consumed", "unexpected_outcome")
         self.done(before=1, after=2)
         self.stage = "substitution"
-        require("error" in client.call("approval.txt", "preview note"), "unexpected_outcome")
+        require("error" in client.call("approval.txt", PAYLOAD), "unexpected_outcome")
         substituted = client.call("approval.txt", "different preview note")
         require(substituted["error"]["code"] == -32031 and invocation_count(self.root) == 2, "unexpected_outcome")
         self.done(upstream=2, response_code=-32031)
@@ -269,21 +272,22 @@ class Evaluation:
             require(status["consumed"] == 2 and invocation_count(self.root) == 2, "unexpected_outcome")
             self.done(upstream=2, budget_used=status["consumed"])
             self.stage = "recovery"
-            client.call("interrupt.txt", "preview note", interrupted=True)
+            client.call("interrupt.txt", PAYLOAD, interrupted=True)
             cutoff = time.monotonic() + self.budget.remaining(3)
-            while not (self.root / "interrupt.txt").exists():
+            effect = self.root / "interrupt.txt"
+            while not effect.is_file() or effect.stat().st_size != len(PAYLOAD):
                 require(client.child.poll() is None and time.monotonic() < cutoff, "deadline")
                 time.sleep(0.02)
             client.child.kill()
             client.child.wait(timeout=self.budget.remaining())
-        require((self.root / "interrupt.txt").read_text(encoding="utf-8") == "preview note", "unexpected_outcome")
+        require((self.root / "interrupt.txt").read_text(encoding="utf-8") == PAYLOAD, "unexpected_outcome")
         with gateway(self.budget, self.root) as client:
             status = self.operator("status")
             require(status["unknown"] == 1 and status["consumed"] == 3 and invocation_count(self.root) == 3,
                     "unexpected_outcome")
             self.done(upstream=3, unknown=status["unknown"], budget_used=status["consumed"])
             self.stage = "budget"
-            self.denied(client.call("second.txt", "preview note"), -32033, 3, "second.txt")
+            self.denied(client.call("second.txt", PAYLOAD), -32033, 3, "second.txt")
 
 
     def export(self, action, name):
@@ -410,3 +414,9 @@ class Evaluation:
                 pause(self.budget, "Sign in and inspect the recovered unknown execution. Press Enter to verify offline.")
                 self.done()
         self.offline()
+        if self.interactive:
+            with gateway(self.budget, self.root), workstation(self.budget, self.root) as endpoint:
+                origin, _, code = endpoint
+                print(f"Local browser only: {origin}\nOne-use code: {code}", file=sys.stderr, flush=True)
+                print(f"Local analysis files: {self.root}", file=sys.stderr, flush=True)
+                pause(self.budget, "Use Evidence, Replay and Verification with the named local files in preview-guide.md. Log out, then press Enter to finish.")

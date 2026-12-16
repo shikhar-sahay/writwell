@@ -96,6 +96,25 @@ def manifest_path(root, name):
     return root.joinpath(*parts)
 
 
+def require_manifest_tree(root, files):
+    expected = {PurePosixPath(name) for name in (*files, "MANIFEST.json")}
+    directories = {parent for file in expected for parent in file.parents}
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                relative = PurePosixPath(path.relative_to(root).as_posix())
+                info = path.lstat()
+                require(not redirected(info), "unsafe_file")
+                if stat.S_ISDIR(info.st_mode):
+                    require(relative in directories, "unexpected_package_file")
+                    pending.append(path)
+                else:
+                    require(relative in expected, "unexpected_package_file")
+
+
 def verify(root, archive, expected_commit, expected_digest, target):
     require(bool(COMMIT.fullmatch(expected_commit)), "expected_commit")
     manifest = archive_manifest(archive, expected_digest)
@@ -114,7 +133,7 @@ def verify(root, archive, expected_commit, expected_digest, target):
     files = manifest["files"]
     required = {executable, "workstation/index.html", "examples/demo.py", "examples/preview.py",
                 "examples/preview_package.py", "examples/preview_run.py", "examples/preview_state.py",
-                "examples/preview_report.py", "examples/sensitive-transfer.json", "notices/dependencies.json"}
+                "examples/preview_report.py", "examples/preview-guide.md", "examples/sensitive-transfer.json", "notices/dependencies.json"}
     require(required <= files.keys() and len(files) <= MAX_FILES
             and len({name.casefold() for name in files}) == len(files), "required_files")
     total = 0
@@ -127,6 +146,7 @@ def verify(root, archive, expected_commit, expected_digest, target):
             require(stat.S_IMODE(info.st_mode) == int(expectation["mode"], 8), "file_mode")
         with file.open("rb") as stream:
             require(digest(stream) == expectation["sha256"], "file_digest")
+    require_manifest_tree(root, files)
     return {"identity": identity, "commit": expected_commit, "archive_sha256": expected_digest, "files": len(files)}
 
 

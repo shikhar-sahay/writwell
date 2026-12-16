@@ -169,6 +169,7 @@ def build(args):
     for name, path in {
         "INSTALL.md": ROOT / "docs/release/install.md",
         "examples/demo.py": ROOT / "scripts/candidate_demo.py",
+        "examples/preview-guide.md": ROOT / "docs/release/preview/toolkit.md",
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
     }.items():
         entries[name] = (load_file(path), 0o644)
