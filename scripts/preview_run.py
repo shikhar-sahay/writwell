@@ -178,6 +178,8 @@ def workstation_login(budget, endpoint):
                 data = response.read(FRAME + 1)
                 require(len(data) <= FRAME, "invalid_output")
                 return response, json.loads(data) if data else {}
+        except TimeoutError:
+            raise
         except (OSError, http.client.HTTPException) as error:
             raise Blocked(category) from error
 

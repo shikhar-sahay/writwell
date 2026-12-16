@@ -103,6 +103,15 @@ class DiagnosticsTests(unittest.TestCase):
             state.cleanup(root, identity)
             self.assertFalse(root.exists())
 
+    def test_workstation_transport_timeout_keeps_unknown_cause(self):
+        with patch.object(preview.run.http.client, "HTTPConnection", side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError) as failure:
+                preview.run.workstation_login(preview.run.Budget(1), ("http://127.0.0.1:1", 1, "synthetic"))
+        report = synthetic_report()
+        report.check("workstation_auth", "failed", reporting.failure(failure.exception))
+        observed, = diagnostics.collect(report.data)["failures"]
+        self.assertEqual(observed, {"step": "workstation_auth", "error": "deadline", "class": "unknown-failure"})
+
     def test_committed_checkpoint_survives_partial_write(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(state, "parent", return_value=Path(directory)):
             root, identity = state.create()
