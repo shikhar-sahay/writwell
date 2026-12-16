@@ -8,16 +8,17 @@
 
 ## WW-PREVIEW-02 acceptance matrix
 
-| Area | Acceptance |
+| Area | Disposition and evidence |
 | --- | --- |
-| Baseline | Authenticated private main and 12/12 WW-PREVIEW-01 jobs verified at f99e597. Both platform fixture logs show two runs, 21 receipts, nine replay decisions, a depth-two counterexample and three calls before and after analysis. All four historical packages and their manifest digests were independently verified. |
-| Registry and trust | Preserve historical candidate identity and owner HOLD. Strict bounded registry, non-executing archive inspection and trust classification must pass on both platforms. |
-| Diagnostics and triage | Read only tracked synthetic state or a selected sanitized report. Constrain output, distinguish unknown causes and write local Markdown drafts. |
-| Stabilization | Repeated packaged Windows and Ubuntu runs, forced interruption, partial report, retained resume, interrupted cleanup and unchanged recovery assertions. |
-| Delivery | Exact final commit passes the twelve-job matrix, authenticated refs agree, and the working tree is clean. |
-| Provenance | GitHub requires eligible Enterprise Cloud access for private attestations. Repository ownership is personal and a read-only attestation lookup returned HTTP 404. No eligible signing capability was established. |
+| Baseline and historical identity | Complete and verified. Authenticated private main and 12/12 WW-PREVIEW-01 jobs verified at f99e597. All four historical archives and manifest digests were rechecked without running packaged code. |
+| Registry, archive bounds and trust | Complete and verified. Strict same-platform supersession and offline verification passed. Both hosted private archives were retrieved and verified against producer logs and external registry records. |
+| Diagnostics and triage | Complete and verified. Bounded local reports, deterministic duplicate fingerprints, secret canaries and an actual synthetic issue draft passed. |
+| Stabilization | Complete and verified. Four extracted runs per hosted platform passed with zero fixture timeouts. Release of the port and gateway lock, retained resume, partial diagnostics and guarded cleanup passed. |
+| Exact implementation delivery | Complete and verified. The [private implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/49827340997) passed all 12 required jobs for `dc5f16ef98437d2f08d112de2ab568b99ec32dca`. The documentation and evidence successor uses local checks. |
+| Signed build attestation | Blocked by unavailable signing evidence. Private signing eligibility was not established. Checksum integrity and CI recording remain separate from provenance and authenticity. |
+| Distribution | Owner decision pending. The owner authorization record remains HOLD. |
 
-Windows checkpoint 60c34e7 passed four clean extracted cycles with no fixture timeouts, preserved the three-call offline boundary, and exercised forced stop, local diagnostics, triage, retained resume and both cleanup paths. The 34 Python tests and new documentation gate passed. Exact-commit hosted validation follows delivery to private main. [Handoff](docs/engineering/handoffs/WW-PREVIEW-02.md)
+[Engineering handoff](docs/engineering/handoffs/WW-PREVIEW-02.md) records exact commands, verified artifacts, counts and commit history. [Commit-bound candidate records](docs/release/preview/ww-preview-02-verified.json) remain outside the archives they identify.
 
 ## WW-PREVIEW-01 acceptance matrix
 

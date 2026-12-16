@@ -20,4 +20,4 @@ A future publication can start from the verified candidate commit, reproduce pri
 
 ## Preview operations
 
-The [candidate registry](preview/candidates.md) separates archive verification, hosted CI evidence, signed provenance, independent rebuilds and owner authorization. [Local diagnostics](preview/diagnostics.md) and [triage](preview/triage.md) support synthetic evaluation without opening external collection.
+The [candidate registry](preview/candidates.md) separates archive verification, hosted CI evidence, signed provenance, independent rebuilds and owner authorization. [Local diagnostics](preview/diagnostics.md) and [triage](preview/triage.md) support synthetic evaluation without opening external collection. The [verified WW-PREVIEW-02 registry snapshot](preview/ww-preview-02-verified.json) records the Windows and Ubuntu engineering archives. The [handoff](../engineering/handoffs/WW-PREVIEW-02.md) records the exact successful implementation workflow. The owner decision remains HOLD.
