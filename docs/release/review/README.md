@@ -12,3 +12,5 @@ The authenticated M6 run succeeded on the expected commit with eleven jobs. Both
 | Owner decisions | [Name review](naming-review.md) · [License options](license-options.md) · [Publication options](publication-options.md) · [Decision register](owner-decisions.md) |
 | Publication preparation | [Maintenance and disclosure](maintenance-disclosure.md) · [Checklist](release-checklist.md) · [Unpublished notes](release-notes-draft.md) · [Reviewer guide](external-review-guide.md) |
 | Status | [Readiness scorecard](final-verdict.md) · [Handoff](../../engineering/handoffs/WW-RC-01.md) |
+
+The [WW-PREVIEW-01 toolkit handoff](../../engineering/handoffs/WW-PREVIEW-01.md) records engineering-package verification separately from the frozen WW-RC-01 evidence.

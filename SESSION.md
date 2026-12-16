@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-RC-02 documentation closeout and owner gate |
+| Task | WW-PREVIEW-01 synthetic preview tooling and acceptance |
 | Updated | 2026-12-16 IST |
 | Branch | main |
 
@@ -17,6 +17,12 @@ Starting checkout c176234a7c06b4884528b58ab7943cddf224eb4d, clean and synchroniz
 | Reports and privacy | Export bounded JSON and Markdown from explicit fields, test canary exclusion, and keep feedback local. |
 | Lifecycle | Verify fresh identities, runtime restart, bounded cancellation, and guarded cleanup of tracked fixtures. |
 | Platform and delivery | Exercise a clean Windows package and Ubuntu hosted packaging and browser checks, preserve baseline gates and frozen artifact identities, and keep the owner gate closed. |
+
+## WW-PREVIEW-01 implementation checkpoint
+
+Local checkpoints 8c00f07, 84fea09 and f0026c4 added the package doctor, guarded disposable workspace, allowlisted reports and real synthetic MCP runner. The first external Windows extraction passed doctor and smoke. It verified 21 anchored receipts, matched nine authorization decisions, found first divergence at receipt 3 and reproduced a two-step counterexample. The independent upstream count stayed at three during offline analysis. Local Rust formatting, Clippy, locked build, all 77 tests, CLI help/version, frozen frontend install, formatting, lint, typecheck, all six Vitest tests and frontend build passed.
+
+Final acceptance requires running the newer extracted-package loop on Windows and Ubuntu and confirming the exact hosted commit. The [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md) records commands, limits and release decision. The [owner decision record](docs/release/preview/authorization.md) remains on hold.
 
 ## WW-RC-02 documentation closeout
 

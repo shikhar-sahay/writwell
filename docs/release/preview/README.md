@@ -36,3 +36,5 @@ The release coordinator completes preparation by verifying archive identity, dem
 | [Guided evaluation](evaluate.md) | Recipient runs the approved synthetic workflow and records observations |
 | [Feedback and defect reporting](feedback.md) | Recipient submits a redacted report privately |
 | [Exit criteria and decision record](exit.md) | Owner closes, pauses or returns the candidate to engineering |
+
+For a new engineering package containing the toolkit, use the [synthetic preview toolkit](toolkit.md). WW-RC-02 frozen archives retain the evidence and procedures above. Package selection and access remain subject to the existing owner gate.

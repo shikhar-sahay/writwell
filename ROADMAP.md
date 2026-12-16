@@ -13,3 +13,5 @@
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 
 WW-RC-01 reviews the private M6 candidate and prepares owner publication decisions outside milestone development. [Review dossier](docs/release/review/README.md)
+
+WW-PREVIEW-01 adds a [packaged synthetic evaluation workflow](docs/engineering/handoffs/WW-PREVIEW-01.md). It does not open the privately gated cohort or replace the reviewed distribution candidate.

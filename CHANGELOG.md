@@ -4,6 +4,7 @@
 
 ### Added
 
+- Packaged synthetic preview doctor, guided MCP smoke and workstation tour with redacted reporting, guarded cleanup, and cross-platform extracted-package acceptance.
 - Private preview readiness assessment, owner authorization, recipient setup and evaluation, reporting and exit criteria for WW-RC-02.
 
 - Private Windows and Linux candidate build and verification, including package-based browser acceptance.

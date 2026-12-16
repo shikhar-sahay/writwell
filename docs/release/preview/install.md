@@ -53,3 +53,5 @@ Stop if the digest disagrees, the runtime reports a missing DLL or glibc symbol,
 Exit the MCP client and stop the workstation. Remove only the specific preview installation and your separately named synthetic working directory after confirming nothing is running and any approved evidence records are retained. The standalone smoke cleans up its working state itself. If an action’s outcome is uncertain, record it and check the fixture effect before the coordinator authorizes any additional action. [Canonical shutdown guidance](../install.md#shutdown-and-data)
 
 Completion requires a digest match, correct version and identity, and a passing smoke. Continue with the [guided evaluation](evaluate.md) only inside the approved scope.
+
+Engineering preview packages that include the doctor, automated smoke and browser tour have a separate [toolkit guide](toolkit.md). Follow the instructions for the exact archive selected by the owner.

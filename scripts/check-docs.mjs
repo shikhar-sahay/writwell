@@ -29,6 +29,8 @@ const required = [
   "docs/workstation.md",
   "docs/engineering/handoffs/WW-M5-01.md",
   "docs/engineering/handoffs/WW-M6-01.md",
+  "docs/engineering/handoffs/WW-PREVIEW-01.md",
+  "docs/release/preview/toolkit.md",
   "docs/engineering/m6-acceptance.md",
   "docs/security/claims.md",
   "docs/security/adversarial-evaluation.md",

@@ -149,3 +149,5 @@ The gateway derives exact resource labels from validated arguments and trusts op
 See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M5 handoff](docs/engineering/handoffs/WW-M5-01.md).
 
 Licensing and public release decisions require owner approval.
+
+Engineering packages with a bundled preview script support the [synthetic preview toolkit](docs/release/preview/toolkit.md). Private distribution and evaluator access remain subject to the owner authorization record.

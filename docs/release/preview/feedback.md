@@ -10,7 +10,11 @@ Copy into the approved private reporting system. Use the assigned participant re
 | Candidate commit and platform artifact ID | |
 | OS and architecture, VC runtime or glibc, and Python version | |
 | MCP client, protocol and browser versions | |
-| Digest match and first-run timing | |
+| Digest match, installation difficulty and setup time | |
+| Clarity of prerequisites, setup, gateway configuration and instructions | |
+| Workstation usability, approval workflow and performance observations | |
+| Evidence verification, replay and bounded verification comprehension | |
+| Suggested improvement or follow-up | |
 | Evaluation step and expected result | |
 | Actual result, reproducibility and first occurrence | |
 | Minimal numbered reproduction steps using the packaged fixture | |
