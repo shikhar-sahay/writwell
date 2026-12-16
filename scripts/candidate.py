@@ -172,6 +172,8 @@ def build(args):
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
     }.items():
         entries[name] = (load_file(path), 0o644)
+    for name in ("preview.py", "preview_package.py", "preview_report.py", "preview_state.py", "preview_run.py"):
+        entries[f"examples/{name}"] = (load_file(ROOT / "scripts" / name), 0o644)
     notices(entries, triple)
     identity = f"writwell-{version}-{commit[:12]}-{os_name}-x86_64"
     entries["BUILD.txt"] = (

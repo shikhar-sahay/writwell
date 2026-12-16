@@ -32,8 +32,13 @@ session:
 """
 
 
-def fixture():
-    for line in sys.stdin.buffer:
+def fixture(preview=False):
+    permitted = {"allowed.txt", "denied.txt", "approval.txt", "second.txt"}
+    if preview:
+        permitted |= {"interrupt.txt", "export.txt"}
+    for line in iter(lambda: sys.stdin.buffer.readline(8193), b""):
+        if len(line) > 8192:
+            raise ValueError("fixture frame limit")
         request = json.loads(line)
         method = request["method"]
         if method == "server/discover":
@@ -44,12 +49,16 @@ def fixture():
                       "cacheScope": "private", "ttlMs": 0}
         elif method == "tools/call":
             args = request["params"]["arguments"]
-            if args["path"] not in {"allowed.txt", "denied.txt", "approval.txt", "second.txt"}:
+            if args["path"] not in permitted:
                 raise ValueError("resource outside candidate fixture")
             with Path("invocations.jsonl").open("a", encoding="utf-8") as log:
                 log.write(json.dumps({"path": args["path"]}) + "\n")
             with Path(args["path"]).open("x", encoding="utf-8") as output:
                 output.write(args["value"])
+            if preview and args["path"] == "interrupt.txt":
+                # Disconnection releases this fixture after an observed synthetic effect.
+                sys.stdin.buffer.read(1)
+                return
             result = {"content": [{"type": "text", "text": f"wrote {args['path']}"}]}
         else:
             raise ValueError("unsupported fixture request")
@@ -69,13 +78,21 @@ def run(root, *args, expected=0):
     return command.stdout
 
 
-def provision(root):
+def provision(root, *, preview=False, command=run):
     root.mkdir(parents=True, exist_ok=False)
-    (root / "demo.yaml").write_text(CONTRACT, encoding="utf-8")
+    contract = CONTRACT
+    if preview:
+        contract = contract.replace(
+            "denials:",
+            "  - {server: fixture, tool: write_file, action: write, resource: interrupt.txt}\n"
+            "  - {server: fixture, tool: write_file, action: export, resource: export.txt}\n"
+            "denials:",
+        ) + "information_flow:\n  destinations:\n    public-drop: public\n"
+    (root / "demo.yaml").write_text(contract, encoding="utf-8")
     config = {
         "version": "writwell.gateway/v1alpha1", "contract": "demo.yaml", "session_id": "candidate",
         "upstreams": [{"id": "fixture", "executable": str(Path(sys.executable).absolute()),
-                       "args": [str(Path(__file__).resolve()), "--fixture"], "working_directory": str(root),
+                       "args": [str(Path(__file__).resolve()), "--preview-fixture" if preview else "--fixture"], "working_directory": str(root),
                        "inherit_environment": ["SystemRoot"] if sys.platform == "win32" else []}],
         "bindings": [{"name": "write_note", "server": "fixture", "tool": "write_file", "action": "write",
                       "resource_argument": "path", "fingerprint": "0" * 64,
@@ -89,15 +106,21 @@ def provision(root):
                      "durability": "wal_full", "recovery": "mark_unknown"},
         "logging": "off",
     }
+    if preview:
+        config["bindings"].append({
+            **config["bindings"][0], "name": "export_note", "action": "export",
+            "flow": {"kind": "transfer", "classification": "public", "destination": "public-drop"},
+        })
     config_path = root / "gateway.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    run(root, "gateway", "validate", "--config", config_path)
-    observed = json.loads(run(root, "gateway", "inspect", "--config", config_path))
+    command(root, "gateway", "validate", "--config", config_path)
+    observed = json.loads(command(root, "gateway", "inspect", "--config", config_path))
     assert len(observed["tools"]) == 1 and observed["tools"][0]["tool"] == "write_file"
-    config["bindings"][0]["fingerprint"] = observed["tools"][0]["fingerprint"]
+    for binding in config["bindings"]:
+        binding["fingerprint"] = observed["tools"][0]["fingerprint"]
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    run(root, "storage", "init", "--config", config_path, "--capture-replay")
-    run(root, "operator", "--config", config_path, "init")
+    command(root, "storage", "init", "--config", config_path, "--capture-replay")
+    command(root, "operator", "--config", config_path, "init")
     return config_path
 
 
@@ -181,11 +204,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--fixture", action="store_true", help=argparse.SUPPRESS)
+    mode.add_argument("--preview-fixture", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--setup", type=Path, metavar="NEW_DEMO_DIRECTORY")
     mode.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
-    if args.fixture:
-        fixture()
+    if args.fixture or args.preview_fixture:
+        fixture(args.preview_fixture)
     elif args.setup:
         print(provision(args.setup.resolve()))
     else:
