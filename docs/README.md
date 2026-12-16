@@ -7,6 +7,7 @@
 - [Readiness](release/readiness.md) tracks technical and owner decisions.
 - [WW-RC-01 release assurance](release/review/README.md) records review evidence, findings and publication decision support.
 - [Candidate registry](release/preview/candidates.md), [local diagnostics](release/preview/diagnostics.md) and [local triage](release/preview/triage.md).
+- [Evaluator guide and owner launch decision](release/preview/README.md) for the proposed technical rehearsal.
 - [Synthetic preview toolkit](release/preview/toolkit.md) for a verified engineering package.
 - [WW-RC-02 private preview](release/preview/README.md) provides the owner gate, recipient materials and observed validation.
 - [MCP compatibility](compatibility/mcp-matrix.md) records tested implementations.

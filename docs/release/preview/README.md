@@ -1,4 +1,8 @@
-# WW-RC-02 private preview readiness
+# Private preview documentation
+
+The proposed next cohort is on hold. Start with the [owner launch decision](launch-decision.md), the [prospective distribution runbook](distribution-runbook.md) and the [evaluator start](evaluator-start.md). Use the [session guide](evaluator-session.md), [expected-results reference](expected-results.md), [support playbook](support-playbook.md), [friction register](friction-register.md), and [local feedback form](feedback.md) together.
+
+## Historical WW-RC-02 readiness
 
 **Purpose** Determine whether a named recipient can evaluate the reviewed candidate on an approved machine with synthetic data.
 
@@ -39,4 +43,4 @@ The release coordinator completes preparation by verifying archive identity, dem
 
 For a new engineering package containing the toolkit, use the [synthetic preview toolkit](toolkit.md). WW-RC-02 frozen archives retain the evidence and procedures above. Package selection and access remain subject to the existing owner gate.
 
-Internal operators can select an engineering package with the [candidate registry](candidates.md) and use [local diagnostics](diagnostics.md) and [local triage](triage.md). The frozen candidate and owner HOLD remain the reference for any future cohort decision.
+Internal operators can select an engineering package with the [candidate registry](candidates.md) and use [local diagnostics](diagnostics.md) and [local triage](triage.md). The frozen candidate record and owner HOLD remain in the release history. The proposed candidate is identified separately in the launch decision.

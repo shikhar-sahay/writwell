@@ -15,3 +15,5 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-PREVIEW-01 synthetic preview toolkit](WW-PREVIEW-01.md)
 
 - [WW-PREVIEW-02 candidate trust and local preview operations](WW-PREVIEW-02.md)
+
+- [WW-PREVIEW-03 evaluator rehearsal and owner launch decision](WW-PREVIEW-03.md)

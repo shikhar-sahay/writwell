@@ -1,4 +1,6 @@
-# Recipient installation and verification
+# Frozen WW-RC-02 installation and verification
+
+This page preserves the legacy demo for the frozen review. For the proposed WW-PREVIEW-02 engineering candidate, use the [evaluator start guide](evaluator-start.md).
 
 **Purpose** Install the exact candidate on the approved host and verify its first run without a source checkout. The participant records platform, architecture, digest match and smoke result. The coordinator handles discrepancies through the approved private channel.
 

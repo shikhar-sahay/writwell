@@ -2,9 +2,21 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-PREVIEW-02 preview operations and artifact trust |
-| Updated | 2026-12-16 IST |
+| Task | WW-PREVIEW-03 evaluator rehearsal and owner launch decision |
+| Updated | 2026-12-17 IST |
 | Branch | main |
+
+## WW-PREVIEW-03 acceptance matrix
+
+| Area | Status and evidence |
+| --- | --- |
+| Reference identity | Both engineering archives verified against the previous authenticated CI run, digests and registry. Owner gate stays closed. |
+| Clean evaluator journey | Windows exact archive passed literal current guide, packaged diagnostics and local triage. Both corrected packages will run the literal guide in the required existing candidate matrix. |
+| Workstation and safety | Windows reference passed both packaged Chromium cases, but a separate real tour exposed Chromium-blocked loopback port 4045. A bounded auto-port correction now selects from the dynamic/private range. Final exact candidate and CI verification pending. |
+| Materials and decisions | Start, session, results, support, feedback, decision, runbook and friction register are linked from the preview index. |
+| Distribution | HOLD, with exact authorization fields unchanged. |
+
+[Rehearsal handoff](docs/engineering/handoffs/WW-PREVIEW-03.md) · [Owner decision](docs/release/preview/launch-decision.md)
 
 ## WW-PREVIEW-02 acceptance matrix
 

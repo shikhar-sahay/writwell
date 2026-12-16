@@ -1,4 +1,6 @@
-# Guided evaluation
+# Frozen candidate guided evaluation
+
+For the proposed WW-PREVIEW-02 package, use the [bundled evaluator session](evaluator-session.md). The instructions below preserve the WW-RC-02 manual exercise.
 
 **Purpose** Reproduce observable authorization and evidence behavior with the packaged fixture in a disposable directory. An approved participant carries out the steps, and the coordinator reviews counts and comprehension. The packaged smoke supplies a standalone reference result. The packaged browser and [recovery tests](../../specifications/execution-recovery.md) supply the deliberate interruption evidence.
 

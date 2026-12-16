@@ -1,0 +1,20 @@
+# Private preview support playbook
+
+This procedure is for a future authorized coordinator and security escalation owner. Their named private routes must be recorded before evaluation begins. Rehearsals keep issues local. For any stop condition in the [distribution runbook](distribution-runbook.md), pause requests and use the security escalation route. Preserve the minimum relevant synthetic evidence under agreed retention.
+
+| Signal | Decision and local action |
+| --- | --- |
+| File missing or wrong suffix | Confirm the platform-specific inner archive name. A hosting wrapper and the inner archive have different hashes. Confirm the delivery channel and folder before retry. |
+| Checksum, manifest or source mismatch | Stop before opening bundled scripts. Compare the independent digest, source, platform and registry. The coordinator checks the approved copy. Resume only after a new clean verification. |
+| Unsupported host or native prerequisite | Run doctor on a supported Windows x86-64 or Ubuntu 24.04 x86-64 host. Check Python launcher version, Windows VC v14 x64 and UCRT, or Ubuntu glibc and libgcc. Resolve the prerequisite via approved software sources. Preserve the first redacted failure. |
+| Workstation address or port problem | Use the freshly printed numeric IPv4 loopback address. The fixture chooses an ephemeral port. Close the prior tour or browser tab and confirm its owned process exited. Keep unrelated processes and the system firewall configuration intact. |
+| Code or session rejected | Use the code paired with the current printed address. Restart the synthetic tour after expiry and when it is safe to run a new fixture. Treat timeouts as unknown causes until investigated. |
+| MCP discovery or handshake fails | Confirm the extracted executable and bundled fixture are in use and the client uses MCP 2026-07-28 stdio tools. Run doctor first. Use a fresh fixture if required. Keep the pin, input schema and policy intact. |
+| Approval absent, expired or different | Verify the pending record's session, tool, resource and request. A different commitment needs its own decision. Avoid approving an unexpected request or repeatedly submitting an expired challenge. Compare the independent effect count. |
+| Gateway stopped or an outcome is unknown | Stop submissions. Compare the ledger and fixture files independently. Record uncertainty, available effects and charged budget. Offline resume can analyze retained evidence. A changed or repeated operation requires a fresh evaluation decision. |
+| Evidence key, signature or checkpoint verification fails | Stop use of the affected evidence as a trust basis. Compare separately retained key and checkpoint with the chosen bundle. Expected negative fixture checks should reject the wrong key, altered signature and incomplete checkpoint coverage. Escalate an unexplained mismatch or unexpected validation. |
+| Replay mismatches or lacks inputs | Check the selected mode, trusted bundle, exact baseline policy and signed trace availability. Commitments-only capture lacks replay context. Assumptions and alternative policy belong in the hypothetical interpretation. |
+| Verification inconclusive | Record the declared model, result and limiting bound. Use a separately labelled deeper synthetic run if authorized. Keep the original result and avoid treating the limited result as a guarantee. |
+| Cleanup reports busy, missing or unsafe workspace | Close owned processes and confirm the exact printed workspace and the interactive confirmation. A retained workspace and other paths have separate cleanup steps. Keep unrelated files intact. Preserve the local issue if the tracked path cannot be verified. |
+
+For an ordinary reproducible issue, collect a bounded [diagnostic](diagnostics.md), prepare a local [triage draft](triage.md) if helpful, and use the [feedback template](feedback.md). Retain raw logs, one-use codes, auth cookies, private signing keys, SQLite files and complete traces locally. The authorized coordinator records the step, severity, impact, unknowns, next action and whether the evaluation is paused. [Exit criteria](exit.md)

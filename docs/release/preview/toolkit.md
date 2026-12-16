@@ -2,6 +2,8 @@
 
 This guide applies to an engineering package that contains `examples/preview.py`. The original WW-RC-02 archives have their own installation instructions and frozen identities. Use the engineering package only for local synthetic testing until the owner authorizes a specific package and cohort.
 
+For the proposed WW-PREVIEW-02 cohort, obtain the separate evaluator start guide and independently staged verification files from the authorized coordinator. The commands below also support installation of a known engineering archive after its identity is verified.
+
 ## Verify and run
 
 Use Windows x86-64 with the Microsoft Visual C++ v14 x64 runtime, or Ubuntu 24.04 x86-64 with glibc 2.39 and libgcc. Install Python 3.13 or later using a trusted local source. A browser is needed for the guided workstation tour. The automated workflow requires no npm packages, accounts, credentials, paid services or external MCP tools. The fixture uses MCP 2026-07-28 over stdio.

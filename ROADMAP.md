@@ -17,3 +17,5 @@ WW-RC-01 reviews the private M6 candidate and prepares owner publication decisio
 WW-PREVIEW-01 adds a [packaged synthetic evaluation workflow](docs/engineering/handoffs/WW-PREVIEW-01.md). It does not open the privately gated cohort or replace the reviewed distribution candidate.
 
 WW-PREVIEW-02 adds [candidate trust and local preview operations](docs/engineering/handoffs/WW-PREVIEW-02.md) with private delivery verified on both supported platforms and the owner gate on hold.
+
+WW-PREVIEW-03 rehearses the exact [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepares the first cohort decision. Distribution remains owner-controlled.

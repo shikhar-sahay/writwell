@@ -39,3 +39,5 @@ The private repository’s existing credentials did not establish GitHub Enterpr
 The verifier bounds compressed input and expanded inventory to 128 MiB each, entries to 1,024, the ZIP directory and JSON inputs independently, and JSON nesting to 32. It accepts the builder’s regular-file ZIP and USTAR forms. Its checks reject ambiguous paths, unsafe entry types, manifest disagreement and missing notice files. Notice presence is a package check. Legal clearance for distribution remains an owner decision.
 
 A comparison shows all file differences, archive and manifest digests, raw executable SHA-256, workstation equality, build metadata fields and observed Windows PE COFF timestamps. A timestamp difference does not explain all native byte differences. Build identity includes the source commit, while the archive digest distinguishes builds of that source. No native differences are normalized by the comparison.
+
+The [evaluator start guide](evaluator-start.md) selects the proposed engineering records and shows verification with staged trusted files and no developer checkout. Consult the [owner decision](launch-decision.md) before any external use.

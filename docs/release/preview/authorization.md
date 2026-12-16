@@ -1,4 +1,6 @@
-# Owner decision for the WW-RC-02 private preview
+# Owner decision for the private preview
+
+The [WW-PREVIEW-03 decision package](launch-decision.md) identifies the proposed WW-PREVIEW-03 engineering candidate and its verification evidence. The frozen WW-RC-02 reference below identifies the earlier review. Use this form to record the selected per-platform archive digests and all separate authorizations.
 
 **Current decision is HOLD.** External access and feedback collection require the owner’s explicit authorization. Complete a copy of this form in the approved private system. Keep names, contact details and acknowledgements out of Git.
 

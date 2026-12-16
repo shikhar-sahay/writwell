@@ -153,3 +153,5 @@ Licensing and public release decisions require owner approval.
 Engineering packages with a bundled preview script support the [synthetic preview toolkit](docs/release/preview/toolkit.md). Private distribution and evaluator access remain subject to the owner authorization record.
 
 Release operators can use the [private candidate registry](docs/release/preview/candidates.md) for offline archive verification and the [local diagnostic workflow](docs/release/preview/diagnostics.md) for synthetic failures.
+
+The [private preview evaluator guide](docs/release/preview/evaluator-start.md) documents a synthetic-only rehearsal. External delivery is controlled by the [owner decision process](docs/release/preview/launch-decision.md).
