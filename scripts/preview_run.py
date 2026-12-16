@@ -189,10 +189,12 @@ def workstation_login(budget, endpoint):
     require(response.status == 200 and bool(authority["csrf"]), "unexpected_outcome")
     response, _ = call("auth_session", "GET", "/sessions", headers={"Cookie": header})
     require(response.status == 200, "unexpected_outcome")
-    response, _ = call("auth_logout", "POST", "/auth/logout", "{}", {"Cookie": header,
-                       "X-Writwell-CSRF": authority["csrf"], "Origin": origin, "Content-Type": "application/json"})
-    require(response.status in {200, 204}, "unexpected_outcome")
-    response, _ = call("auth_logout", "GET", "/auth", headers={"Cookie": header})
+    # Logout does not read a request body. Avoid writing a payload as the server closes.
+    response, _ = call("auth_logout", "POST", "/auth/logout", headers={
+        "Cookie": header, "X-Writwell-CSRF": authority["csrf"], "Origin": origin,
+    })
+    require(response.status == 204, "unexpected_outcome")
+    response, _ = call("auth_revocation", "GET", "/auth", headers={"Cookie": header})
     require(response.status == 401, "unexpected_outcome")
 
 

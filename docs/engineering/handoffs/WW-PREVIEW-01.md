@@ -46,3 +46,45 @@ The first hosted Ubuntu package passed native extraction and the original smoke,
 - The private Quality gates workflow retains all Rust, browser, MCP, packaging, frontend and documentation gates and applies the new extracted-package test on both producer platforms. Use the exact engineering commit and independently verify archive hashes at any future handoff.
 
 The owner must still approve the intended artifact, recipients, exact scope, redistribution and naming terms, checksum and delivery paths, provenance limitation, contacts, dates, retention and redacted feedback terms before any external use.
+
+## Acceptance evidence
+
+The authenticated [implementation workflow](https://github.com/shikhar-sahay/writwell/actions/runs/49723716444) tested `401d01af778ffb48d5a155af735c62aece44a83d`. The Ubuntu 24.04 package job passed clean extraction, two smoke runs, offline resume, closed-input interruption, forced-exit port release, Chromium, 20 defensive test entries and independent Python MCP interoperability. The Ubuntu execution evidence is hosted. The private wrapper and inner archive were downloaded on Windows and independently verified without executing the Ubuntu binary. The local Windows runs used a Python-verified extraction and PowerShell `Expand-Archive` into a Unicode path. The standalone operator browser tour passed with actual browser approval, unknown recovery, evidence, replay, counterexample reproduction and sign-out. The two packaged Chromium tests are also part of the hosted matrix.
+
+| Engineering checkpoint package | SHA-256 |
+| --- | --- |
+| Locally built Windows ZIP, `401d01a` | `38292cd04b3674e322577171b3b0f6968b6d48c8d61db382a503d9c9437f7e26` |
+| Hosted Ubuntu tar.gz, `401d01a`, private artifact 16965562441 | `f2842bac0c4f7798a34b6ee31ba3fe8f8947405dc6dd44421b1530d5be3fd78c` |
+
+The recorded Ubuntu results agreed with the Windows checkpoint in the table above, including 21 anchored receipts, nine replay comparisons, first divergence at 3 and upstream counts 3 to 3. Both platforms ran two disposable smoke iterations with independent signing identities and checked redaction, cleanup and interruption. A separately retained Windows report was generated with ordinary automatic cleanup. Opening the tour's temporary diagnostic stream as a pipe requires correct terminal encoding if scripting around its Unicode paths. The reports use portable JSON.
+
+An initial local defensive run under competing Windows test processes failed 4 of its 20 test entries. The quiet serial rerun passed all 20, followed by 24 of 24 real MCP subprocess cases, with zero skipped. Initial exploratory browser driver attempts used ambiguous or incorrect test selectors. The corrected driver exercised the same product workflow successfully without changing the UI. Local Windows Rust verification recorded 77 passed and zero ignored, frontend recorded six passed, and Python recorded 14 passed.
+
+```text
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo build --locked --workspace
+cargo test --locked --workspace --all-features
+cargo run -p writwell-cli --locked -- --help
+cargo run -p writwell-cli --locked -- --version
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend format:check
+pnpm --dir frontend lint
+pnpm --dir frontend typecheck
+pnpm --dir frontend test
+pnpm --dir frontend build
+pnpm --dir integration/mcp install --frozen-lockfile
+node --test --test-concurrency=1 integration/mcp/demo.test.mjs
+node --test --test-concurrency=1 integration/mcp/adversarial.test.mjs
+pnpm --dir integration/mcp test:browser
+python -m unittest discover -s scripts -p 'test_*.py'
+python scripts/candidate.py build --output <private-local-output>
+python scripts/candidate.py verify <archive> --commit <full-commit> --sha256 <trusted-digest> --extract <fresh-directory>
+python scripts/test_packaged_preview.py <install> <archive> <full-commit> <trusted-digest>
+node scripts/check-docs.mjs
+git diff c176234..HEAD --check
+```
+
+Hosted advisory, crash-checkpoint build, source MCP, source browser, packaged browser, and independent MCP checks are defined by the [pinned workflow](../../../.github/workflows/ci.yml). For a later documentation revision, use the [private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain) and match the exact delivered commit. Package hashes are per build and source commit.
+
+The first Windows package passed in the [first hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/49722505764), where Ubuntu failed the new authentication check. The second run passed Ubuntu and the Windows standalone gates, then reported a Windows I/O failure during scripted logout. The native logout route does not consume a body. The preview uses a bodyless POST and requires the real 204 response, then checks that the revoked cookie receives 401 on a fresh connection. No authentication assertion or server control was weakened. Locate the final run by its exact commit in the private workflow history.

@@ -35,7 +35,7 @@ CATEGORIES = {
     "unsafe_workspace", "workspace_permissions", "replaced_workspace", "workspace_marker",
     "workspace_lock", "workspace_busy", "workspace_limit", "unsafe_workspace_entry",
     "interrupt", "configuration", "doctor_required", "loopback", "approval_required",
-    "auth_bootstrap", "auth_session", "auth_logout",
+    "auth_bootstrap", "auth_session", "auth_logout", "auth_revocation",
 }
 HINTS = {
     "platform": "Use a supported Windows or Ubuntu 24.04 package.",
