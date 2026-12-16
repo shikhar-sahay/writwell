@@ -6,6 +6,18 @@
 | Updated | 2026-12-16 IST |
 | Branch | main |
 
+## WW-PREVIEW-01 acceptance matrix
+
+Starting checkout c176234a7c06b4884528b58ab7943cddf224eb4d, clean and synchronized with authenticated private main. Rust 1.100.1, Python 3.13.5, Node 22.17.0 and pnpm 10.12.4 available. WW-RC-02 authorization remains on hold.
+
+| Area | Acceptance |
+| --- | --- |
+| Package and doctor | Bind the extracted package to a verified archive and expected commit, check prerequisites, and diagnose unsupported or blocked states. |
+| Synthetic workflow | Run the shipped fixture through real MCP policy, operator approval, durable recovery, evidence verification, replay and bounded analysis. |
+| Reports and privacy | Export bounded JSON and Markdown from explicit fields, test canary exclusion, and keep feedback local. |
+| Lifecycle | Verify fresh identities, runtime restart, bounded cancellation, and guarded cleanup of tracked fixtures. |
+| Platform and delivery | Exercise a clean Windows package and Ubuntu hosted packaging and browser checks, preserve baseline gates and frozen artifact identities, and keep the owner gate closed. |
+
 ## WW-RC-02 documentation closeout
 
 The reviewed binary source is frozen at "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9" using private CI run 49557027452. The documentation preparation commit and closeout successor carry the preview materials. The closeout uses GitHub's skip directive because the push workflow also builds and uploads new candidates. Local documentation validation and archive verification cover this delivery. The owner form defaults to Not authorized. No evaluator contact or distribution occurred, and the synthetic-only cohort is on hold. [Closeout handoff](docs/engineering/handoffs/WW-RC-02.md#ww-rc-02-documentation-closeout) · [Owner decision](docs/release/preview/authorization.md)
