@@ -14,7 +14,7 @@ import preview_report as reporting
 import preview_state as state
 
 
-CANARY = "Synthetic-auth-cookie /Users/evaluator/☃ OPAQUE-DIAGNOSTIC-CANARY"
+CANARY = "Synthetic-auth-cookie /Users/evaluator/â˜ƒ OPAQUE-DIAGNOSTIC-CANARY"
 
 
 def synthetic_report():
@@ -78,6 +78,30 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertEqual(out.getvalue(), "")
                 self.assertNotIn(str(path), err.getvalue())
                 self.assertNotIn("secret", err.getvalue())
+
+    def test_interrupted_cleanup_preserves_tracking_for_retry(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(state, "parent", return_value=Path(directory)):
+            root, identity = state.create()
+            first, second = root / "first", root / "second"
+            first.touch()
+            second.touch()
+            unlink = Path.unlink
+            removed = []
+
+            def interrupt(path, *args, **kwargs):
+                if path in {first, second}:
+                    if removed:
+                        raise KeyboardInterrupt
+                    removed.append(path)
+                return unlink(path, *args, **kwargs)
+
+            with patch.object(Path, "unlink", interrupt), self.assertRaises(KeyboardInterrupt):
+                state.cleanup(root, identity)
+            self.assertEqual(len(removed), 1)
+            self.assertTrue((root / state.MARKER).is_file())
+            self.assertTrue((root / state.LOCK).is_file())
+            state.cleanup(root, identity)
+            self.assertFalse(root.exists())
 
     def test_committed_checkpoint_survives_partial_write(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(state, "parent", return_value=Path(directory)):

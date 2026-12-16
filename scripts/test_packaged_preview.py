@@ -66,7 +66,7 @@ def test_supervisor_exit(command, cwd, environment):
         time.sleep(0.05)
 
 
-def accept(install, archive, commit, digest):
+def accept(install, archive, commit, digest, runs=4):
     with tempfile.TemporaryDirectory(prefix="writwell packaged acceptance ") as directory:
         root = Path(directory)
         scratch = root / "temporary state"
@@ -77,6 +77,19 @@ def accept(install, archive, commit, digest):
         private_values = (str(root), str(install), str(Path.home()), PAYLOAD)
         smoke = []
 
+        def reject_private(content):
+            string = content.decode("utf-8")
+            for private in private_values:
+                assert private not in string
+                assert json.dumps(private)[1:-1] not in string
+
+        def local_command(*arguments):
+            result = subprocess.run([*command, *arguments], stdin=subprocess.DEVNULL, capture_output=True,
+                                    cwd=root, env=environment, timeout=20, check=False)
+            assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+            reject_private(result.stdout)
+            return result.stdout
+
         def invoke(action, ordinal, expected=0, extra=(), closed=False):
             output = root / f"report-{ordinal}"
             result = subprocess.run([*command, action, *common, "--report-dir", output, *extra],
@@ -86,9 +99,7 @@ def accept(install, archive, commit, digest):
             assert result.returncode == expected, stdout
             assert json.loads((output / "report.json").read_bytes()) == stdout
             for content in (result.stdout, (output / "report.json").read_bytes(), (output / "report.md").read_bytes()):
-                for private in private_values:
-                    assert private not in content.decode("utf-8")
-                    assert json.dumps(private)[1:-1] not in content.decode("utf-8")
+                reject_private(content)
             return stdout, result.stderr
 
         setup, diagnostics = invoke("setup", "setup")
@@ -96,13 +107,13 @@ def accept(install, archive, commit, digest):
         run_name = diagnostics.decode("utf-8", errors="replace").strip().replace("\\", "/").rsplit("/", 1)[-1]
         assert state.NAME.fullmatch(run_name)
         setup_root = scratch / run_name
-        assert (setup_root / "runtime résumé/private/state.sqlite").is_file()
+        assert (setup_root / "runtime rÃ©sumÃ©/private/state.sqlite").is_file()
         refusal = subprocess.run([*command, "cleanup", run_name], cwd=root, env=environment,
                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=12, check=False)
         assert refusal.returncode == 1 and setup_root.is_dir()
         assert not list(setup_root.rglob("invocations.jsonl"))
 
-        for number in (1, 2):
+        for number in range(1, runs + 1):
             report, stderr = invoke("smoke", number, extra=("--keep",) if number == 1 else ())
             checks = {row["name"]: row["observed"] if "observed" in row else {} for row in report["checks"]
                       if row["status"] == "pass"}
@@ -113,7 +124,7 @@ def accept(install, archive, commit, digest):
             if number == 1:
                 retained = stderr.decode("utf-8", errors="replace").strip().replace("\\", "/").rsplit("/", 1)[-1]
                 assert state.NAME.fullmatch(retained)
-                raw = (scratch / retained / "runtime résumé/allowed.txt").read_text(encoding="utf-8")
+                raw = (scratch / retained / "runtime rÃ©sumÃ©/allowed.txt").read_text(encoding="utf-8")
                 assert raw == PAYLOAD
                 resumed, _ = invoke("resume", "resume", extra=(retained,))
                 assert resumed["state"] == "pass"
@@ -123,8 +134,8 @@ def accept(install, archive, commit, digest):
                 assert report["cleanup"] == "removed" and not stderr
             smoke.append(report)
 
-        assert smoke[0]["signer_fingerprint"] != smoke[1]["signer_fingerprint"]
-        assert smoke[0]["checks"] == smoke[1]["checks"]
+        assert len({report["signer_fingerprint"] for report in smoke}) == runs
+        assert all(report["checks"] == smoke[0]["checks"] for report in smoke)
         interrupted, stderr = invoke("tour", "interrupted", expected=1, closed=True)
         assert interrupted["state"] == "interrupted" and interrupted["cleanup"] == "removed", interrupted
         # The interactive stream carries a local pairing code. The shareable reports and stdout above exclude it.
@@ -133,10 +144,44 @@ def accept(install, archive, commit, digest):
         for output in (root / "report-interrupted").iterdir():
             assert code[1] not in output.read_bytes()
         assert {path.name for path in scratch.iterdir()} == {run_name, retained}
-        test_supervisor_exit([*command, "tour", *common], root, environment)
-        print(json.dumps({"smoke_iterations": len(smoke), "setup": "pass", "retained_resume": "pass",
-                          "interrupted": interrupted["state"], "supervisor_exit": "port_released",
-                          "redaction": "pass", "checks": smoke[1]["checks"]}))
+        collected = root / "collected"
+        local_command("diagnose", "--report", root / "report-interrupted/report.json", "--output", collected)
+        diagnostic = json.loads((collected / "diagnostics.json").read_bytes())
+        assert diagnostic["failures"][0]["error"] == "interrupt"
+        draft = root / "issue-draft.md"
+        local_command("triage", "--diagnostic", collected / "diagnostics.json", "--output", draft)
+        for output in (collected / "diagnostics.json", collected / "diagnostics.md", draft):
+            reject_private(output.read_bytes())
+            assert code[1] not in output.read_bytes()
+        assert b"Duplicate fingerprint" in draft.read_bytes()
+
+        test_supervisor_exit([*command, "tour", *common, "--keep"], root, environment)
+        stopped, = [path for path in scratch.iterdir() if path.name not in {run_name, retained}]
+        assert state.NAME.fullmatch(stopped.name)
+        recovered = json.loads(local_command("diagnose", "--run", stopped.name))
+        assert recovered["report"]["state"] == "running"
+        assert recovered["report"]["active_step"] == "workstation_auth"
+        assert recovered["process_status"] == "idle"
+        runtime = stopped / "runtime résumé"
+        assert not (runtime / "invocations.jsonl").exists()
+        # The workstation port and the durable gateway owner are independent
+        # observations about the parent-death path.
+        owner, = runtime.rglob(".writwell-owner")
+        deadline = time.monotonic() + 8
+        while True:
+            try:
+                with state.lock_file(owner):
+                    break
+            except state.Blocked as error:
+                if error.args != ("workspace_busy",) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+
+        print(json.dumps({"smoke_iterations": len(smoke), "failures": 0, "fixture_timeouts": 0,
+                          "setup": "pass", "retained_resume": "pass", "diagnostics": "pass", "triage": "pass",
+                          "interrupted": interrupted["state"], "partial_diagnostic": "pass",
+                          "supervisor_exit": "port_released", "gateway_owner": "released",
+                          "disposable_cleanup": "pass", "redaction": "pass", "checks": smoke[-1]["checks"]}))
 
 
 if __name__ == "__main__":
@@ -145,5 +190,6 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=lambda value: Path(value).resolve())
     parser.add_argument("commit")
     parser.add_argument("digest")
+    parser.add_argument("--runs", type=int, choices=range(2, 7), default=4)
     args = parser.parse_args()
-    accept(args.install, args.archive, args.commit, args.digest)
+    accept(args.install, args.archive, args.commit, args.digest, args.runs)
