@@ -2,9 +2,20 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-PREVIEW-01 synthetic preview tooling and acceptance |
+| Task | WW-PREVIEW-02 preview operations and artifact trust |
 | Updated | 2026-12-16 IST |
 | Branch | main |
+
+## WW-PREVIEW-02 acceptance matrix
+
+| Area | Acceptance |
+| --- | --- |
+| Baseline | Authenticated private main and 12/12 WW-PREVIEW-01 jobs verified at f99e597. Both platform fixture logs show two runs, 21 receipts, nine replay decisions, a depth-two counterexample and three calls before and after analysis. All four historical packages and their manifest digests were independently verified. |
+| Registry and trust | Preserve historical candidate identity and owner HOLD. Strict bounded registry, non-executing archive inspection and trust classification must pass on both platforms. |
+| Diagnostics and triage | Read only tracked synthetic state or a selected sanitized report. Constrain output, distinguish unknown causes and write local Markdown drafts. |
+| Stabilization | Repeated packaged Windows and Ubuntu runs, forced interruption, partial report, retained resume, interrupted cleanup and unchanged recovery assertions. |
+| Delivery | Exact final commit passes the twelve-job matrix, authenticated refs agree, and the working tree is clean. |
+| Provenance | GitHub requires eligible Enterprise Cloud access for private attestations. Repository ownership is personal and a read-only attestation lookup returned HTTP 404. No eligible signing capability was established. |
 
 ## WW-PREVIEW-01 acceptance matrix
 
