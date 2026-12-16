@@ -10,7 +10,7 @@
 
 ## Verify the inner package before extraction
 
-The coordinator provides authorized access and confirms the expected digest separately through the agreed trusted channel. Use that trusted confirmation as well as the table. A checksum provided alongside an untrusted download gives no origin assurance. The GitHub download is a wrapper. Extract the **inner archive file** and adjacent checksum from it. The table contains the expected **inner archive** digests. The signed-build provenance gap is covered by the owner’s decision record.
+The coordinator provides authorized access and confirms the expected digest separately through the agreed trusted channel. Use that trusted confirmation as well as the table. A checksum provided alongside an untrusted download gives no origin assurance. The GitHub download is a wrapper. Extract the **inner archive file** and adjacent checksum from it. The table contains the expected **inner archive** digests for binary source commit `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`. Later documentation revisions use this same candidate. A replacement binary requires a fresh verification cycle. The signed-build provenance gap is covered by the owner’s decision record.
 
 | Artifact from [run 49557027452](https://github.com/shikhar-sahay/writwell/actions/runs/49557027452) | Inner archive and SHA-256 |
 | --- | --- |

@@ -10,4 +10,4 @@
 | P2 | WW-M5-01 Operator control plane and workstation | WW-M4-01 | Complete | Test authenticated status and approval workflows against persisted runtime state. |
 | P2 | WW-M6-01 Interoperability and release readiness | WW-M5-01 | Private candidate delivered | Record package/transport compatibility and reproducible defensive validation and benchmark results. Prepare owner release review. |
 | P2 | WW-RC-01 Private release assurance | WW-M6-01 | Review and private verification | Use the exact reviewed commit and approved distribution terms. Publication awaits the owner decisions in the [register](docs/release/review/owner-decisions.md). |
-| P2 | WW-RC-02 Private preview preparation | WW-RC-01 | Materials prepared, owner gate pending | Approve the exact cohort, distribution and trust terms, then run one bounded fixture evaluation per approved recipient. [Preview materials](docs/release/preview/README.md) |
+| P2 | WW-RC-02 Private preview preparation | WW-RC-01 | Documentation closeout, cohort on hold | Complete the [owner authorization record](docs/release/preview/authorization.md) before allowing any access to the frozen reviewed candidate. |

@@ -2,9 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-RC-02 private preview preparation and local validation |
+| Task | WW-RC-02 documentation closeout and owner gate |
 | Updated | 2026-12-16 IST |
 | Branch | main |
+
+## WW-RC-02 documentation closeout
+
+The reviewed binary source is frozen at "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9" using private CI run 49557027452. The documentation preparation commit and closeout successor carry the preview materials. The closeout uses GitHub's skip directive because the push workflow also builds and uploads new candidates. Local documentation validation and archive verification cover this delivery. The owner form defaults to Not authorized. No evaluator contact or distribution occurred, and the synthetic-only cohort is on hold. [Closeout handoff](docs/engineering/handoffs/WW-RC-02.md#ww-rc-02-documentation-closeout) · [Owner decision](docs/release/preview/authorization.md)
 
 ## WW-RC-02 private preview preparation
 
@@ -18,7 +22,7 @@ The five missing dependency notices were corrected in 5f192634cbc2c4fbc8db249db0
 
 Local verification includes 77 Rust tests, 24 final real MCP cases, 20 defensive entries, six Vitest cases, two original packaged Chromium cases and three packaging regressions. Fresh RustSec, pnpm and Python version metadata had no listed findings. The two clean Windows builds matched assets and differed in native binary digest. The two original archives reproduced from their original compiled inputs. The optimized 12-sample rounds measured 14.06 and 16.86 ms added p50. Failed benchmark and MCP attempts are recorded in the handoff.
 
-The closure commit contains local and checkpoint evidence. Verify the private Quality gates run and package identities against the exact current HEAD whenever selecting distribution artifacts. The review provides an owner decision register. The next action requiring authorization is a decision about whether to use a private preview and which artifact trust policy and redistribution terms to apply. Public distribution remains pending. [Review index](docs/release/review/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-01.md) · [Private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
+The closure commit contains local and checkpoint evidence. Verify the private Quality gates run and package identities against the selected reviewed binary commit whenever selecting distribution artifacts. A documentation revision may be newer than the binary source. The review provides an owner decision register. The next action requiring authorization is a decision about whether to use a private preview and which artifact trust policy and redistribution terms to apply. Public distribution remains pending. [Review index](docs/release/review/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-01.md) · [Private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Archived M6 state
 

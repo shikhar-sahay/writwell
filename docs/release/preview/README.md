@@ -2,7 +2,7 @@
 
 **Purpose** Determine whether a named recipient can evaluate the reviewed candidate on an approved machine with synthetic data.
 
-**Decision** The candidate is technically ready for the proposed scope. External access awaits the owner’s signed-off [authorization record](authorization.md). There are no approved recipients or preview commitments in the WW-RC-01 [owner register](../review/owner-decisions.md).
+**Decision** The candidate is technically ready for the proposed scope. External access awaits the owner’s signed-off [authorization record](authorization.md). The reviewed binary source is frozen at `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` even when the documentation has a newer commit. There are no approved recipients or preview commitments in the WW-RC-01 [owner register](../review/owner-decisions.md).
 
 ## Evidence
 

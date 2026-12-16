@@ -1,25 +1,23 @@
-# Scope and authorization record
+# Owner decision for the WW-RC-02 private preview
 
-**Purpose** Record the owner’s approval before any named recipient gets access. The release coordinator completes and verifies this record in the approved private system. Keep recipient identities and acknowledgements outside Git.
+**Current decision is HOLD.** External access and feedback collection require the owner’s explicit authorization. Complete a copy of this form in the approved private system. Keep names, contact details and acknowledgements out of Git.
 
-## Default proposed scope
+The proposed scope is one or two named evaluators using the bundled synthetic fixture, a trusted local browser and a compatible local MCP client. The reviewed binary source is `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` from run `49557027452`. The later documentation commits describe the same candidate. Verify the exact platform archive and independent inner SHA-256 immediately before an approved handoff. A replacement binary requires a fresh verification cycle. [Candidate identity](install.md#verify-the-inner-package-before-extraction)
 
-One or two named evaluators, one bounded session per evaluator on an approved x86-64 Windows or Ubuntu 24.04 host. The initial cohort uses only the packaged synthetic fixture, the documented local browser, and a compatible local MCP client that the coordinator has verified. The artifact stays on the designated machine or account. Recipients may run the guide and report findings privately. Public posting, onward sharing, source access, remote service exposure, production integrations, and live or personal data are outside this scope. Provide no shared credentials or developer checkout access.
+| Decision | Default | Owner entry |
+| --- | --- | --- |
+| Named evaluators | **Not authorized** | Names or private roster reference, platform per evaluator and scope acknowledgement |
+| Authorized operating systems | **Not authorized** | Windows x86-64 and/or Ubuntu 24.04 x86-64, matched to each evaluator |
+| Owner permission to deliver the exact binaries | **Not authorized** | Redistribution clearance, applicable terms and attribution or notice requirements |
+| Recipient onward redistribution | **Not authorized** | Prohibited, or explicitly permitted under specified terms and scope |
+| Use of the Writwell name in this private evaluation | **Not authorized** | Permission and any limits on the use of the name |
+| Private delivery channel | **Not authorized** | Named access mechanism and who grants or revokes access |
+| Independent checksum-verification channel | **Not authorized** | Trusted channel for confirming the expected SHA-256 separately from the archive |
+| Acceptance of the signed-build provenance limitation | **Not authorized** | Explicitly accept the lack of verified signed provenance for this scope, or hold |
+| Support and security contacts | **Not authorized** | Named contacts, approved private reporting channels and escalation owner |
+| Evaluation window | **Not authorized** | Start, end and access revocation dates |
+| Artifact retention and deletion | **Not authorized** | Retention and deletion dates for archives and permitted evidence, plus cleanup acknowledgement |
+| Evaluation data restrictions | **Not authorized** | Confirm the bundled synthetic fixture only. Exclude production or personal data, credentials, and external tools or accounts |
+| Collection of redacted feedback | **Not authorized** | Explicit consent, permitted fields, private collection channel and retention period |
 
-Before enrolling anyone, record their verified identity and contact, platform, ability to isolate the host, compatible MCP client and version, evaluation purpose, and acknowledgement of the scope, handling terms and dates. Grant individual access through the approved named channel. An expiry or access revocation cannot remove a copy already downloaded, so require each participant to acknowledge their cleanup responsibility.
-
-## Owner approval fields
-
-Keep the filled version private. A blank field or unchecked release prerequisite means hold.
-
-- [ ] Owner name, dated written decision and private approval reference
-- [ ] Coordinator and backup, private support channel, private security escalation channel and staffed hours
-- [ ] Approved recipient roster, per-recipient scope, machine and client, and acknowledgement records
-- [ ] Start and stop dates, access review and revocation date, and data retention and deletion dates
-- [ ] Candidate `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`, run `49557027452`, platform-specific artifact IDs and exact inner digests from the [installation guide](install.md)
-- [ ] Authorized private delivery mechanism and separate trusted digest confirmation. Record whether the owner accepts the signed provenance gap for this scope
-- [ ] Permission to redistribute the exact binaries and recipient materials. Record the applicable project terms and contributor rights, upstream attribution, bundled notices, and permitted name use. Capture the approval reference and any restrictions
-- [ ] Approval to share with these recipients only and authority to pause or revoke access
-- [ ] Decision recorded as **GO** or **HOLD**. A change to recipients, terms, scope, digest, or delivery channel requires a new decision
-
-The project owner is accountable for the decision and legal questions. The release coordinator administers access and checks the final acknowledgements. This record is complete when every prerequisite has supporting evidence and the owner has recorded an explicit decision. No decision is implied by successful CI. [Owner decision register](../review/owner-decisions.md)
+**Owner decision record** Enter GO or HOLD, owner approval reference and date, and the scope of the decision. Blank entries retain their defaults. An explicit prohibition on onward redistribution can be recorded as a completed restriction. The coordinator checks each recorded decision before granting any access. The approved distribution scope binds recipients, platforms, terms, digests, and channels. [Owner register](../review/owner-decisions.md) · [Feedback form](feedback.md) · [Exit record](exit.md)

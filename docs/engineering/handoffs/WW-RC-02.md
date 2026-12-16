@@ -4,7 +4,7 @@
 
 Preparation and internal validation completed December 16, 2026 IST. The candidate is ready for a controlled private preview within the documented Windows and Ubuntu scope. The owner decision fields are pending and the preview is on hold. The proposal uses one or two named recipients, synthetic data, the bundled fixture and an approved local client. The six deliverables are indexed in the [preview readiness assessment](../../release/preview/README.md).
 
-The existing assignment checkout started as clean local `main` at `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`. At entry, `git ls-remote origin refs/heads/main` returned the same hash. The private GitHub connector returned 404 for this repository, while the configured Git credential helper allowed authenticated Git and REST checks. Git authenticated again on December 16. The [reviewed run](https://github.com/shikhar-sahay/writwell/actions/runs/49557027452) matched the candidate and returned 11/11 successful jobs. GitHub reported both artifacts unexpired. The final engineering change is a local documentation commit. The reviewed commit and private run identify the binaries used in every check.
+The existing assignment checkout started as clean local `main` at `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`. At entry, `git ls-remote origin refs/heads/main` returned the same hash. The private GitHub connector returned 404 for this repository, while the configured Git credential helper allowed authenticated Git and REST checks. Git authenticated again on December 16. The [reviewed run](https://github.com/shikhar-sahay/writwell/actions/runs/49557027452) matched the candidate and returned 11/11 successful jobs. GitHub reported both artifacts unexpired. The preparation phase ended with a local documentation commit. The reviewed commit and private run identify the binaries used in every check.
 
 ## Observed checks
 
@@ -24,3 +24,18 @@ The source handoff supplied the historical compatibility, security, rebuild and 
 ## Owner gate
 
 Before any external access, use the [authorization checklist](../../release/preview/authorization.md) to record named recipients, their supported environments, private delivery and checksum confirmation, approved terms and redistribution rights, provenance policy, coordinator and escalation channels, access dates and cleanup and retention decisions. Recheck artifact availability and inner SHA-256 before the approved handoff. A fresh Windows or Ubuntu participant report remains an acceptance criterion for each approved platform. The [exit and decision record](../../release/preview/exit.md) defines closure, hold and return-to-engineering outcomes.
+
+## WW-RC-02 documentation closeout
+
+The closeout started on clean local `main` at `70d50d600d5a74645d31f4bf3793953e1bfc727d`, one commit ahead of authenticated private `main` at `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`. Review found 13 Markdown files in the preparation commit and no secrets, unintended changes or candidate inputs in the diff. The preparation commit is preserved as the parent of the documentation closeout.
+
+The reviewed binary source remains `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9`. The preparation commit and its closeout successor are documentation revisions. The exact [reviewed binary workflow](https://github.com/shikhar-sahay/writwell/actions/runs/49557027452) passed 11/11 jobs. Authenticated artifact metadata reported both archives unexpired, and `python scripts/candidate.py verify <archive> --commit <reviewed-binary-commit> --sha256 <expected-digest>` rechecked both retained inner archives and manifests.
+
+| Reviewed inner archive | Artifact ID | SHA-256 |
+| --- | --- | --- |
+| Windows ZIP | 16886654377 | `b306978f885eb03ac2faac1e4960c7b217ec4de32abc97faf80035f6f4976d7b` |
+| Ubuntu tar.gz | 16886248197 | `02e7f77d8f7c6ae955f3d2a72cb01dd26321742d7e29c5c4c4534081c037577e` |
+
+The existing Quality gates workflow builds and uploads new Windows and Linux candidates on pushes to `main`. The documentation closeout uses GitHub’s `[skip ci]` directive for this push, so the hosted Documentation job and the rest of the workflow are skipped together. `node scripts/check-docs.mjs` and `git diff --check` are the local closeout gates. The frozen binaries use the earlier run as their CI evidence. A replacement candidate requires a fresh verification cycle. [GitHub workflow skip behavior](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)
+
+The [owner decision form](../../release/preview/authorization.md) defaults every unresolved authorization to **Not authorized**. No recipients were approved or contacted. No artifact URLs or binaries were sent to recipients, and the synthetic-only cohort remains on hold.
