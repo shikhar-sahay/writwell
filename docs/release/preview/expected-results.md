@@ -1,6 +1,6 @@
 # Synthetic result reference v1
 
-This reference applies to the WW-PREVIEW-02 bundled doctor, smoke and tour. Use observed report statuses and comparisons as the criteria. Counts, identifiers, time and evidence sequence numbers depend on the candidate and fixture history. The rehearsal handoff records observed values for the exact tested archives.
+This reference applies to the WW-PREVIEW-03 bundled doctor, smoke and tour. Use observed report statuses and comparisons as the criteria. Counts, identifiers, time and evidence sequence numbers depend on the candidate and fixture history. The rehearsal handoff records observed values for the exact tested archives.
 
 | First-time question | What to observe or explain |
 | --- | --- |

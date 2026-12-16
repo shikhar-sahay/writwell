@@ -18,4 +18,4 @@ WW-PREVIEW-01 adds a [packaged synthetic evaluation workflow](docs/engineering/h
 
 WW-PREVIEW-02 adds [candidate trust and local preview operations](docs/engineering/handoffs/WW-PREVIEW-02.md) with private delivery verified on both supported platforms and the owner gate on hold.
 
-WW-PREVIEW-03 rehearses the exact [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepares the first cohort decision. Distribution remains owner-controlled.
+WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepared the first cohort decision. Distribution remains owner-controlled.

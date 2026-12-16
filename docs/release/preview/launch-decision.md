@@ -4,7 +4,12 @@
 
 ## Recommendation
 
-Consider the **WW-PREVIEW-03 engineering candidate** after exact private package and hosted verification. It incorporates the browser-compatible automatic workstation port fix found during the rehearsal. The [handoff](../../engineering/handoffs/WW-PREVIEW-03.md) records verification and availability. The earlier [WW-PREVIEW-02 snapshot](ww-preview-02-verified.json) remains the historical reference.
+Consider the **WW-PREVIEW-03 engineering candidate** built from `764d2ca17bd7ff376c9006f703d82974c5577ab0`. It corrects the browser-incompatible port observed in rehearsal. Both platform packages passed [the exact hosted matrix](https://github.com/shikhar-sahay/writwell/actions/runs/49880284317) and independent offline inspection. Select one verified package per authorized evaluator. The [verified registry](ww-preview-03-verified.json) holds the full commit and per-file manifest identifiers. The prior [WW-PREVIEW-02 records](ww-preview-02-verified.json) remain historical.
+
+| Platform | Candidate ID | Inner archive SHA-256 |
+| --- | --- | --- |
+| Windows x86-64 | `preview03-windows-764d2ca17bd7` | `3c3da9e808978457102630da06b8661a99026be1d5ded41e21648d99999b833b` |
+| Ubuntu 24.04 x86-64 | `preview03-ubuntu-764d2ca17bd7` | `6f2d7429ee6580c360ed384c0be25bedafd737c0c314414c9503831999e8665f` |
 
 | Consideration | Proposed WW-PREVIEW-03 | Frozen WW-RC-02 |
 | --- | --- | --- |

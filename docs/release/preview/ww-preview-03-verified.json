@@ -1,0 +1,223 @@
+{
+  "candidates": [
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-40cd623695e8-windows-x86_64.zip",
+      "archive_sha256": "b306978f885eb03ac2faac1e4960c7b217ec4de32abc97faf80035f6f4976d7b",
+      "build_identity": "writwell-0.1.0-dev.0-40cd623695e8-windows-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49557027452,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "frozen-reviewed",
+      "id": "rc02-windows",
+      "manifest_sha256": "da6a08c82abd04242bdf1aba3d6eb8438f6ac6f18c08b07d84b518342a455c7a",
+      "native_prerequisite": "msvc-v14-x64",
+      "platform": "windows",
+      "protocol": "2026-07-28",
+      "source_commit": "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9",
+      "supersedes": null,
+      "verification": {
+        "checked_at": "2026-12-16T05:50:10Z",
+        "status": "verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-40cd623695e8-linux-x86_64.tar.gz",
+      "archive_sha256": "02e7f77d8f7c6ae955f3d2a72cb01dd26321742d7e29c5c4c4534081c037577e",
+      "build_identity": "writwell-0.1.0-dev.0-40cd623695e8-linux-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49557027452,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "frozen-reviewed",
+      "id": "rc02-ubuntu",
+      "manifest_sha256": "01a8e1337fa76ec309c9ef5de39745bf9f46edd9d5e285608f6af43cc842f534",
+      "native_prerequisite": "glibc-2.39",
+      "platform": "ubuntu-24.04",
+      "protocol": "2026-07-28",
+      "source_commit": "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9",
+      "supersedes": null,
+      "verification": {
+        "checked_at": "2026-12-16T05:50:10Z",
+        "status": "verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-f99e5975dd39-windows-x86_64.zip",
+      "archive_sha256": "e91c293476dbfc7e9239bab1a30b1ee394acd48b46cd2635e757c5ae9e134a82",
+      "build_identity": "writwell-0.1.0-dev.0-f99e5975dd39-windows-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49725288032,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview01-windows",
+      "manifest_sha256": "60dd199cb8e1f0659bcbbc91c169320ece853048d86076926afe7020bfcd6ad8",
+      "native_prerequisite": "msvc-v14-x64",
+      "platform": "windows",
+      "protocol": "2026-07-28",
+      "source_commit": "f99e5975dd39075605411f84b7462ea93fd2d348",
+      "supersedes": {
+        "id": "rc02-windows",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T05:50:10Z",
+        "status": "verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-f99e5975dd39-linux-x86_64.tar.gz",
+      "archive_sha256": "cd511ded0e8aa9f7e4decf4ae57f47b329d4ada31d335a7e78c50a549bb5f499",
+      "build_identity": "writwell-0.1.0-dev.0-f99e5975dd39-linux-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49725288032,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview01-ubuntu",
+      "manifest_sha256": "44ba5cd06909c85918080605e1ccf7da1f2cc2a386a4497d5dd125515b4ddbe3",
+      "native_prerequisite": "glibc-2.39",
+      "platform": "ubuntu-24.04",
+      "protocol": "2026-07-28",
+      "source_commit": "f99e5975dd39075605411f84b7462ea93fd2d348",
+      "supersedes": {
+        "id": "rc02-ubuntu",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T05:50:10Z",
+        "status": "verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-dc5f16ef9843-windows-x86_64.zip",
+      "archive_sha256": "a1e96d1a7bc10f75874c8b9b6b46fd3c8fd8ad75bb0fe1373845b0aed04c41d6",
+      "build_identity": "writwell-0.1.0-dev.0-dc5f16ef9843-windows-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49827340997,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview02-windows-dc5f16ef9843",
+      "manifest_sha256": "f62245bd9cc2e0811811cb97df96775a9dcb8ce5e33e344902846d8c6d68c109",
+      "native_prerequisite": "msvc-v14-x64",
+      "platform": "windows",
+      "protocol": "2026-07-28",
+      "source_commit": "dc5f16ef98437d2f08d112de2ab568b99ec32dca",
+      "supersedes": {
+        "id": "preview01-windows",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T15:14:41Z",
+        "status": "archive-verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-dc5f16ef9843-linux-x86_64.tar.gz",
+      "archive_sha256": "25c72f0a42c0800390f1e1c0af0e6ccb01faaf111c20d17872897c42ab0ee5f8",
+      "build_identity": "writwell-0.1.0-dev.0-dc5f16ef9843-linux-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49827340997,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview02-ubuntu-dc5f16ef9843",
+      "manifest_sha256": "b8bd9488350498804c6c10e9339f1724264b2a4070a22135e808f0b49e10a657",
+      "native_prerequisite": "glibc-2.39",
+      "platform": "ubuntu-24.04",
+      "protocol": "2026-07-28",
+      "source_commit": "dc5f16ef98437d2f08d112de2ab568b99ec32dca",
+      "supersedes": {
+        "id": "preview01-ubuntu",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T15:08:37Z",
+        "status": "archive-verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-764d2ca17bd7-linux-x86_64.tar.gz",
+      "archive_sha256": "6f2d7429ee6580c360ed384c0be25bedafd737c0c314414c9503831999e8665f",
+      "build_identity": "writwell-0.1.0-dev.0-764d2ca17bd7-linux-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49880284317,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview03-ubuntu-764d2ca17bd7",
+      "manifest_sha256": "d591c12e6111dd799e3b33040a71ecc821a813e9f67b55210d95d19b16c19a3a",
+      "native_prerequisite": "glibc-2.39",
+      "platform": "ubuntu-24.04",
+      "protocol": "2026-07-28",
+      "source_commit": "764d2ca17bd7ff376c9006f703d82974c5577ab0",
+      "supersedes": {
+        "id": "preview02-ubuntu-dc5f16ef9843",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T19:11:35Z",
+        "status": "archive-verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-764d2ca17bd7-windows-x86_64.zip",
+      "archive_sha256": "3c3da9e808978457102630da06b8661a99026be1d5ded41e21648d99999b833b",
+      "build_identity": "writwell-0.1.0-dev.0-764d2ca17bd7-windows-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 49880284317,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "preview03-windows-764d2ca17bd7",
+      "manifest_sha256": "b5aac0262d26c5ce0526c9e6c0b4f765b264e2d71e06ab37fa0028c17d66d0e6",
+      "native_prerequisite": "msvc-v14-x64",
+      "platform": "windows",
+      "protocol": "2026-07-28",
+      "source_commit": "764d2ca17bd7ff376c9006f703d82974c5577ab0",
+      "supersedes": {
+        "id": "preview02-windows-dc5f16ef9843",
+        "reason": "preview-workflow-improvement"
+      },
+      "verification": {
+        "checked_at": "2026-12-16T19:16:46Z",
+        "status": "archive-verified"
+      }
+    }
+  ],
+  "format": "writwell.candidate-registry/v1"
+}

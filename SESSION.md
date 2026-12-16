@@ -11,8 +11,8 @@
 | Area | Status and evidence |
 | --- | --- |
 | Reference identity | Both engineering archives verified against the previous authenticated CI run, digests and registry. Owner gate stays closed. |
-| Clean evaluator journey | Windows exact archive passed literal current guide, packaged diagnostics and local triage. Both corrected packages will run the literal guide in the required existing candidate matrix. |
-| Workstation and safety | Windows reference passed both packaged Chromium cases, but a separate real tour exposed Chromium-blocked loopback port 4045. A bounded auto-port correction now selects from the dynamic/private range. Final exact candidate and CI verification pending. |
+| Clean evaluator journey | Windows and hosted Ubuntu corrected packages passed the literal installation, smoke, diagnostic and triage guide. Ubuntu verified interactive cleanup, and Windows also verified interactive cleanup in a separate local terminal. |
+| Workstation and safety | Both hosted packaged Chromium cases passed on each platform. A complete local Windows tour passed with the fix for Chromium-blocked port 4045. [Exact implementation CI](https://github.com/shikhar-sahay/writwell/actions/runs/49880284317) passed 12 of 12 jobs at `764d2ca17bd7ff376c9006f703d82974c5577ab0`. This documentation closeout records separately verified package identities and does not produce replacement binaries. |
 | Materials and decisions | Start, session, results, support, feedback, decision, runbook and friction register are linked from the preview index. |
 | Distribution | HOLD, with exact authorization fields unchanged. |
 

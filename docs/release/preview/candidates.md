@@ -17,7 +17,8 @@ Supply `--registry <trusted-file>` before the command to use a different registr
 | --- | --- | --- | --- |
 | `rc02-windows`, `rc02-ubuntu` | `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` | Original bundled demo | Frozen reviewed archives |
 | `preview01-windows`, `preview01-ubuntu` | `f99e5975dd39075605411f84b7462ea93fd2d348` | Preview doctor, smoke, tour, resume and cleanup | Historical engineering verification |
-| `preview02-<platform>-<commit-prefix>` | Exact CI candidate source | Preview toolkit plus diagnostics and local triage | New engineering verification |
+| `preview02-<platform>-<commit-prefix>` | `dc5f16ef98437d2f08d112de2ab568b99ec32dca` | Preview toolkit plus diagnostics and local triage | Prior engineering verification |
+| `preview03-<platform>-764d2ca17bd7` | `764d2ca17bd7ff376c9006f703d82974c5577ab0` | Preview toolkit and browser-compatible workstation startup | Current engineering recommendation |
 
 Read the [historical registry](candidates.json) for exact archive and manifest digests, CI identities, supported platforms and recorded verification dates. CI builds add one new record to a separate `<archive>.registry.json` alongside the package inside the existing private artifact. This avoids embedding the hash of an archive inside that archive. Retain any independently verified registry snapshot needed for future comparisons. The command never updates a registry remotely. The optional `record` command creates a new file and records archive verification. Hosted job status and provenance evidence still require independent checking.
 
@@ -40,4 +41,4 @@ The verifier bounds compressed input and expanded inventory to 128 MiB each, ent
 
 A comparison shows all file differences, archive and manifest digests, raw executable SHA-256, workstation equality, build metadata fields and observed Windows PE COFF timestamps. A timestamp difference does not explain all native byte differences. Build identity includes the source commit, while the archive digest distinguishes builds of that source. No native differences are normalized by the comparison.
 
-The [evaluator start guide](evaluator-start.md) selects the proposed engineering records and shows verification with staged trusted files and no developer checkout. Consult the [owner decision](launch-decision.md) before any external use.
+The [current verified registry](ww-preview-03-verified.json) preserves six historical records and identifies both current platform archives. Use `verify <id> <archive> --commit <expected-source>` to require that an independently supplied source matches the selected record before reading the archive. The [evaluator start guide](evaluator-start.md) selects the proposed engineering records and shows verification with staged trusted files and no developer checkout. Consult the [owner decision](launch-decision.md) before any external use.

@@ -24,4 +24,4 @@ The [candidate registry](preview/candidates.md) separates archive verification, 
 
 ## Proposed first cohort
 
-The [WW-PREVIEW-03 decision package](preview/launch-decision.md) recommends the exact WW-PREVIEW-02 engineering candidate for consideration. The [rehearsal evidence](../engineering/handoffs/WW-PREVIEW-03.md) and [prospective runbook](preview/distribution-runbook.md) are separate from recipient authorization. Legal readiness, provenance acceptance and the owner distribution decision remain open.
+The [WW-PREVIEW-03 decision package](preview/launch-decision.md) recommends the [verified WW-PREVIEW-03 engineering candidate](preview/ww-preview-03-verified.json) for consideration. Both exact packages passed clean-extraction acceptance. The [rehearsal evidence](../engineering/handoffs/WW-PREVIEW-03.md) and [prospective runbook](preview/distribution-runbook.md) are separate from recipient authorization. Legal readiness, provenance acceptance and the owner distribution decision remain open.
