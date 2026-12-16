@@ -37,6 +37,8 @@ The first clean Windows extraction was `f0026c4a62e3aa53d464e7aadb10e18444b4f9a1
 
 The Windows package at `c1199a8490fca8a99d0e7af816cd04891d6ee84d` had SHA-256 `8ef23088aa9155c76970ffe2f0a5ddb691f1dabda58e7a4348a0ded6d694be7c`. Its updated acceptance harness passed two real smoke runs with different signer fingerprints, retained-evidence resume, cleanup refusal without confirmation, interruption and cleanup on closed input, and port release after forced runner exit. The first port probe used a subsecond connection timeout and could not distinguish Windows TCP retry from a refusal. The bounded refusal probe now waits for the explicit result. Existing packaged Chromium acceptance passed both cases on the preceding `1e4cfea` package and independently observed 18 receipts with upstream count 3 to 3.
 
+The first hosted Ubuntu package passed native extraction and the original smoke, then reported an I/O error during preview workstation authentication. The follow-up isolates each authenticated HTTP phase on its own connection, without retrying mutations. It also tolerates a disappearing file during live size accounting while leaving cleanup checks strict. The report distinguishes bootstrap, authenticated reads and logout connection failures. Exact hosted acceptance must cover the follow-up.
+
 ## Verification entry points
 
 - `python -m unittest discover -s scripts -p 'test_*.py'` checks fixture ownership, cleanup, strict package inputs, error reporting, redaction and package regressions.

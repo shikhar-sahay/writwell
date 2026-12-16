@@ -84,7 +84,7 @@ def locked(root, instance=None):
         yield actual
 
 
-def bounded_tree(root):
+def bounded_tree(root, *, live=False):
     pending = [(root, 0)]
     directories = []
     files = []
@@ -93,13 +93,24 @@ def bounded_tree(root):
     while pending:
         directory, depth = pending.pop()
         require(depth <= 8, "workspace_limit")
-        with os.scandir(directory) as children:
+        try:
+            children = os.scandir(directory)
+        except FileNotFoundError:
+            if live and directory != root:
+                continue
+            raise
+        with children:
             for child in children:
                 entries += 1
                 require(entries <= MAX_ENTRIES, "workspace_limit")
                 path = Path(child.path)
                 # On Windows a directory entry does not report the hard-link count.
-                info = path.lstat()
+                try:
+                    info = path.lstat()
+                except FileNotFoundError:
+                    if live:
+                        continue
+                    raise
                 require(not redirected(info), "unsafe_workspace_entry")
                 if stat.S_ISDIR(info.st_mode):
                     directories.append(path)

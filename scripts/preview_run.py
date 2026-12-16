@@ -166,28 +166,34 @@ def workstation(budget, root):
 
 def workstation_login(budget, endpoint):
     origin, port, code = endpoint
-    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=budget.remaining())) as client:
-        def call(method, path, body=None, headers=None):
-            client.request(method, "/api/v1" + path, body=body, headers=headers or {})
-            response = client.getresponse()
-            data = response.read(FRAME + 1)
-            require(len(data) <= FRAME, "invalid_output")
-            return response, json.loads(data) if data else {}
-        response, _ = call("POST", "/auth/bootstrap", json.dumps({"code": code}),
-                               {"Origin": origin, "Content-Type": "application/json"})
-        require(response.status == 200, "unexpected_outcome")
-        cookie = SimpleCookie(response.getheader("Set-Cookie"))
-        header = "; ".join(f"{key}={value.value}" for key, value in cookie.items())
-        require(bool(header), "unexpected_outcome")
-        response, authority = call("GET", "/auth", headers={"Cookie": header})
-        require(response.status == 200 and bool(authority["csrf"]), "unexpected_outcome")
-        response, _ = call("GET", "/sessions", headers={"Cookie": header})
-        require(response.status == 200, "unexpected_outcome")
-        response, _ = call("POST", "/auth/logout", "{}", {"Cookie": header, "X-Writwell-CSRF": authority["csrf"],
-                                                        "Origin": origin, "Content-Type": "application/json"})
-        require(response.status in {200, 204}, "unexpected_outcome")
-        response, _ = call("GET", "/auth", headers={"Cookie": header})
-        require(response.status == 401, "unexpected_outcome")
+
+    def call(category, method, path, body=None, headers=None):
+        # Keep each phase independent of the previous connection's lifetime.
+        try:
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=budget.remaining())) as client:
+                client.request(method, "/api/v1" + path, body=body, headers={"Connection": "close", **(headers or {})})
+                response = client.getresponse()
+                data = response.read(FRAME + 1)
+                require(len(data) <= FRAME, "invalid_output")
+                return response, json.loads(data) if data else {}
+        except (OSError, http.client.HTTPException) as error:
+            raise Blocked(category) from error
+
+    response, _ = call("auth_bootstrap", "POST", "/auth/bootstrap", json.dumps({"code": code}),
+                       {"Origin": origin, "Content-Type": "application/json"})
+    require(response.status == 200, "unexpected_outcome")
+    cookie = SimpleCookie(response.getheader("Set-Cookie"))
+    header = "; ".join(f"{key}={value.value}" for key, value in cookie.items())
+    require(bool(header), "unexpected_outcome")
+    response, authority = call("auth_session", "GET", "/auth", headers={"Cookie": header})
+    require(response.status == 200 and bool(authority["csrf"]), "unexpected_outcome")
+    response, _ = call("auth_session", "GET", "/sessions", headers={"Cookie": header})
+    require(response.status == 200, "unexpected_outcome")
+    response, _ = call("auth_logout", "POST", "/auth/logout", "{}", {"Cookie": header,
+                       "X-Writwell-CSRF": authority["csrf"], "Origin": origin, "Content-Type": "application/json"})
+    require(response.status in {200, 204}, "unexpected_outcome")
+    response, _ = call("auth_logout", "GET", "/auth", headers={"Cookie": header})
+    require(response.status == 401, "unexpected_outcome")
 
 
 def invocation_count(root):
@@ -226,7 +232,7 @@ class Evaluation:
         return self.result("operator", "--config", "gateway.json", *args, **options)
 
     def done(self, **observed):
-        bounded_tree(self.root.parent)
+        bounded_tree(self.root.parent, live=True)
         self.report.check(self.stage, **observed)
 
     def denied(self, response, code, count, path):
