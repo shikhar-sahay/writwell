@@ -208,6 +208,7 @@ def parser():
     verify = commands.add_parser("verify")
     verify.add_argument("id")
     verify.add_argument("archive", type=Path)
+    verify.add_argument("--commit", help="independently supplied expected source commit")
     compare = commands.add_parser("compare")
     for side in ("left", "right"):
         compare.add_argument(side, type=Path)
@@ -239,6 +240,7 @@ def dispatch(args):
     row = rows[args.id]
     if args.command == "inspect":
         return describe(row)
+    require(args.commit is None or args.commit == row["source_commit"], "expected source commit does not match registry")
     package = trusted_archive(args.archive, row)
     return {"candidate": row["id"], **package.results(), **trust(row)}
 
