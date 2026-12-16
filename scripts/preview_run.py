@@ -147,7 +147,7 @@ def gateway(budget, root):
 
 @contextlib.contextmanager
 def workstation(budget, root):
-    with process(("workstation", "serve", "--config", root / "gateway.json", "--port", "0"), root) as child:
+    with process(("workstation", "serve", "--config", root / "gateway.json", "--port", "0", "--lifetime", "stdin"), root) as child:
         lines = reader(child.stdout, lambda: child.stdout.readline(FRAME + 1), 8)
         origin = port = code = None
         for _ in range(8):

@@ -41,6 +41,17 @@ class PackageChecks(unittest.TestCase):
             with self.subTest(entry=entry), self.assertRaisesRegex(package.Blocked, "unsafe_manifest_path"):
                 package.manifest_path(Path.cwd(), entry)
 
+    def test_extracted_directory_rejects_unmanifested_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "MANIFEST.json").touch()
+            (root / "examples").mkdir()
+            (root / "examples/preview.py").touch()
+            package.require_manifest_tree(root, {"examples/preview.py"})
+            (root / "examples/local.py").touch()
+            with self.assertRaisesRegex(package.Blocked, "unexpected_package_file"):
+                package.require_manifest_tree(root, {"examples/preview.py"})
+
     def test_an_unsupported_host_stops_before_archive_io(self):
         args = argparse.Namespace(archive=Path(CANARY), commit=CANARY, sha256=CANARY)
         result = reporting.Report("other", "other")

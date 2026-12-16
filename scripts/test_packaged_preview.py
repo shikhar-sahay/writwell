@@ -3,10 +3,14 @@
 import argparse
 import json
 import os
+import queue
 import re
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import preview_state as state
@@ -19,6 +23,43 @@ CHECKS = {
     "changed_evidence", "checkpoint", "baseline", "counterfactual", "restrictive", "counterexample",
     "inconclusive", "offline_isolation",
 }
+
+
+def test_supervisor_exit(command, cwd, environment):
+    """Kill the synthetic supervisor with a live loopback workstation."""
+    with subprocess.Popen(command, cwd=cwd, env=environment, stdin=subprocess.PIPE,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as supervisor:
+        events = queue.Queue(4)
+
+        def read_ready():
+            for _, line in zip(range(4), supervisor.stderr):
+                match = re.fullmatch(rb"Local browser only: http://127\.0\.0\.1:([0-9]+)\r?\n", line)
+                if match:
+                    events.put_nowait(int(match[1]))
+                    return
+            events.put_nowait(None)
+
+        watcher = threading.Thread(target=read_ready, daemon=True)
+        watcher.start()
+        try:
+            port = events.get(timeout=35)
+            assert port and 0 < port <= 65535
+            with socket.create_connection(("127.0.0.1", port), timeout=2):
+                pass
+        finally:
+            supervisor.kill()
+            supervisor.wait(timeout=8)
+            watcher.join(timeout=8)
+            assert not watcher.is_alive()
+    deadline = time.monotonic() + 8
+    while True:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                pass
+        except ConnectionRefusedError:
+            break
+        assert time.monotonic() < deadline, "workstation still listening after supervisor exit"
+        time.sleep(0.05)
 
 
 def accept(install, archive, commit, digest):
@@ -88,8 +129,10 @@ def accept(install, archive, commit, digest):
         for output in (root / "report-interrupted").iterdir():
             assert code[1] not in output.read_bytes()
         assert {path.name for path in scratch.iterdir()} == {run_name, retained}
+        test_supervisor_exit([*command, "tour", *common], root, environment)
         print(json.dumps({"smoke_iterations": len(smoke), "setup": "pass", "retained_resume": "pass",
-                          "interrupted": interrupted["state"], "redaction": "pass", "checks": smoke[1]["checks"]}))
+                          "interrupted": interrupted["state"], "supervisor_exit": "port_released",
+                          "redaction": "pass", "checks": smoke[1]["checks"]}))
 
 
 if __name__ == "__main__":

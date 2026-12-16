@@ -6,6 +6,9 @@ Run `writwell --help` for the command groups. See the [project quickstart](../..
 
 Run `writwell workstation serve --config <file> [--assets <path>] [--port 3217]` from a trusted local terminal. A packaged executable uses its adjacent workstation directory. Source-tree use defaults to frontend/dist, which comes from the frozen-lockfile build. The service prints a numeric IPv4 loopback URL and a one-use bootstrap code. Port zero requests an ephemeral port. Listen, configuration and asset errors produce a diagnostic and nonzero exit. Ctrl+C shuts down the workstation. Keep the MCP gateway running separately for live state and mutations.
 
+For a supervised workstation, `workstation serve --lifetime stdin` shuts down the loopback service when its supervisor closes standard input. The default `--lifetime terminal` is intended for an interactive terminal.
+
+
 `writwell workstation serve --help` lists the supported options. See [local launch](../workstation.md#launch) and the [operator API](operator-api.md).
 
 ## Durable state and evidence

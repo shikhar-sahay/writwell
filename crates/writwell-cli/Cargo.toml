@@ -19,7 +19,7 @@ serde_json.workspace = true
 writwell-contract.workspace = true
 writwell-core.workspace = true
 writwell-runtime = { path = "../writwell-runtime" }
-tokio = { version = "1", features = ["rt", "io-std"] }
+tokio = { version = "1", features = ["rt", "io-std", "sync"] }
 
 [lints]
 workspace = true

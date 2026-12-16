@@ -126,6 +126,19 @@ fn wall_seconds() -> Result<u64, Error> {
 }
 
 pub async fn serve(config: Config, assets: &Path, port: u16) -> Result<(), String> {
+    serve_until(config, assets, port, async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await
+}
+
+/// Serve the loopback workstation until its supervising process closes its lifetime signal.
+pub async fn serve_until(
+    config: Config,
+    assets: &Path,
+    port: u16,
+    stopped: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), String> {
     let assets =
         Assets::load(assets).map_err(|_| "build and supply the trusted workstation assets")?;
     let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
@@ -156,7 +169,7 @@ pub async fn serve(config: Config, assets: &Path, port: u16) -> Result<(), Strin
         Router::new().fallback(serve_request).with_state(app),
     )
     .with_graceful_shutdown(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        stopped.await;
         shutdown.0.stopping.store(true, Ordering::Relaxed);
     })
     .await
