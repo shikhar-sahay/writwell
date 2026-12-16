@@ -15,6 +15,7 @@ use axum::{
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
+    io::ErrorKind,
     net::{Ipv4Addr, SocketAddrV4},
     path::Path,
     sync::{
@@ -125,6 +126,33 @@ fn wall_seconds() -> Result<u64, Error> {
         .map_err(|_| Error::Unavailable)
 }
 
+async fn bind_workstation(port: u16) -> Result<TcpListener, &'static str> {
+    let loopback = |port| SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
+    if port != 0 {
+        return TcpListener::bind(loopback(port))
+            .await
+            .map_err(|_| "could not bind the requested loopback workstation port");
+    }
+
+    // The browser can reject ports that the host offers through bind(0).
+    // Select from the dynamic/private range and bind directly without a reservation race.
+    for _ in 0..16 {
+        let mut random = [0; 2];
+        getrandom::fill(&mut random).map_err(|_| "OS randomness is unavailable")?;
+        let selected = 49_152 | (u16::from_ne_bytes(random) & 0x3fff);
+        match TcpListener::bind(loopback(selected)).await {
+            Ok(listener) => return Ok(listener),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::AddrInUse | ErrorKind::PermissionDenied
+                ) => {}
+            Err(_) => return Err("could not bind the loopback workstation"),
+        }
+    }
+    Err("could not select an available loopback workstation port")
+}
+
 pub async fn serve(config: Config, assets: &Path, port: u16) -> Result<(), String> {
     serve_until(config, assets, port, async {
         let _ = tokio::signal::ctrl_c().await;
@@ -141,9 +169,7 @@ pub async fn serve_until(
 ) -> Result<(), String> {
     let assets =
         Assets::load(assets).map_err(|_| "build and supply the trusted workstation assets")?;
-    let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
-        .await
-        .map_err(|_| "could not bind the loopback workstation")?;
+    let listener = bind_workstation(port).await?;
     let host = listener
         .local_addr()
         .map_err(|_| "could not determine workstation endpoint")?
@@ -264,6 +290,29 @@ fn output(value: impl Serialize) -> Response {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn automatic_workstation_ports_use_the_dynamic_loopback_range() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let first = super::bind_workstation(0)
+                .await
+                .expect("first IPv4 listener");
+            let second = super::bind_workstation(0)
+                .await
+                .expect("second IPv4 listener");
+            let first = first.local_addr().expect("first local address");
+            let second = second.local_addr().expect("second local address");
+            for address in [first, second] {
+                assert_eq!(address.ip(), std::net::Ipv4Addr::LOCALHOST);
+                assert!(address.port() >= 49_152, "port outside the dynamic range");
+            }
+            assert_ne!(first, second);
+        });
+    }
+
     use super::*;
 
     #[test]
