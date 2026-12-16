@@ -107,7 +107,7 @@ def accept(install, archive, commit, digest, runs=4):
         run_name = diagnostics.decode("utf-8", errors="replace").strip().replace("\\", "/").rsplit("/", 1)[-1]
         assert state.NAME.fullmatch(run_name)
         setup_root = scratch / run_name
-        assert (setup_root / "runtime rÃ©sumÃ©/private/state.sqlite").is_file()
+        assert (setup_root / "runtime r\u00e9sum\u00e9/private/state.sqlite").is_file()
         refusal = subprocess.run([*command, "cleanup", run_name], cwd=root, env=environment,
                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=12, check=False)
         assert refusal.returncode == 1 and setup_root.is_dir()
@@ -124,7 +124,7 @@ def accept(install, archive, commit, digest, runs=4):
             if number == 1:
                 retained = stderr.decode("utf-8", errors="replace").strip().replace("\\", "/").rsplit("/", 1)[-1]
                 assert state.NAME.fullmatch(retained)
-                raw = (scratch / retained / "runtime rÃ©sumÃ©/allowed.txt").read_text(encoding="utf-8")
+                raw = (scratch / retained / "runtime r\u00e9sum\u00e9/allowed.txt").read_text(encoding="utf-8")
                 assert raw == PAYLOAD
                 resumed, _ = invoke("resume", "resume", extra=(retained,))
                 assert resumed["state"] == "pass"
@@ -162,7 +162,7 @@ def accept(install, archive, commit, digest, runs=4):
         assert recovered["report"]["state"] == "running"
         assert recovered["report"]["active_step"] == "workstation_auth"
         assert recovered["process_status"] == "idle"
-        runtime = stopped / "runtime résumé"
+        runtime = stopped / "runtime r\u00e9sum\u00e9"
         assert not (runtime / "invocations.jsonl").exists()
         # The workstation port and the durable gateway owner are independent
         # observations about the parent-death path.

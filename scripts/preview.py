@@ -128,7 +128,7 @@ def execute(args):
                 if args.command != "resume" and retain:
                     report.snapshot = root / diagnostics.SNAPSHOT
                     report.write_snapshot(report.snapshot)
-                evaluation = run.Evaluation(root / "runtime rÃƒÂ©sumÃƒÂ©", report, interactive=args.command == "tour")
+                evaluation = run.Evaluation(root / "runtime r\u00e9sum\u00e9", report, interactive=args.command == "tour")
                 if args.command in {"smoke", "tour"}:
                     evaluation.run()
                 elif args.command == "resume":

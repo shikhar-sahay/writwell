@@ -10,6 +10,7 @@ import tarfile
 import zipfile
 import zlib
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import PurePosixPath
 
 from candidate_registry import (
@@ -159,6 +160,10 @@ def validate_manifest(manifest, files, platform, commit, require_clean):
     require(matches(re.compile(r"[0-9-]{10}T[0-9:]{8}\+00:00"), manifest["source_timestamp"])
             and manifest["scope"] == "Local stdio tools mediation and authenticated IPv4 loopback workstation",
             "invalid build metadata")
+    try:
+        datetime.fromisoformat(manifest["source_timestamp"])
+    except ValueError as error:
+        raise ValueError("invalid package source timestamp") from error
     fields(manifest["toolchains"], ("rust", "node", "pnpm", "packaging"))
     require(all(isinstance(value, str) and 0 < len(value) <= 128 and value.isascii() and value.isprintable()
                 for value in manifest["toolchains"].values()), "invalid toolchain metadata")

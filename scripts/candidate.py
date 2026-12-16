@@ -241,7 +241,10 @@ def verify(args):
             file.chmod(mode)
         print(destination)
     else:
-        print(json.dumps(package.results()))
+        result = package.results()
+        if args.sha256 is None:
+            result["integrity"] = "matches-adjacent-checksum"
+        print(json.dumps(result))
 
 
 def main():
