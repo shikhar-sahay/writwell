@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { binary, connect, contract, initialize, raw, request, setup, tool, waitFor } from "../harness.mjs";
 
+import { readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
+
 const packaged = process.env.WRITWELL_PACKAGED_ACCEPTANCE === "1";
 const assets = fileURLToPath(new URL("../../../frontend/dist", import.meta.url));
 if (packaged) assert.ok(process.env.WRITWELL_BINARY, "packaged acceptance requires an extracted binary");
@@ -363,5 +365,53 @@ test("commitments-only replay reports missing inputs after gateway shutdown", as
     await capture(page,info,"10-replay-missing-metadata");
   } finally {
     for (const after of cleanup.reverse()) await after();
+  }
+});
+
+test("authenticated workflow page controls the durable gateway lifecycle", async ({ page, context }) => {
+  const cleanup = [];
+  const { fixture, counts } = workflowFixture({ after: (fn) => cleanup.push(fn) });
+  try {
+    const { client } = await connect(null, fixture);
+    const web = await workstation(fixture);
+    const url = web.origin + "/api/v1/workflow/" + workflowId + "/transition";
+    expect((await context.request.post(url, { headers: { Origin: web.origin }, data: { action: "create", revision: 0 } })).status()).toBe(401);
+    await page.goto(web.origin + "/workflow");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button", { name: "Connect workstation" }).click();
+    const create = page.getByRole("button", { name: "Create workflow", exact: true });
+    await expect(create).toBeVisible();
+    const auth = await (await context.request.get(web.origin + "/api/v1/auth")).json();
+    const headers = { Origin: web.origin, "X-Writwell-CSRF": auth.csrf };
+    expect((await context.request.post(url, { headers: { Origin: web.origin }, data: { action: "create", revision: 0 } })).status()).toBe(403);
+    await create.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Activate workflow", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Pause workflow", exact: true })).toBeVisible();
+    expect((await context.request.post(url, { headers, data: { action: "pause", revision: 1 } })).status()).toBe(409);
+    expect((await readConfidential(client)).structuredContent.note).toBe("synthetic confidential fixture");
+    await assert.rejects(tool(client, "export_note", "export.txt"), (error) => error.code === -32030);
+    const history = page.getByRole("table", { name: "Recent workflow requests" });
+    await expect(history.getByText("confidential.txt", { exact: true })).toBeVisible();
+    await expect(history.getByText("insufficient clearance")).toBeVisible();
+    await expect(page.getByText("introduced confidential or restricted influence", { exact: false })).toBeVisible();
+    expect(counts()).toEqual([1, 0]);
+    await page.getByRole("button", { name: "Pause workflow", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Resume workflow", exact: true })).toBeVisible();
+    await assert.rejects(tool(client, "write_note", "allowed.txt"), (error) => error.code === -32032);
+    await page.getByRole("button", { name: "Resume workflow", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Pause workflow", exact: true })).toBeVisible();
+    await fits(page, 390, 850);
+    await page.getByRole("button", { name: "Terminate workflow", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Confirm decision" })).toBeDisabled();
+    await dialog.getByLabel("Confirmation phrase").fill("TERMINATE " + workflowId);
+    await dialog.getByRole("button", { name: "Confirm decision" }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByText("terminated", { exact: true })).toBeVisible();
+    await assert.rejects(tool(client, "write_note", "allowed.txt"), (error) => error.code === -32032);
+    expect(counts()).toEqual([1, 0]);
+  } finally {
+    for (const dispose of cleanup.reverse()) await dispose();
   }
 });

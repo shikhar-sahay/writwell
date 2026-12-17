@@ -59,6 +59,8 @@ function setup(t, edits = {}) {
   const config = JSON.parse(readFileSync(template, "utf8"));
   // The independent SDK's cold catalog RPC shares the request deadline.
   if (edits.reference) config.limits.request_ms = 6_000;
+  if (edits.catalogMs) config.limits.request_ms = edits.catalogMs;
+  if (edits.startupMs) config.limits.startup_ms = edits.startupMs;
   Object.assign(config.upstreams[0], {
     executable: process.execPath,
     args: edits.reference ? [referenceEntry, root] : [edits.wire ? wireEntry : entry, "normal"],
@@ -117,7 +119,7 @@ async function connect(_t, fixture) {
   fixture.cleanup.push(() => client.close());
   await client.connect(transport, { timeout: 10_000 });
   // A pinned SDK connection can return before discovery and operator startup finish.
-  await client.listTools({}, { timeout: 10_000 });
+  await client.listTools({}, { timeout: fixture.config.limits.startup_ms + 2_000 });
   return { client, diagnostics: () => stderr };
 }
 
