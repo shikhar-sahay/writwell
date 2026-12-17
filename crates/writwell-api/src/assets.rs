@@ -65,6 +65,7 @@ impl Assets {
             "" | "overview"
                 | "sessions"
                 | "workflow"
+                | "management"
                 | "contracts"
                 | "approvals"
                 | "replay"

@@ -25,6 +25,8 @@ use writwell_core::{RequestId, SessionId, WorkflowId};
 use writwell_evidence::{Bundle, Bytes, Head, Receipt, TrustedKey};
 use writwell_runtime::{Entries, OperatorCommand, ReceiptQuery, ReviewAction, WorkflowAction};
 
+use writwell_runtime::registry::{Change, Digest, ServerStatus, Snapshot};
+
 const SMALL_BODY: usize = 128 * 1024;
 const LIVE_EXPORT_MAX: u64 = 512;
 
@@ -124,6 +126,13 @@ async fn read(app: &App, principal: Principal, route: &str, uri: &Uri) -> Result
             "origin":app.0.origin,"transport":"loopback_http","runtime":runtime(app).await,
             "analysis":{"queue_capacity":6,"parallel":2,"max_import_bytes":MAX_ARTIFACT_BYTES,"retained_seconds":600}
         }),
+        ["management"] => app.live(OperatorCommand::ManagementState).await?,
+        ["management", "policies", digest] => {
+            app.live(OperatorCommand::ManagementPolicy {
+                digest: digest.parse().map_err(|_| Error::Invalid)?,
+            })
+            .await?
+        }
         ["workflow"] => {
             let value = app.live(OperatorCommand::WorkstationStatus).await?;
             json!({"session":value["session"],"evidence":value["evidence"],"first_confidential_reservation":value["first_confidential_reservation"]})
@@ -252,6 +261,61 @@ async fn read(app: &App, principal: Principal, route: &str, uri: &Uri) -> Result
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Manage {
+    revision: u64,
+    change: Change,
+    confirmation: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedRevision {
+    revision: u64,
+    digest: Digest,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyDraft {
+    revision: u64,
+    source: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyComparison {
+    before: Digest,
+    after: Digest,
+}
+
+fn management_confirmation(change: &Change) -> Result<Option<String>, Error> {
+    let confirmation = match change {
+        Change::Activate {
+            digest,
+            rollback: false,
+        } => format!("ACTIVATE {digest}"),
+        Change::Activate {
+            digest,
+            rollback: true,
+        } => format!("ROLLBACK {digest}"),
+        Change::Bind { digest } => format!("BIND {digest}"),
+        Change::RetirePolicy { digest } => format!("RETIRE {digest}"),
+        Change::SetServer { server, status } => {
+            let action = match status {
+                ServerStatus::Enabled => "ENABLE",
+                ServerStatus::Disabled => "DISABLE",
+                ServerStatus::Retired => "RETIRE",
+            };
+            format!("{action} {server}")
+        }
+        Change::CreateSnapshot { .. } | Change::ValidatePolicy { .. } => return Ok(None),
+        _ => return Err(Error::Forbidden),
+    };
+    Ok(Some(confirmation))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Review {
     digest: Bytes<32>,
     action: ReviewAction,
@@ -321,6 +385,60 @@ async fn mutate(
                 revision: review.revision,
             })
             .await?
+        }
+        ["management", "change"] => {
+            let input: Manage = body(request, 12_000).await?;
+            let expected = management_confirmation(&input.change)?;
+            if expected.is_some() && input.confirmation != expected {
+                return Err(Error::Forbidden);
+            }
+            if !app.session_valid(principal.id) {
+                return Err(Error::Unauthorized);
+            }
+            app.live(OperatorCommand::ManagementMutation {
+                revision: input.revision,
+                change: Box::new(input.change),
+                source: None,
+            })
+            .await?
+        }
+        ["management", "policy"] => {
+            let input: PolicyDraft = body(request, 20_000).await?;
+            let contract = compile_contract(&input.source).map_err(|_| Error::Invalid)?;
+            let record = writwell_runtime::policy_record(&contract).map_err(|_| Error::Invalid)?;
+            if !app.session_valid(principal.id) {
+                return Err(Error::Unauthorized);
+            }
+            app.live(OperatorCommand::ManagementMutation {
+                revision: input.revision,
+                change: Box::new(Change::AddPolicy { record }),
+                source: Some(input.source),
+            })
+            .await?
+        }
+        ["management", "validate-server"] => {
+            let input: NamedRevision = body(request, 1024).await?;
+            if !app.session_valid(principal.id) {
+                return Err(Error::Unauthorized);
+            }
+            app.live(OperatorCommand::ManagementValidateObserved {
+                revision: input.revision,
+                digest: input.digest,
+            })
+            .await?
+        }
+        ["management", "compare"] => {
+            let input: PolicyComparison = body(request, 1024).await?;
+            app.live(OperatorCommand::ManagementCompare {
+                before: input.before,
+                after: input.after,
+            })
+            .await?
+        }
+        ["management", "preview"] => {
+            let snapshot: Snapshot = body(request, 8192).await?;
+            app.live(OperatorCommand::ManagementPreview { snapshot })
+                .await?
         }
         ["workflow", id, "transition"] => {
             let id: WorkflowId = id.parse().map_err(|_| Error::Invalid)?;
