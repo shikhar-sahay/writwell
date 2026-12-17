@@ -1,6 +1,5 @@
 use crate::model::{
-    Bounds, Invariant, MAX_COUNTEREXAMPLE_BYTES, MODEL_VERSION, Model, Scenario, State, Step,
-    Transition,
+    Bounds, Invariant, MAX_COUNTEREXAMPLE_BYTES, Model, Scenario, State, Step, Transition,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{HashSet, VecDeque};
@@ -74,7 +73,7 @@ pub fn check(model: &Model, effective: Bounds) -> Result<Report, String> {
     let mut report = Report {
         status: Status::ExhaustiveForDeclaredFiniteModel,
         termination: "frontier_empty",
-        model_version: MODEL_VERSION,
+        model_version: model.scenario.version,
         semantics_version: SEMANTICS_VERSION,
         scenario: model.identity,
         contract: model.contract_digest(),
@@ -179,7 +178,7 @@ fn build(
         steps.push(step);
     }
     let trace = CounterexampleTrace {
-        model_version: MODEL_VERSION,
+        model_version: model.scenario.version,
         semantics_version: SEMANTICS_VERSION,
         scenario: model.scenario.clone(),
         scenario_identity: model.identity,
@@ -203,7 +202,8 @@ pub fn reproduce(bytes: &[u8]) -> Result<Counterexample, String> {
     let artifact: Counterexample =
         decode(bytes, MAX_COUNTEREXAMPLE_BYTES, 32_000).map_err(|error| error.to_string())?;
     let trace = &artifact.trace;
-    if trace.model_version != MODEL_VERSION || trace.semantics_version != SEMANTICS_VERSION {
+    if trace.model_version != trace.scenario.version || trace.semantics_version != SEMANTICS_VERSION
+    {
         return Err("unsupported counterexample semantics".into());
     }
     let model = Model::new(trace.scenario.clone())?;

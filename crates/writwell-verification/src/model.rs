@@ -1,7 +1,9 @@
 use crate::replay::{advance, create_state, reserved, snapshot};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use writwell_contract::{CompiledContract, ReasonCode, Verdict, compile, evaluate};
+use writwell_contract::{
+    CompiledContract, ReasonCode, Verdict, WorkflowAction, WorkflowState, compile, evaluate,
+};
 use writwell_core::{
     Action, Classification, DataFlow, DestinationId, Request, RequestId, ResourceLabel, SessionId,
     Timestamp, ToolId,
@@ -9,6 +11,7 @@ use writwell_core::{
 use writwell_evidence::{Bytes, PolicyState, canonical, decode, hash};
 
 pub const MODEL_VERSION: u16 = 1;
+pub const WORKFLOW_MODEL_VERSION: u16 = 2;
 pub const MAX_SCENARIO_BYTES: usize = 128 * 1024;
 pub const MAX_COUNTEREXAMPLE_BYTES: usize = 256 * 1024;
 const MAX_REQUESTS: usize = 16;
@@ -50,6 +53,7 @@ pub enum Invariant {
     ConfidentialityMonotonicity {},
     DestinationClearance {},
     SessionTermination {},
+    WorkflowDispatchRequiresActive {},
     DuplicateProtection {},
     RecoverySafety {},
     NeverAuthorizeResource {
@@ -59,6 +63,10 @@ pub enum Invariant {
         tool: ToolId,
     },
     NeverTransfer {
+        destination: DestinationId,
+        from: Classification,
+    },
+    NeverDispatchTransfer {
         destination: DestinationId,
         from: Classification,
     },
@@ -96,7 +104,7 @@ impl Model {
     }
 
     pub fn new(scenario: Scenario) -> Result<Self, String> {
-        if scenario.version != MODEL_VERSION {
+        if !matches!(scenario.version, MODEL_VERSION | WORKFLOW_MODEL_VERSION) {
             return Err("unsupported model version".into());
         }
         if scenario.times.is_empty()
@@ -120,6 +128,14 @@ impl Model {
                 return Err("duplicate finite operation".into());
             }
         }
+        if scenario.version == MODEL_VERSION
+            && scenario
+                .invariants
+                .iter()
+                .any(|rule| matches!(rule, Invariant::WorkflowDispatchRequiresActive {}))
+        {
+            return Err("workflow invariant requires scenario version 2".into());
+        }
         let invariants = scenario
             .invariants
             .iter()
@@ -136,6 +152,10 @@ impl Model {
             policy,
             time_index: 0,
             ledger: vec![None; scenario.requests.len()],
+            workflow: (scenario.version == WORKFLOW_MODEL_VERSION).then_some(WorkflowProjection {
+                lifecycle: WorkflowState::Configured,
+                revision: 0,
+            }),
         };
         let identity = hash(
             "writwell.verification.scenario.v1",
@@ -186,7 +206,19 @@ impl Model {
         if usize::from(state.time_index) + 1 < self.scenario.times.len() {
             actions.push(Transition::AdvanceTime);
         }
-        if active(state.policy) {
+        if let Some(workflow) = state.workflow {
+            for action in [
+                WorkflowAction::Create,
+                WorkflowAction::Activate,
+                WorkflowAction::Pause,
+                WorkflowAction::Resume,
+                WorkflowAction::Terminate,
+            ] {
+                if workflow.lifecycle.apply(action).is_some() {
+                    actions.push(Transition::Workflow(action));
+                }
+            }
+        } else if active(state.policy) {
             actions.push(Transition::Terminate);
         }
         actions
@@ -200,16 +232,22 @@ impl Model {
                 self.submit(state, &mut next, &mut observation, usize::from(slot))?
             }
             Transition::Approve(slot) => {
-                if !active(state.policy) {
+                if !state.dispatch_active() {
                     return None;
                 }
                 change(&mut next, slot, Phase::Pending, Phase::Approved)?;
             }
-            Transition::Deny(slot) => change(&mut next, slot, Phase::Pending, Phase::Denied)?,
-            Transition::Revoke(slot) => change(&mut next, slot, Phase::Approved, Phase::Revoked)?,
+            Transition::Deny(slot) if state.dispatch_active() => {
+                change(&mut next, slot, Phase::Pending, Phase::Denied)?
+            }
+            Transition::Revoke(slot) if state.dispatch_active() => {
+                change(&mut next, slot, Phase::Approved, Phase::Revoked)?
+            }
+            Transition::Deny(_) | Transition::Revoke(_) => return None,
             Transition::Attempt(slot) => {
                 let entry = next.ledger.get_mut(usize::from(slot))?.as_mut()?;
-                if !active(state.policy)
+                if !state.dispatch_active()
+                    || entry.workflow_revision != state.workflow.map(|workflow| workflow.revision)
                     || entry.revision != Some(state.policy.revision)
                     || entry.phase != Phase::Reserved
                 {
@@ -237,10 +275,26 @@ impl Model {
                 next.time_index = next.time_index.checked_add(1)?;
                 let at = *self.scenario.times.get(usize::from(next.time_index))?;
                 advance(&mut next.policy, at)?;
+                if let Some(workflow) = next.workflow.as_mut()
+                    && at >= next.policy.expires_at
+                    && workflow.lifecycle.allows_expiry()
+                {
+                    workflow.lifecycle = WorkflowState::Expired;
+                    workflow.revision = workflow.revision.checked_add(1)?;
+                }
+                expire(&mut next);
+            }
+            Transition::Workflow(action) => {
+                if !active(next.policy) {
+                    return None;
+                }
+                let workflow = next.workflow.as_mut()?;
+                workflow.lifecycle = workflow.lifecycle.apply(action)?;
+                workflow.revision = workflow.revision.checked_add(1)?;
                 expire(&mut next);
             }
             Transition::Terminate => {
-                if !active(next.policy) {
+                if next.workflow.is_some() || !active(next.policy) {
                     return None;
                 }
                 next.policy.terminated_at = Some(next.policy.as_of);
@@ -263,6 +317,13 @@ impl Model {
         index: usize,
     ) -> Option<()> {
         let operation = self.scenario.requests.get(index)?;
+        if before
+            .workflow
+            .is_some_and(|workflow| !workflow.lifecycle.permits_dispatch())
+        {
+            observation.verdict = Some(Verdict::Deny);
+            return Some(());
+        }
         let policy = snapshot(&self.contract, &self.scenario.session, before.policy)?;
         let decision = evaluate(
             &self.contract,
@@ -292,6 +353,7 @@ impl Model {
             phase,
             expiry,
             revision: None,
+            workflow_revision: None,
             approval_uses: 0,
         };
         let grant = match decision.verdict() {
@@ -338,6 +400,7 @@ impl Model {
         };
         entry.phase = Phase::Reserved;
         entry.revision = Some(after.policy.revision);
+        entry.workflow_revision = after.workflow.map(|workflow| workflow.revision);
         after.ledger[grant.unwrap_or(index)] = Some(entry);
         observation.reservation = true;
         Some(())
@@ -381,6 +444,8 @@ impl Model {
                     matches!(&op.request.flow, DataFlow::Transfer { destination, .. }
                         if !policy.permits_transfer(destination, effective.expect("operation supplies classification")))
                 }),
+                Invariant::WorkflowDispatchRequiresActive {} => authorized(facts) &&
+                    before.workflow.is_none_or(|workflow| !workflow.lifecycle.permits_dispatch()),
                 Invariant::SessionTermination {} => facts.reservation && !active(before.policy),
                 Invariant::DuplicateProtection {} => facts.reservation && (facts.conflict || (facts.duplicate && facts.consumed_grant.is_none())),
                 Invariant::RecoverySafety {} => facts.dispatch && matches!(step.transition,
@@ -389,9 +454,15 @@ impl Model {
                     && operation.is_some_and(|op| op.request.selector.resource == *resource),
                 Invariant::AlwaysRequireApproval { tool } => facts.reservation && facts.consumed_grant.is_none()
                     && operation.is_some_and(|op| op.request.selector.tool == *tool),
-                Invariant::NeverTransfer { destination, from } => authorized(facts)
-                    && operation.is_some_and(|op| matches!(&op.request.flow, DataFlow::Transfer { destination: actual, .. }
-                        if actual == destination && effective.is_some_and(|label| label >= *from))),
+                Invariant::NeverTransfer { destination, from } | Invariant::NeverDispatchTransfer { destination, from } => {
+                    let relevant = if matches!(invariant, Invariant::NeverDispatchTransfer { .. }) {
+                        facts.dispatch
+                    } else {
+                        authorized(facts)
+                    };
+                    relevant && operation.is_some_and(|op| matches!(&op.request.flow, DataFlow::Transfer { destination: actual, .. }
+                        if actual == destination && effective.is_some_and(|label| label >= *from)))
+                },
                 Invariant::NeverAuthorizeActionAtOrAbove { action, from } => authorized(facts)
                     && operation.is_some_and(|op| op.request.selector.action == *action && before.policy.confidentiality >= *from),
             };
@@ -431,7 +502,7 @@ fn change(state: &mut State, slot: u8, from: Phase, to: Phase) -> Option<()> {
 }
 
 fn expire(state: &mut State) {
-    let active = active(state.policy);
+    let active = state.dispatch_active();
     for entry in state.ledger.iter_mut().flatten() {
         if matches!(entry.phase, Phase::Pending | Phase::Approved)
             && (!active
@@ -450,6 +521,24 @@ pub struct State {
     pub policy: PolicyState,
     pub time_index: u8,
     pub ledger: Vec<Option<Entry>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<WorkflowProjection>,
+}
+
+impl State {
+    fn dispatch_active(&self) -> bool {
+        active(self.policy)
+            && self
+                .workflow
+                .is_none_or(|workflow| workflow.lifecycle.permits_dispatch())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowProjection {
+    pub lifecycle: WorkflowState,
+    pub revision: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -459,6 +548,8 @@ pub struct Entry {
     pub phase: Phase,
     pub expiry: Option<Timestamp>,
     pub revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_revision: Option<u64>,
     pub approval_uses: u8,
 }
 
@@ -487,6 +578,7 @@ pub enum Transition {
     Recover,
     AdvanceTime,
     Terminate,
+    Workflow(WorkflowAction),
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

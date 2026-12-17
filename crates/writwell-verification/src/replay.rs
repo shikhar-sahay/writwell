@@ -1,8 +1,8 @@
 use serde::Serialize;
 use std::collections::BTreeMap;
 use writwell_contract::{
-    CompiledContract, ReasonCode, SessionCheckpoint, SessionSnapshot, Verdict, evaluate,
-    reservation_counters,
+    CompiledContract, ReasonCode, SessionCheckpoint, SessionSnapshot, Verdict, WorkflowState,
+    evaluate, reservation_counters,
 };
 use writwell_core::{Request, RequestId, SessionId, Timestamp};
 use writwell_evidence::{
@@ -77,7 +77,18 @@ pub struct Report {
     pub finding: Option<Finding>,
     pub finding_sequence: Option<u64>,
     pub comparisons: Vec<Comparison>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<WorkflowReplay>,
+
     pub assumptions: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct WorkflowReplay {
+    pub identity: Bytes<32>,
+    pub final_status: WorkflowState,
+    pub revision: u64,
+    pub fixed_lifecycle_denials: Vec<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -296,6 +307,7 @@ pub fn analyze(
         finding: None,
         finding_sequence: None,
         comparisons: Vec::new(),
+        workflow: None,
         assumptions: "Signed gateway policy inputs and observed labels are used as supplied. Alternative approvals are unresolved for different contracts. Hypothetical authorizations have no execution result.",
     };
     let initial = &bundle.receipts[0].event;
@@ -319,9 +331,12 @@ pub fn analyze(
     else {
         return Err(writwell_evidence::Error::Context);
     };
-    if *activation != Activation::SessionCreated {
+    if *activation == Activation::MigratedFromM3 {
         report.finding = Some(Finding::PreEvidenceHistory);
         return Ok(report);
+    }
+    if *activation == Activation::WorkflowSessionV1 {
+        report.assumptions = "Recorded workflow control transitions are fixed. Policy decisions are recomputed using the available signed metadata. Alternative grants do not transfer across contract digests. Hypothetical authorizations have no execution result.";
     }
     if *capture == Capture::EvidenceOnly {
         report.finding = Some(Finding::MissingAuthorizationMetadata);
@@ -478,6 +493,28 @@ pub fn analyze(
                     original = *state;
                     next == Some(*state) && trace.presigned_approval_event.is_none()
                 }
+                Event::WorkflowV1 {
+                    identity,
+                    status,
+                    revision,
+                    ..
+                } => {
+                    let workflow = report.workflow.get_or_insert(WorkflowReplay {
+                        identity: *identity,
+                        final_status: *status,
+                        revision: *revision,
+                        fixed_lifecycle_denials: Vec::new(),
+                    });
+                    workflow.final_status = *status;
+                    workflow.revision = *revision;
+                    trace.presigned_approval_event.is_none()
+                }
+                Event::WorkflowDeniedV1 { .. } => {
+                    report.workflow.as_mut().is_some_and(|workflow| {
+                        workflow.fixed_lifecycle_denials.push(sequence);
+                        trace.presigned_approval_event.is_none()
+                    })
+                }
                 Event::Approval {
                     request,
                     commitment,
@@ -490,7 +527,11 @@ pub fn analyze(
                         && (*change != ApprovalChange::Expired
                             || at >= *expires_at
                             || at >= original.expires_at
-                            || original.terminated_at.is_some())
+                            || original.terminated_at.is_some()
+                            || report
+                                .workflow
+                                .as_ref()
+                                .is_some_and(|workflow| !workflow.final_status.permits_dispatch()))
                 }
                 Event::Execution {
                     request,
