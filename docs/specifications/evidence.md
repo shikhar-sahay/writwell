@@ -55,3 +55,5 @@ A checkpoint signs its version, algorithm, chain ID, exact sequence and head com
 Retain the trusted public key and checkpoint independently of the gateway and its mutable state, such as on an operator workstation or separate offline storage. The verifier takes a checkpoint via a separate argument. A valid unanchored prefix does not establish completeness. A separately retained later checkpoint detects suffix loss and produces `valid_prefix_incomplete_checkpoint` with exit code 4. A verified checkpoint establishes coverage through that sequence only. A valid signature cannot establish objective upstream truth, host containment, the absence of unmediated operations, hardware power-loss behavior, or exactly-once execution.
 
 See [execution recovery](execution-recovery.md) and the [threat model](../security/threat-model.md).
+
+For workflow chain kinds, see the [versioned workflow evidence specification](workflow-evidence.md).

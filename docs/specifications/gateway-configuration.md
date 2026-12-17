@@ -7,6 +7,7 @@ Supply an operator-controlled JSON file to `writwell gateway validate|inspect|se
 | `version` | Required. `writwell.gateway/v1alpha1`. |
 | `contract` | Required path to the M1 YAML contract. Relative paths resolve from the configuration directory. |
 | `session_id` | Required validated Writwell session ID. The contract sets duration and budget. Creation binds the compiled contract digest. |
+| `workflow` | Optional trusted workflow ID. Provision a new database for [workflow mode](workflow-lifecycle.md). MCP clients do not supply this value. |
 | `upstreams` | One to eight configured upstreams. Each has an `id`, `executable`, `args`, `working_directory` and `inherit_environment`. |
 | `bindings` | One to 64 bindings, each with `name`, `server`, `tool`, `action`, `resource_argument`, `flow` and `fingerprint`. |
 | `limits` | Required bounded runtime settings below. |

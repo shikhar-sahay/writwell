@@ -33,7 +33,8 @@ Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
-M5 — Connected Operator Workstation
+M7 — Durable Multi-Tool Workflow Authorization
+The M5 Connected Operator Workstation now manages workflow lifecycle and shared security state.
 The MCP 2026-07-28 gateway signs durable authorization and operator approval records.
 The authenticated local workstation connects to the gateway and runs offline evidence, replay and bounded analysis.";
 

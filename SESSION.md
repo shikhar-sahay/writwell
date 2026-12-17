@@ -2,9 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-PREVIEW-03 evaluator rehearsal and owner launch decision |
+| Task | WW-M7-01 durable workflow authorization |
 | Updated | 2026-12-17 IST |
 | Branch | main |
+
+## WW-M7-01 acceptance matrix
+
+Baseline `f55470120144502b0e3b580bc3647388b6b95ae7` verified clean and synchronized with authenticated private main, ahead/behind 0/0. Initial docs validation passed. The [workflow security design](docs/specifications/workflow-security-model.md) reuses the existing single durable session and multi-upstream dispatch path.
+
+| Acceptance | Proof required | State |
+| --- | --- | --- |
+| Identity, migration and binding | Immutable opt-in workflow and session alignment. Preserve legacy databases, signing keys, approvals and evidence. Migration rollback and incompatible config tests. | Implementation under verification |
+| Lifecycle and operator authority | Authenticated creation, activation, pause, resume, termination and clock-driven expiry. Stale revision and concurrent reservation tests. | Implementation under verification |
+| Budget and information flow | One transaction authority, high-water label across two actual upstreams, no dispatch after invalid state or insufficient clearance, independent counters and restart proof. | Implementation under verification |
+| Approvals and crash recovery | Exact one-use grant, workflow boundaries, no budget refund or redispatch, durable uncertainty and interruption coverage. | Implementation under verification |
+| Evidence, replay and bounded analysis | Verify signed workflow history and legacy bundles, policy divergence and a reproducible finite information-flow counterexample. | Implementation under verification |
+| Workstation | Live committed lifecycle, identity, usage and approvals. Authenticated CSRF-protected actions, stale handling and browser acceptance. | Implementation under verification |
+| Release engineering | Reproducible optimized measurements, local gates, Windows and Ubuntu private package acceptance and exact-commit CI. | Implementation under verification |
+| Delivery | Private main synchronized, no external distribution, owner record remains HOLD. | HOLD preserved |
+
+Windows local checkpoint: 36 anchored workflow receipts, 11 baseline decisions, first divergence at 7, five-transition counterexample, and independent offline counts unchanged at vault 1 and writer 2. Storage migration, lifecycle race and reservation recovery regressions passed. See the [engineering handoff](docs/engineering/handoffs/WW-M7-01.md). Final package, benchmark and exact hosted results remain pending.
 
 ## WW-PREVIEW-03 acceptance matrix
 

@@ -37,6 +37,7 @@ fn status_discloses_the_m5_scope() {
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).expect("UTF-8 status");
     assert!(text.contains("M5"));
+    assert!(text.contains("M7 — Durable Multi-Tool Workflow Authorization"));
     assert!(text.contains("authenticated local workstation"));
     assert!(text.contains("MCP 2026-07-28"));
 }

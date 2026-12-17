@@ -82,3 +82,5 @@ Replay and the checker use the contract evaluator and reservation calculation th
 ## Persistence and failure boundaries
 
 M3 reservations and normalized request identities survive gateway restart. Recovery marks unfinished records unknown and preserves consumed budget and approvals. The [durable authorization specification](../specifications/durable-authorization.md) defines ownership and transactions. A policy verdict, atomic reservation, dispatch attempt and observed result carry different meanings. Once a send may have occurred, timeout or termination cannot establish whether the upstream performed side effects. Direct tool access, malicious executable behavior and upstream resource interpretation remain deployment risks. See the [threat model](../security/threat-model.md).
+
+[M7 workflows](../specifications/workflow-security-model.md) extend the same gateway authority. The existing pinned multi-upstream supervisor dispatches only after the workflow-aware reservation and attempt commits.

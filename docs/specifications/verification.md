@@ -29,3 +29,5 @@ target/debug/writwell verify reproduce --counterexample counterexample.json --js
 ```
 
 On Windows use `target\debug\writwell.exe`. The checked scenario deliberately permits a transfer that violates the supplied operator assertion. See [trace replay](replay.md) for recorded history analysis.
+
+[Workflow scenario version 2](workflow-verification.md) extends the finite model with the authorized lifecycle and cross-tool transfer properties.

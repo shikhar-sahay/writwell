@@ -1,0 +1,9 @@
+# Workflow evidence
+
+Workflow chains begin with the versioned `workflow_session_v1` activation marker and a signed `workflow_v1` configured record. Each later workflow record binds the domain-separated workflow identity commitment, lifecycle status and revision, policy counters and label. Context in every signed receipt binds the session, contract and effective configuration. `workflow_denied_v1` receipts retain the lifecycle revision and normalized request commitment for calls refused by the workflow gate.
+
+Authorization, approval, attempt, outcome and recovery receipts share the same chain. Their context and verified sequence determine the applicable workflow and lifecycle revision. Termination or pause invalidation and its receipts commit atomically with the workflow lifecycle row. Startup reconciles the signed workflow identity, revision, phase and event time with the database.
+
+Offline verification independently checks the workflow record sequence, lifecycle, reservation continuity, budget, attempt generation across lifecycle revisions and grant commitment, use and lifetime. Exact label propagation can be checked when signed authorization metadata is present. Evidence-only capture supports conservative monotonicity checking without reconstructing a redacted classification input. The verifier exposes a committed workflow summary when present. Use an independently retained key and checkpoint for trust and anchored coverage. A valid unanchored prefix does not establish completeness.
+
+Existing standalone receipt, manifest and checkpoint encodings remain canonical. The workflow event variants carry their own version in the kind. Older binaries lack those variants. SHA-256 commitments to identifiers, labels or arguments may be guessable. Raw tool results, secret signing material and raw arguments stay outside signed export. See [signed evidence](evidence.md).

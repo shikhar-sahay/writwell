@@ -77,3 +77,12 @@
 - [WW-M4-01](engineering/handoffs/WW-M4-01.md) records signed evidence, replay and bounded verification.
 - [WW-M5-01](engineering/handoffs/WW-M5-01.md) records the operator API, connected frontend and real browser acceptance.
 - [WW-RC-01](engineering/handoffs/WW-RC-01.md) records the release assurance review and remaining owner decisions.
+
+## Workflow specifications
+
+- [Workflow security model](specifications/workflow-security-model.md)
+- [Workflow lifecycle](specifications/workflow-lifecycle.md)
+- [Workflow information flow](specifications/workflow-information-flow.md)
+- [Workflow evidence](specifications/workflow-evidence.md)
+- [Workflow replay](specifications/workflow-replay.md)
+- [Workflow verification](specifications/workflow-verification.md)

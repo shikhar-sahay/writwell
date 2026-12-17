@@ -17,3 +17,5 @@ Pass an alternative contract to the same strict compiler. Independent mode proje
 The report shows original and recomputed verdicts, policy reason and effective disposition, consumption, budget and confidentiality. Approvals use exact selector rules under their respective contracts. The first material difference marks the divergence in the recorded sequence. Subsequent sequential comparisons are hypothetical continuations of the supplied inputs. The replay engine generates no new agent actions or tool results. A prior observed result remains an immutable fact in the trace. The alternative execution classification remains hypothetical or unknown.
 
 The offline analysis library depends on core, contract and evidence only. The CLI reads bounded artifacts. Neither baseline nor counterfactual analysis starts a gateway or upstream or sends a request. See [signed evidence](evidence.md).
+
+See [workflow replay](workflow-replay.md) for fixed lifecycle controls and hypothetical policy changes in workflow traces.

@@ -27,3 +27,5 @@ Wall time is sampled when the gateway starts and advances with monotonic elapsed
 The ledger retains canonical digests, action labels, resource labels, argument names, approval and execution states, and timestamps. Full argument values and results are absent from the database. Resource and argument names can still reveal information. An ordinary SHA-256 digest offers no confidentiality for guessable input. Signed evidence commits with each security transition. Startup checks the signed chain and reconciles recorded session and covered request fields against operational state. See [signed evidence](evidence.md).
 
 See [approval authority](approval-authority.md) and [execution recovery](execution-recovery.md).
+
+M7 v3 adds [workflow lifecycle](workflow-lifecycle.md) state under the same exclusive SQLite owner. Standalone history remains standalone and keeps its signed receipts.

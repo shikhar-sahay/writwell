@@ -18,3 +18,5 @@ target/python-interop/bin/python integration/mcp/python_interop.py
 ```
 
 On Windows use `target\python-interop\Scripts\python.exe` for both commands. Build the CLI before running the fixture. The suite uses a deterministic client and synthetic files. Configure a modern agent client to launch `writwell gateway serve --config <absolute-config>` as its stdio tool server, separately from the workstation. HTTP MCP, resources, prompts, subscriptions, arbitrary extensions and older lifecycle negotiation are outside this delivery.
+
+M7 workflow mode retains the same MCP 2026-07-28 stdio surface. It binds one configured session for the connection, with no client workflow selector. [Workflow security model](../specifications/workflow-security-model.md)

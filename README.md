@@ -155,3 +155,5 @@ Engineering packages with a bundled preview script support the [synthetic previe
 Release operators can use the [private candidate registry](docs/release/preview/candidates.md) for offline archive verification and the [local diagnostic workflow](docs/release/preview/diagnostics.md) for synthetic failures.
 
 The [private preview evaluator guide](docs/release/preview/evaluator-start.md) documents a synthetic-only rehearsal. External delivery is controlled by the [owner decision process](docs/release/preview/launch-decision.md).
+
+[Durable workflows](docs/specifications/workflow-security-model.md) connect configured MCP tools through one authorization context, with durable confidentiality, a shared budget and authenticated lifecycle controls. Private distribution still requires the owner’s approval.

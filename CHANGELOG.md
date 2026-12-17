@@ -4,6 +4,9 @@
 
 ### Added
 
+- Opt-in durable workflows with one pinned session, shared multi-tool budget and confidentiality, authenticated lifecycle controls, signed workflow receipts and versioned bounded verification.
+- Workflow inspection and confirmation in the connected workstation and real cross-tool, crash-window and package acceptance.
+
 - Candidate-specific evaluator start, synthetic session, result reference, troubleshooting, owner decision and prospective distribution runbook.
 - Exact-reference recipient rehearsal with staged verifier inputs, packaged diagnosis and guarded cleanup checks.
 

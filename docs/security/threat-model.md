@@ -51,3 +51,5 @@ Comprehensive host sandboxing, perfect data provenance, semantic injection detec
 | Analysis inputs and conclusions | Strict finite scenarios, explicit model bounds and verified metadata, with missing data and resource exhaustion reported separately. | Alternative responses and future decisions are unknown. The model covers its declared finite abstraction. |
 
 See [signed evidence](../specifications/evidence.md), [trace replay](../specifications/replay.md) and [bounded verification](../specifications/verification.md).
+
+[M7 workflow boundaries](../specifications/workflow-security-model.md) share monotonic state across tools in one configured session. Transfers outside this mediated workflow, malicious upstream behavior and host data movement require separate controls.

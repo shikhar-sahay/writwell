@@ -71,3 +71,5 @@ The normative revision and schemas were retrieved on 2026-12-07 IST. SDK and rel
 - [Official 2026-07-28 release](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
 - [TypeScript SDK modern protocol migration](https://ts.sdk.modelcontextprotocol.io/v2/migration/support-2026-07-28)
 - [Specification source repository](https://github.com/modelcontextprotocol/modelcontextprotocol)
+
+M7 [workflow binding](workflow-security-model.md) is selected by trusted startup configuration. It uses the same MCP wire mode and pinned tool catalog across multiple upstreams.
