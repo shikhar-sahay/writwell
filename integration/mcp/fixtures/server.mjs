@@ -12,7 +12,7 @@ serveStdio(() => {
   const server = new McpServer({ name: "writwell-instrumented-fixture", version: "1.0.0" });
   const config = {
     inputSchema: z.strictObject({
-      path: z.string().min(1).max(mode === "changed" ? 63 : 64),
+      path: z.string().min(1).max((mode === "changed" || (mode === "management" && existsSync("schema-changed"))) ? 63 : 64),
       value: z.string().min(1).max(64),
     }),
     outputSchema: z.strictObject({ written: z.string(), bytes: z.number().int() }),

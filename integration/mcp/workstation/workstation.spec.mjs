@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { binary, connect, contract, initialize, raw, request, setup, tool, waitFor } from "../harness.mjs";
 
-import { readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
+import { lifecycle, readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
+
+import { manage, managedFixture } from "../management.mjs";
 
 const packaged = process.env.WRITWELL_PACKAGED_ACCEPTANCE === "1";
 const assets = fileURLToPath(new URL("../../../frontend/dist", import.meta.url));
@@ -413,5 +415,117 @@ test("authenticated workflow page controls the durable gateway lifecycle", async
     expect(counts()).toEqual([1, 0]);
   } finally {
     for (const dispose of cleanup.reverse()) await dispose();
+  }
+});
+
+test("authenticated management workstation uses the committed registry and signed evidence", async ({ page, context }) => {
+  const cleanup=[];
+  const {fixture,allCounts,secondContract}=managedFixture({after:(fn)=>cleanup.push(fn)});
+  try {
+    const {client}=await connect(null,fixture);
+    const web=await workstation(fixture);
+    const endpoint=web.origin+"/api/v1/management";
+    expect((await context.request.get(endpoint)).status()).toBe(401);
+    await page.goto(web.origin+"/management");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button",{name:"Connect workstation"}).click();
+    await expect(page.getByRole("heading",{name:"Management",exact:true})).toBeVisible();
+    const auth=await (await context.request.get(web.origin+"/api/v1/auth")).json();
+    const headers={Origin:web.origin,"X-Writwell-CSRF":auth.csrf};
+    expect((await context.request.post(endpoint+"/change",{headers:{Origin:web.origin},data:{}})).status()).toBe(403);
+    let revision=0;
+    manage(fixture,["server","admit","fixture",revision++]);
+    await expect(page.getByText("Management revision",{exact:true}).locator("xpath=following-sibling::dd")).toHaveText("1");
+    await page.locator("summary").filter({hasText:/^fixture /}).click();
+    await page.getByRole("button",{name:"Validate fixture",exact:true}).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading",{name:"Management result"})).toBeVisible();
+    revision++;
+    manage(fixture,["server","state","fixture","enabled",revision++]);
+    for(const server of ["mirror","vault"]){
+      manage(fixture,["server","admit",server,revision++]);
+      manage(fixture,["server","validate",server,revision++]);
+      manage(fixture,["server","state",server,"enabled",revision++]);
+    }
+    const profile=manage(fixture,["profile"]);
+    const selectCommitted=async (target) => {
+      await expect.poll(async()=> {
+        const observed=await (await context.request.get(endpoint)).json();
+        return observed.registry?.revision;
+      }).toBe(target);
+      await expect(page.getByText("Management revision",{exact:true}).locator("xpath=following-sibling::dd")).toHaveText(String(target));
+    };
+    const primary=readFileSync(join(fixture.root,"contract.yaml"),"utf8");
+    await selectCommitted(revision);
+    await page.getByLabel("Policy source").fill(primary);
+    await expect.poll(async()=>await page.getByRole("button",{name:"Compile and admit policy"}).isEnabled()).toBe(true);
+    await page.getByRole("button",{name:"Compile and admit policy"}).click();
+    await selectCommitted(++revision);
+    await page.locator("summary").filter({hasText:/revision 1/}).click();
+    await page.getByRole("button",{name:"Validate policy 1"}).click();
+    await selectCommitted(++revision);
+    await page.getByLabel("Policy source").fill(readFileSync(secondContract,"utf8"));
+    await page.getByRole("button",{name:"Compile and admit policy"}).click();
+    await selectCommitted(++revision);
+    await page.locator("summary").filter({hasText:/revision 2/}).click();
+    await page.getByRole("button",{name:"Validate policy 2"}).click();
+    await selectCommitted(++revision);
+    const rows=(await (await context.request.get(endpoint)).json()).registry.policies;
+    const alternate=Object.keys(rows).find(key=>key!==profile.policy);
+    await page.getByLabel("Original policy").selectOption(profile.policy);
+    await page.getByLabel("Alternative policy").selectOption(alternate);
+    await page.getByRole("button",{name:"Compare policies"}).click();
+    await expect(page.getByRole("heading",{name:"Management result"})).toBeVisible();
+    await page.getByRole("button",{name:"Preview impact"}).click();
+    await expect(page.getByRole("heading",{name:"Management result"})).toBeVisible();
+    const preview=await (await context.request.post(endpoint+"/preview",{headers,data:profile})).json();
+    expect(preview.compatible).toBe(true);
+    await page.getByRole("button",{name:"Record snapshot"}).click();
+    await selectCommitted(++revision);
+    const digest=preview.proposed;
+    const activation={revision:revision-1,change:{operation:"activate",digest,rollback:false},confirmation:"ACTIVATE "+digest};
+    expect((await context.request.post(endpoint+"/change",{headers,data:activation})).status()).toBe(409);
+    await page.locator("summary").filter({hasText:digest.slice(0,12)}).click();
+    await page.getByRole("button",{name:"Activate snapshot"}).click();
+    let dialog=page.getByRole("dialog");
+    await dialog.getByLabel("Confirmation phrase").fill("ACTIVATE "+digest);
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    await selectCommitted(++revision);
+    await page.getByRole("button",{name:"Bind this context"}).click();
+    dialog=page.getByRole("dialog");
+    await dialog.getByLabel("Confirmation phrase").fill("BIND "+digest);
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    await selectCommitted(++revision);
+    lifecycle(fixture,"create",0);
+    lifecycle(fixture,"activate",1);
+    await tool(client,"write_note","allowed.txt");
+    await page.getByRole("button",{name:"Disable fixture"}).click();
+    dialog=page.getByRole("dialog");
+    await expect(dialog.getByRole("button",{name:"Confirm decision"})).toBeDisabled();
+    await dialog.getByLabel("Confirmation phrase").fill("DISABLE fixture");
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    await selectCommitted(++revision);
+    await assert.rejects(tool(client,"write_note","second.txt"),error=>error.code===-32032);
+    expect(allCounts()).toEqual([0,1,0]);
+    await fits(page,390,850);
+    await page.getByRole("link",{name:"Inspect workflow",exact:true}).click();
+    await expect(page.getByText("Bound snapshot",{exact:true})).toBeVisible();
+    const bundle=await (await context.request.get(web.origin+"/api/v1/evidence/bundle")).text();
+    const key=await (await context.request.get(web.origin+"/api/v1/evidence/key")).text();
+    const checkpoint=await (await context.request.get(web.origin+"/api/v1/evidence/checkpoint")).text();
+    await page.goto(web.origin+"/evidence/verify");
+    await page.getByLabel("Evidence bundle JSON",{exact:true}).fill(bundle);
+    await page.getByLabel("Trusted public key JSON",{exact:true}).fill(key);
+    await page.getByLabel("Trusted checkpoint JSON (optional)",{exact:true}).fill(checkpoint);
+    await page.getByRole("button",{name:"Verify bundle",exact:true}).click();
+    await expect(page.getByText("valid checkpoint anchored",{exact:true}).first()).toBeVisible();
+    await page.getByRole("button",{name:"Sign out",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Connect as operator"})).toBeVisible();
+    expect(allCounts()).toEqual([0,1,0]);
+  } finally {
+    for(const dispose of cleanup.reverse()) await dispose();
   }
 });
