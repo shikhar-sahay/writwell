@@ -472,7 +472,7 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
                     ["Expires", time(info.expires_at)],
                   ]}
                 />
-                {info.workflow && (
+                {Boolean(info.workflow) && (
                   <p>
                     <Link href="/workflow">Manage workflow lifecycle</Link>
                   </p>
