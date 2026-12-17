@@ -2,6 +2,7 @@
 mod chain;
 mod encoding;
 mod event;
+pub mod management;
 mod workflow;
 
 pub use chain::{

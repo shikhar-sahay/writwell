@@ -72,6 +72,17 @@ impl ContractPolicy {
         self.revision
     }
 
+    pub fn selectors(&self) -> impl Iterator<Item = &Selector> {
+        self.permissions
+            .iter()
+            .chain(&self.denials)
+            .chain(&self.approvals)
+    }
+
+    pub fn declares_destination(&self, destination: &DestinationId) -> bool {
+        self.information_flow.destinations.contains_key(destination)
+    }
+
     pub fn explicitly_denies(&self, selector: &Selector) -> bool {
         self.denials.contains(selector)
     }
