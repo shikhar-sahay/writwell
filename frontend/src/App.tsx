@@ -19,6 +19,7 @@ import {
 } from "./operations";
 import { Badge, Link, Notice } from "./ui";
 import { Workflow } from "./workflow";
+import { Management } from "./management";
 
 const Analysis = lazy(() => import("./analysis"));
 const Evidence = lazy(() => import("./evidence"));
@@ -26,6 +27,7 @@ const navigation = [
   ["/overview", "Overview", "◫"],
   ["/sessions", "Live Sessions", "▤"],
   ["/workflow", "Workflow", "↳"],
+  ["/management", "Management", "≋"],
   ["/contracts", "Contracts", "◇"],
   ["/approvals", "Approvals", "✓"],
   ["/replay", "Replay Lab", "⇆"],
@@ -361,6 +363,7 @@ function Workspace({
             )}
             {visible?.[0] === "/sessions" && <Sessions {...props} />}
             {visible?.[0] === "/workflow" && <Workflow {...props} />}
+            {visible?.[0] === "/management" && <Management {...props} />}
             {visible?.[0] === "/contracts" && <Contracts {...props} />}
             {visible?.[0] === "/approvals" && <Approvals {...props} />}
             {visible?.[0] === "/evidence" && <Evidence {...props} />}

@@ -92,6 +92,24 @@ export function Workflow({ epoch, session, changed }: WorkspaceProps) {
                   items={[
                     ["Workflow ID", workflowId],
                     ["Lifecycle", human(status)],
+                    ...(object(info.management).bound
+                      ? ([
+                          [
+                            "Bound snapshot",
+                            <Digest
+                              key="bound"
+                              value={object(info.management).bound}
+                            />,
+                          ],
+                          [
+                            "Default snapshot",
+                            <Digest
+                              key="default"
+                              value={object(info.management).default}
+                            />,
+                          ],
+                        ] as [string, React.ReactNode][])
+                      : []),
                     ["Revision", display(revision)],
                     [
                       "Contract",
