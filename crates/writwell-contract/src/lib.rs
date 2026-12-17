@@ -3,6 +3,7 @@
 mod compile;
 mod decision;
 mod session;
+mod workflow;
 mod yaml;
 
 pub use compile::{
@@ -14,4 +15,5 @@ pub use session::{
     Reservation, ReservationCounters, ReservationOutcome, Session, SessionCheckpoint, SessionError,
     SessionSnapshot, SessionStore, reservation_counters,
 };
+pub use workflow::{WorkflowAction, WorkflowState};
 pub use yaml::MAX_CONTRACT_BYTES;

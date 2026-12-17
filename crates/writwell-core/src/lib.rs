@@ -67,6 +67,7 @@ identifier!(ServerId, "server identifier");
 identifier!(ToolId, "tool identifier");
 identifier!(Action, "action");
 identifier!(SessionId, "session identifier");
+identifier!(WorkflowId, "workflow identifier");
 identifier!(RequestId, "request identifier");
 identifier!(DestinationId, "destination identifier");
 
