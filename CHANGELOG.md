@@ -4,6 +4,9 @@
 
 ### Added
 
+- Managed server and policy revisions, immutable configuration snapshots, and signed activation, rollback, binding, disable and retirement.
+- Authenticated registry CLI and workstation, configuration-aware replay and bounded management checks, and a packaged three-process synthetic demonstration.
+
 - Opt-in durable workflows with one pinned session, shared multi-tool budget and confidentiality, authenticated lifecycle controls, signed workflow receipts and versioned bounded verification.
 - Workflow inspection and confirmation in the connected workstation and real cross-tool, crash-window and package acceptance.
 

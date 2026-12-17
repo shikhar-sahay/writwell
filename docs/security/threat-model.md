@@ -53,3 +53,7 @@ Comprehensive host sandboxing, perfect data provenance, semantic injection detec
 See [signed evidence](../specifications/evidence.md), [trace replay](../specifications/replay.md) and [bounded verification](../specifications/verification.md).
 
 [M7 workflow boundaries](../specifications/workflow-security-model.md) share monotonic state across tools in one configured session. Transfers outside this mediated workflow, malicious upstream behavior and host data movement require separate controls.
+
+## Managed configuration
+
+Stable IDs, exact schema pins and immutable snapshot bindings reduce substitution risk. The operator owns the admitted launch inputs, policy and SQLite directory. Writwell commits launch configuration and selected environment values and does not elevate its commitment into an executable byte identity or host isolation claim. Cross-database administration, local administrator compromise, already-started effects and trust in upstream data classifications remain outside this boundary. See [managed configuration](../specifications/managed-configuration.md).

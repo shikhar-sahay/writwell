@@ -30,6 +30,7 @@
 - [CLI reference](specifications/cli.md) lists current commands, input requirements and exit codes.
 - [Operator API](specifications/operator-api.md) defines the authenticated loopback routes, bounds and errors. [OpenAPI document](specifications/operator-api.openapi.json)
 - [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
+- [Managed configuration](specifications/managed-configuration.md) defines registry, activation, administrative restrictions and the three-server demonstration.
 - [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
 - [Durable authorization](specifications/durable-authorization.md) defines SQLite state, ownership and reservation transactions.
 - [Approval authority](specifications/approval-authority.md) defines local credentials and the grant lifecycle.
@@ -66,6 +67,7 @@
 - [0006 Dark-first workstation](architecture/decisions/0006-dark-first-workstation.md)
 - [0007 Transactional evidence](architecture/decisions/0007-transactional-evidence.md)
 - [0008 Workstation ownership boundary](architecture/decisions/0008-workstation-owner-boundary.md)
+- [0009 Managed configuration ownership](architecture/decisions/0009-managed-configuration-ownership.md)
 
 ## Archived handoffs
 

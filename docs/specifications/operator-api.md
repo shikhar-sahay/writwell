@@ -32,3 +32,7 @@ Workflow mutations use the current workflow revision and the authenticated opera
 Authenticated SSE sends committed sequence and revision changes, connection state, and heartbeats. Reconnect refreshes bounded durable reads. An event notification carries no full arguments or results. Observed upstream health is timestamped from catalog discovery and later traffic. Idle processes can change after the last observation.
 
 Uploads are limited to 8 MiB including JSON framing. The service admits 12 active requests and four streams. Six analysis records and two blocking workers bound analysis. Completed records are retained for up to ten minutes and may be evicted sooner. Queued jobs can be cancelled. A running computation continues to its bound and its result is discarded if cancelled. Analysis jobs are session-scoped and have no upstream dispatch interface.
+
+## Managed configuration
+
+Authenticated reads are `GET /api/v1/management` and `GET /api/v1/management/policies/{digest}`. Exact Origin and CSRF checks apply to `POST /api/v1/management/{change,policy,validate-server,compare,preview}`. Requests carry typed operation inputs and mutation requests include the expected registry revision. Stale or invalid state returns a conflict. Disable, retire, activate, rollback and bind require exact target-bound confirmation. The browser cannot admit executable launch settings. See [managed configuration](managed-configuration.md).

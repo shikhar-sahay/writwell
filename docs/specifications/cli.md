@@ -45,3 +45,7 @@ Outputs are created at new files and existing paths are refused. The offline ana
 | 3 | Invalid or unsupported artifact or semantics at the command boundary, or a storage, input or output failure. |
 | 4 | Incomplete trusted checkpoint coverage, inconclusive replay, or a state/transition resource limit. |
 | 5 | Baseline decision mismatch or a discovered invariant counterexample. |
+
+## Managed configuration
+
+Use `writwell operator --config gateway.json registry` followed by `inspect`, `profile`, or the `server`, `policy` and `snapshot` commands listed in `operator --help`. `writwell storage provision --config new.json --from gateway.json` provisions a fresh isolated context from the currently selected default. See the [operational sequence](managed-configuration.md).

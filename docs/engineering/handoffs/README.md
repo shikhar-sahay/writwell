@@ -19,3 +19,5 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-PREVIEW-03 evaluator rehearsal and owner launch decision](WW-PREVIEW-03.md)
 
 - [WW-M7-01 durable multi-tool workflow authorization](WW-M7-01.md)
+
+- [WW-M8-01 trusted server and policy management](WW-M8-01.md)

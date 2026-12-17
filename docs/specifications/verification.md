@@ -31,3 +31,7 @@ target/debug/writwell verify reproduce --counterexample counterexample.json --js
 On Windows use `target\debug\writwell.exe`. The checked scenario deliberately permits a transfer that violates the supplied operator assertion. See [trace replay](replay.md) for recorded history analysis.
 
 [Workflow scenario version 2](workflow-verification.md) extends the finite model with the authorized lifecycle and cross-tool transfer properties.
+
+## Managed configuration model
+
+Scenario version 3 adds `management: {server, alternate_contract}` and finite enable, disable, activate, rollback and stale-edit transitions. The model keeps one pinned workflow, projects administrative gating onto the selected server and checks accounting continuity, revision safety and dispatch suppression. The authoritative contract evaluator still decides requests. Finite exploration does not validate the native process supervisor, SQLite, operating system, or arbitrary deployments. See [managed configuration](managed-configuration.md).

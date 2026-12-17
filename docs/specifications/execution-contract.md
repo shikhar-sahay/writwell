@@ -82,3 +82,7 @@ Use `--json` to emit a JSON result on stdout and a structured error on stderr. P
 | 3 | Invalid contract |
 | 4 | Deny decision |
 | 5 | Approval required |
+
+## Registering a policy revision
+
+Managed registration uses this same compiler. Validate the contract against the proposed snapshot before activation. Name each server, tool and action exactly, including selectors that deny access. A transfer pin must name a destination declared by the policy. See [managed configuration](managed-configuration.md).

@@ -57,3 +57,7 @@ Retain the trusted public key and checkpoint independently of the gateway and it
 See [execution recovery](execution-recovery.md) and the [threat model](../security/threat-model.md).
 
 For workflow chain kinds, see the [versioned workflow evidence specification](workflow-evidence.md).
+
+## Managed configuration records
+
+The managed activation and versioned management records extend the existing evidence chain. The verifier reconstructs the registry and rejects invalid revisions, invalid binding, false administrative denials, or attempts on a disabled or superseded authorization epoch. Management receipts expose commitments and typed identifiers. Configured executable arguments, environment values and policy source are excluded. An independent checkpoint remains necessary to detect omitted suffixes. See [managed configuration](managed-configuration.md).

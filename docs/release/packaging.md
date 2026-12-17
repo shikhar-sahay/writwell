@@ -22,3 +22,7 @@ The producer includes upstream notices from the locked target graph. Four exact 
 ## Preview engineering registry
 
 Use the [candidate registry and verifier](preview/candidates.md) for exact no-extraction checks and bounded comparisons. A private platform job adds an engineering-only registry sidecar to the built archive after packaged tests. It keeps the file identity and workflow evidence outside the archive it describes. The installer labels adjacent checksums separately from independently expected digests. A clean package copies tracked script and documentation bytes from the identified commit to avoid checkout line-ending variation.
+
+## Managed configuration acceptance
+
+M8 private engineering candidates retain the existing archive format, platform prerequisites and historical candidate identities. Hosted acceptance invokes the installed CLI in disposable fixture roots and adds a three-process MCP scenario and a management workstation browser case. See [M8 acceptance and candidate records](../engineering/handoffs/WW-M8-01.md).

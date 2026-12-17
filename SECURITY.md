@@ -7,3 +7,7 @@ Writwell mediates a restricted modern MCP tools surface over local stdio. The ga
 The owner has yet to designate a confidential reporting channel or disclosure timeline. If you encounter a security issue, request a private reporting route from the repository owner before sharing sensitive details. Include the affected revision, deployment context, impact and a minimal description. Keep credentials and private data out of reports and project history. See the [draft reporting and maintenance proposal](docs/release/review/maintenance-disclosure.md) for the decisions required before public distribution.
 
 The [M7 workflow model](docs/specifications/workflow-security-model.md) binds confidentiality to one configured session and mediated upstreams. All preview distribution remains subject to explicit owner authorization.
+
+## Managed configuration
+
+Trusted local configuration and the authenticated operator define admitted server identity. A healthy process has no authority from discovery alone. The durable attempt requires the pinned bindings and current administrative gate. Workstation management can validate an observed admitted revision and inspect policy, snapshot and lifecycle state. Only the trusted local configuration and CLI select executable settings. The [managed configuration specification](docs/specifications/managed-configuration.md) describes process replacement, availability and recovery boundaries.

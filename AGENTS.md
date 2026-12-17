@@ -46,6 +46,7 @@ Use relative links and stable task IDs. Update the owner document when architect
 - Deny before dispatch, fail closed for unsupported security-sensitive operations and keep authorization independent of model judgment. Treat client and upstream input as untrusted.
 - Bind approvals to the request and context, and reserve budgets atomically before forwarding. Design for crashes, uncertain execution and concurrent requests.
 - Bind workflow context through trusted gateway configuration. Keep workflow lifecycle, reservations and signed receipts under the existing SQLite owner.
+- Keep managed configuration under the existing SQLite owner. A bound snapshot is immutable for the life of its context. Treat activation as a choice for future contexts and administrative restrictions as reductions in authority.
 - Limit guarantees to mediated operations and state explicit assumptions for evidence and verification.
 - Use strict TypeScript, Cargo formatting and Clippy. Prefer clear domain types, narrow interfaces and existing dependencies. Document a material dependency addition and keep lockfiles reproducible.
 - Never commit secrets, private runtime data, raw conversations or private evidence. Use fabricated fixtures with explicit labels for tests.

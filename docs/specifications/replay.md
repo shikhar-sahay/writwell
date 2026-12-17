@@ -19,3 +19,7 @@ The report shows original and recomputed verdicts, policy reason and effective d
 The offline analysis library depends on core, contract and evidence only. The CLI reads bounded artifacts. Neither baseline nor counterfactual analysis starts a gateway or upstream or sends a request. See [signed evidence](evidence.md).
 
 See [workflow replay](workflow-replay.md) for fixed lifecycle controls and hypothetical policy changes in workflow traces.
+
+## Snapshot-aware replay
+
+Managed evidence reports the immutable bound snapshot, historical administrative denials and final future-context default. Alternatives that require server/tool/action references outside the pinned inventory produce `incompatible_snapshot`. Administrative denials remain observed facts. See [managed configuration](managed-configuration.md).

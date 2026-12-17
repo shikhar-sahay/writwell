@@ -2,9 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-M7-01 durable workflow authorization |
+| Task | WW-M8-01 trusted server and policy management |
 | Updated | 2026-12-17 IST |
 | Branch | main |
+
+## WW-M8-01 acceptance matrix
+
+Baseline `410452872c32a89b72d4577b8747b39636b7aca5` verified clean and synchronized with authenticated private main. The [M7 implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50074577027) positively verified at `ef0f51827ac1d19aa032e011e877c427d8ae6ab9`, with 12 of 12 required jobs successful. Historical candidate records and the owner HOLD are preserved.
+
+| Acceptance | Required proof | Status |
+| --- | --- | --- |
+| Registry and migration | Immutable server and policy revisions, strict input and v3 preservation | Implemented and locally exercised; see handoff |
+| Snapshot and lifecycle | Compatibility, activation CAS, immutable binding, safe rollback and retirement | Implemented and locally exercised; see handoff |
+| Runtime and restrictions | Three pinned processes, observed catalog mismatch, final attempt guard and independent effect counts | Implemented and locally exercised; see handoff |
+| Durable integrity | Signed atomic management, crash and concurrency regressions, prior receipt compatibility | Implemented and locally exercised; see handoff |
+| Offline analysis | Verified configuration binding, historical replay, modeled administrative constraints with bounds | Implemented and locally exercised; see handoff |
+| Operator experience | Authenticated CLI, CSRF-protected browser management, real state and responsive controls | Implemented and locally exercised; see handoff |
+| Performance and platform delivery | Repeated real tests, measured benchmarks, exact hosted and verified Windows and Ubuntu packages | Hosted and measured acceptance in progress |
+| Owner boundary | Private engineering only, authorization remains HOLD | Preserved |
+
+Implementation pushed at `c26b2293e4f86b5712e3e2172e41a9326e00619d`. Local focused three-process and Chromium acceptance passed. Continue by running the optimized benchmark, inspecting the exact private run and verifying both produced archives. [Architecture](docs/specifications/managed-configuration.md) · [M8 handoff](docs/engineering/handoffs/WW-M8-01.md)
 
 ## WW-M7-01 acceptance matrix
 

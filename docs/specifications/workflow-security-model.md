@@ -11,3 +11,7 @@ The existing reservation transaction is the single budget and confidentiality au
 Labels originate in trusted binding metadata and the existing session evaluator. A reservation raises the durable confidentiality level monotonically, including when the eventual outcome is unknown. Transfers require destination clearance for the effective accumulated label. Declassification and workflow reuse are outside M7. Budget is measured in reservations and never refunded for an unknown, failed or stopped attempt. Pending requests and denials do not charge. A termination prevents new attempts after commit and cannot undo an attempt already committed.
 
 See [durable authorization](durable-authorization.md), [gateway configuration](gateway-configuration.md) and the [threat model](../security/threat-model.md).
+
+## Managed workflow binding
+
+An opted-in workflow requires a matching bound configuration before creation. The bound policy and trusted server revisions remain pinned through future default changes. A local server disable narrows new authority while preserving audit history and already consumed accounting. See [managed configuration](managed-configuration.md).

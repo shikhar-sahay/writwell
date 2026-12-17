@@ -68,6 +68,10 @@ Open the printed numeric loopback address and enter the one-use code shown in th
 
 ![Workstation overview during the real isolated MCP demonstration](docs/images/workstation/overview.png)
 
+## Manage trusted configurations
+
+Opt in with `managed: true` on a new durable gateway configuration. Admit immutable revisions from trusted local configuration, validate live MCP inventory against pinned schemas, and select validated policy and server revisions as a snapshot. Activation selects a default for future contexts. A running workflow keeps its original binding. Server disable closes new attempts under the same owner. See the [managed configuration guide](docs/specifications/managed-configuration.md) for setup, a real three-server demonstration and security boundaries.
+
 ## Verify evidence and analyze a trace
 
 Use `writwell storage init --config <path> --capture-replay` when initializing a new session whose normalized authorization metadata may be included in evidence. The default capture retains commitments and excludes resource labels and raw payloads. Existing M3 state can be upgraded offline with `writwell storage migrate --config <path>`. The activation receipt labels earlier history as unsigned.

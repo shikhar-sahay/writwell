@@ -11,6 +11,8 @@
 | M6 Interoperability, adversarial testing, benchmarks and release preparation | Private candidate delivered | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
 | M7 Durable multi-tool workflow authorization | Complete, private engineering only | Verify durable lifecycle and cross-tool clearance, evidence and replay, browser and package acceptance on Windows and Ubuntu. |
 
+| M8 Trusted configuration and policy lifecycle | Implementation delivered, acceptance in progress | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
+
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 
 WW-RC-01 reviews the private M6 candidate and prepares owner publication decisions outside milestone development. [Review dossier](docs/release/review/README.md)
@@ -20,3 +22,5 @@ WW-PREVIEW-01 adds a [packaged synthetic evaluation workflow](docs/engineering/h
 WW-PREVIEW-02 adds [candidate trust and local preview operations](docs/engineering/handoffs/WW-PREVIEW-02.md) with private delivery verified on both supported platforms and the owner gate on hold.
 
 WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepared the first cohort decision. Distribution remains owner-controlled.
+
+Proposed M9 priorities, subject to authorization, are a threat model for administering multiple durable contexts, scoped operator roles and revocation delivery, and controlled verification of executable identity. M8 remains single-owner per database.

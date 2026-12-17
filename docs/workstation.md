@@ -59,3 +59,7 @@ pnpm --dir integration/mcp test:browser
 Linux browser CI uses Ubuntu 24.04 and installs Chromium system dependencies using `--with-deps`. Screenshot and diagnostic artifacts are under `integration/mcp/test-results/workstation`. Use isolated fixtures for captures. If a review becomes stale, refresh it and confirm the current commitment. If replay data is missing, use a suitable replay-capture trace. See the [workstation security model](security/workstation.md).
 
 The authenticated **Workflow** page shows the configured workflow's committed lifecycle, session, reservation budget, confidentiality influence, approvals, outcomes and evidence head. Use the visible lifecycle action and confirm termination with the exact phrase. The existing event stream refreshes committed changes. [Lifecycle](specifications/workflow-lifecycle.md)
+
+## Managed configuration
+
+Open **Management** on an explicitly managed gateway to inspect persistent server revisions alongside process health and observed catalog differences. Compile and validate local policy text, compare revisions structurally, preview a snapshot and confirm activation for future contexts. **Workflow** shows the bound snapshot and current future default. Management actions refresh from the gateway owner and reject stale revisions. See the [managed configuration guide](specifications/managed-configuration.md).

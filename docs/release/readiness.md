@@ -25,3 +25,7 @@ The [candidate registry](preview/candidates.md) separates archive verification, 
 ## Proposed first cohort
 
 The [WW-PREVIEW-03 decision package](preview/launch-decision.md) recommends the [verified WW-PREVIEW-03 engineering candidate](preview/ww-preview-03-verified.json) for consideration. Both exact packages passed clean-extraction acceptance. The [rehearsal evidence](../engineering/handoffs/WW-PREVIEW-03.md) and [prospective runbook](preview/distribution-runbook.md) are separate from recipient authorization. Legal readiness, provenance acceptance and the owner distribution decision remain open.
+
+## M8 engineering candidate
+
+Managed configuration adds a new set of private engineering artifacts. Its implementation and artifact verification are tracked in [WW-M8-01](../engineering/handoffs/WW-M8-01.md). Historical binary identities and the [owner authorization HOLD](preview/authorization.md) are unchanged.

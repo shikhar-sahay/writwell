@@ -36,6 +36,8 @@ const required = [
   "docs/engineering/handoffs/WW-PREVIEW-02.md",
   "docs/engineering/handoffs/WW-PREVIEW-03.md",
   "docs/engineering/handoffs/WW-M7-01.md",
+  "docs/engineering/handoffs/WW-M8-01.md",
+  "docs/specifications/managed-configuration.md",
   "docs/specifications/workflow-security-model.md",
   "docs/specifications/workflow-lifecycle.md",
   "docs/specifications/workflow-information-flow.md",
