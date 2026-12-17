@@ -111,7 +111,9 @@ impl Journal {
         };
         let (chain, receipts) = journal.read_chain(connection)?;
         let workflow = Workflow::load(connection)?;
-        if chain.workflow() != workflow.as_ref().map(Workflow::witness).transpose()? {
+        if chain.is_workflow() != workflow.is_some()
+            || chain.workflow() != workflow.as_ref().map(Workflow::witness).transpose()?
+        {
             return Err(StorageError::Corrupt);
         }
         crate::audit::verify(connection, state, &receipts)?;

@@ -197,6 +197,10 @@ impl Chain {
         self.head
     }
 
+    pub fn is_workflow(&self) -> bool {
+        self.workflow.is_some()
+    }
+
     pub fn workflow(&self) -> Option<(Bytes<32>, WorkflowState, u64, Timestamp)> {
         self.workflow.as_ref().and_then(WorkflowHistory::witness)
     }
@@ -446,6 +450,12 @@ pub fn verify(
             }
         }
     };
+    if chain.is_workflow()
+        && chain.workflow().is_none()
+        && coverage == Coverage::ValidCheckpointAnchored
+    {
+        return Err(Error::Context);
+    }
     Ok(Report {
         format_valid: true,
         signatures_valid: true,

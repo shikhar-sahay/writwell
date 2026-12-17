@@ -166,3 +166,73 @@ impl Authority {
         Ok(json!(current))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Capture, Context, Database};
+    use std::sync::Arc;
+    use writwell_contract::compile;
+
+    #[test]
+    fn failed_lifecycle_receipt_rolls_back_termination_and_revision() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("private").join("state.sqlite");
+        let context = Context {
+            contract: Arc::new(
+                compile(include_bytes!(
+                    "../../../contracts/examples/local-read.yaml"
+                ))
+                .unwrap(),
+            ),
+            session: "session".parse().unwrap(),
+            configuration: [4; 32],
+            approval_seconds: 10,
+            max_records: 100,
+        };
+        let id = "workflow".parse().unwrap();
+        let db = Database::initialize(&path).unwrap();
+        let mut owner = Authority::initialize_bound(
+            db,
+            context.clone(),
+            Timestamp(1),
+            Capture::EvidenceOnly,
+            Some(&id),
+        )
+        .unwrap();
+        owner
+            .transition_workflow(&id, 0, WorkflowAction::Create, Timestamp(2))
+            .unwrap();
+        owner
+            .transition_workflow(&id, 1, WorkflowAction::Activate, Timestamp(3))
+            .unwrap();
+        let head = owner.evidence_bundle().unwrap().manifest.head;
+        owner
+            .db
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_evidence BEFORE INSERT ON main.evidence_receipts
+            BEGIN SELECT RAISE(ABORT,'synthetic lifecycle rollback'); END;",
+            )
+            .unwrap();
+        assert!(
+            owner
+                .transition_workflow(&id, 2, WorkflowAction::Terminate, Timestamp(4))
+                .is_err()
+        );
+        assert_eq!(owner.evidence_bundle().unwrap().manifest.head, head);
+        drop(owner);
+        let db = Database::open(&path).unwrap();
+        let mut owner = Authority::open_bound(db, context, Some(&id)).unwrap();
+        let after = owner.status(Timestamp(4)).unwrap();
+        assert_eq!(after["workflow"]["status"], "active");
+        assert_eq!(after["workflow"]["revision"], 2);
+        owner
+            .transition_workflow(&id, 2, WorkflowAction::Terminate, Timestamp(4))
+            .unwrap();
+        assert_eq!(
+            owner.status(Timestamp(4)).unwrap()["workflow"]["status"],
+            "terminated"
+        );
+    }
+}

@@ -42,11 +42,16 @@ impl Fixture {
             max_records: 100,
         };
         let db = Database::initialize(&path).unwrap();
+        let capture = if workflow.is_some() {
+            writwell_storage::Capture::AuthorizationMetadata
+        } else {
+            writwell_storage::Capture::EvidenceOnly
+        };
         let authority = Authority::initialize_bound(
             db,
             context.clone(),
             Timestamp(100),
-            writwell_storage::Capture::AuthorizationMetadata,
+            capture,
             workflow.as_ref(),
         )
         .unwrap();
