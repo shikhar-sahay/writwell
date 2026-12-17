@@ -39,6 +39,7 @@ pub enum Finding {
     InconsistentTransition,
     DecisionMismatch,
     MissingPolicyState,
+    IncompatibleSnapshot,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -79,8 +80,18 @@ pub struct Report {
     pub comparisons: Vec<Comparison>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workflow: Option<WorkflowReplay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub management: Option<ManagementReplay>,
 
     pub assumptions: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct ManagementReplay {
+    pub bound: Option<Bytes<32>>,
+    pub final_default: Option<Bytes<32>>,
+    pub revision: u64,
+    pub fixed_administrative_denials: Vec<u64>,
 }
 
 #[derive(Serialize)]
@@ -292,6 +303,16 @@ pub fn analyze(
     mode: Mode,
 ) -> Result<Report, writwell_evidence::Error> {
     let verification = verify(bundle, trusted, anchor)?;
+    let incompatible = verification.management.as_ref().is_some_and(|context| {
+        context.bound.is_some()
+            && contract.policy().selectors().any(|selector| {
+                !context.pinned_references.iter().any(|pin| {
+                    pin.server == selector.server
+                        && pin.tool == selector.tool
+                        && pin.action == selector.action
+                })
+            })
+    });
     let manifest = &bundle.manifest;
     let evaluated_contract = contract.digest().to_string();
     let identical_contract = evaluated_contract == manifest.context.contract.to_string();
@@ -308,6 +329,12 @@ pub fn analyze(
         finding_sequence: None,
         comparisons: Vec::new(),
         workflow: None,
+        management: verification.management.map(|context| ManagementReplay {
+            bound: context.bound,
+            final_default: context.default,
+            revision: context.revision,
+            fixed_administrative_denials: Vec::new(),
+        }),
         assumptions: "Signed gateway policy inputs and observed labels are used as supplied. Alternative approvals are unresolved for different contracts. Hypothetical authorizations have no execution result.",
     };
     let initial = &bundle.receipts[0].event;
@@ -317,6 +344,10 @@ pub fn analyze(
     }
     if verification.coverage == Coverage::ValidPrefixIncompleteCheckpoint {
         report.finding = Some(Finding::InsufficientCheckpointCoverage);
+        return Ok(report);
+    }
+    if incompatible {
+        report.finding = Some(Finding::IncompatibleSnapshot);
         return Ok(report);
     }
     if mode == Mode::Baseline && !identical_contract {
@@ -338,8 +369,21 @@ pub fn analyze(
     if *activation == Activation::WorkflowSessionV1 {
         report.assumptions = "Recorded workflow control transitions are fixed. Policy decisions are recomputed using the available signed metadata. Alternative grants do not transfer across contract digests. Hypothetical authorizations have no execution result.";
     }
+    if report.management.is_some() {
+        report.assumptions = "The verified bound snapshot, configured tool bindings and administrative restrictions stay fixed. Alternate policies use the recorded bindings. A hypothetical operation has no observed execution result.";
+    }
     if *capture == Capture::EvidenceOnly {
         report.finding = Some(Finding::MissingAuthorizationMetadata);
+        return Ok(report);
+    }
+    if let Some(configuration) = &report.management
+        && configuration.bound.is_none()
+        && bundle
+            .receipts
+            .iter()
+            .any(|receipt| matches!(receipt.event, Event::Authorization(_)))
+    {
+        report.finding = Some(Finding::MissingPolicyState);
         return Ok(report);
     }
     let session = &manifest.context.session;
@@ -364,9 +408,19 @@ pub fn analyze(
     let mut alternative_records = BTreeMap::new();
     let mut alternative_ids = BTreeMap::new();
     let mut original_ids = Vec::new();
+    let mut administrative_expiry = false;
     for receipt in &bundle.receipts[1..] {
         let at = receipt.body.at;
         let sequence = receipt.body.sequence;
+        if !matches!(
+            receipt.event,
+            Event::Approval {
+                change: ApprovalChange::Expired,
+                ..
+            }
+        ) {
+            administrative_expiry = false;
+        }
         if let Event::Authorization(event) = &receipt.event {
             let Some(request) = &event.request.metadata else {
                 report.finding = Some(Finding::MissingAuthorizationMetadata);
@@ -493,6 +547,16 @@ pub fn analyze(
                     original = *state;
                     next == Some(*state) && trace.presigned_approval_event.is_none()
                 }
+                Event::ManagementV1 { change, .. } => {
+                    administrative_expiry = change.invalidates_approvals();
+                    trace.presigned_approval_event.is_none()
+                }
+                Event::ManagementDeniedV1 { .. } => {
+                    report.management.as_mut().is_some_and(|context| {
+                        context.fixed_administrative_denials.push(sequence);
+                        trace.presigned_approval_event.is_none()
+                    })
+                }
                 Event::WorkflowV1 {
                     identity,
                     status,
@@ -525,6 +589,7 @@ pub fn analyze(
                         .approval(request, *commitment, *expires_at, *change, at)
                         .is_some()
                         && (*change != ApprovalChange::Expired
+                            || administrative_expiry
                             || at >= *expires_at
                             || at >= original.expires_at
                             || original.terminated_at.is_some()

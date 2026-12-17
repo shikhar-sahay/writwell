@@ -5,13 +5,14 @@ use writwell_contract::{
     CompiledContract, ReasonCode, Verdict, WorkflowAction, WorkflowState, compile, evaluate,
 };
 use writwell_core::{
-    Action, Classification, DataFlow, DestinationId, Request, RequestId, ResourceLabel, SessionId,
-    Timestamp, ToolId,
+    Action, Classification, DataFlow, DestinationId, Request, RequestId, ResourceLabel, ServerId,
+    SessionId, Timestamp, ToolId,
 };
 use writwell_evidence::{Bytes, PolicyState, canonical, decode, hash};
 
 pub const MODEL_VERSION: u16 = 1;
 pub const WORKFLOW_MODEL_VERSION: u16 = 2;
+pub const MANAGEMENT_MODEL_VERSION: u16 = 3;
 pub const MAX_SCENARIO_BYTES: usize = 128 * 1024;
 pub const MAX_COUNTEREXAMPLE_BYTES: usize = 256 * 1024;
 const MAX_REQUESTS: usize = 16;
@@ -54,6 +55,11 @@ pub enum Invariant {
     DestinationClearance {},
     SessionTermination {},
     WorkflowDispatchRequiresActive {},
+    DisabledServerNoDispatch {},
+    ManagementAccountingContinuity {},
+    ManagementRevisionSafety {},
+    NeverActivateAlternate {},
+
     DuplicateProtection {},
     RecoverySafety {},
     NeverAuthorizeResource {
@@ -87,6 +93,15 @@ pub struct Scenario {
     pub requests: Vec<Operation>,
     pub invariants: Vec<Invariant>,
     pub bounds: Bounds,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub management: Option<ManagementScenario>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagementScenario {
+    pub server: ServerId,
+    pub alternate_contract: String,
 }
 
 pub struct Model {
@@ -104,7 +119,10 @@ impl Model {
     }
 
     pub fn new(scenario: Scenario) -> Result<Self, String> {
-        if !matches!(scenario.version, MODEL_VERSION | WORKFLOW_MODEL_VERSION) {
+        if !matches!(
+            scenario.version,
+            MODEL_VERSION | WORKFLOW_MODEL_VERSION | MANAGEMENT_MODEL_VERSION
+        ) {
             return Err("unsupported model version".into());
         }
         if scenario.times.is_empty()
@@ -146,16 +164,48 @@ impl Model {
             return Err("duplicate invariant".into());
         }
         let contract = compile(scenario.contract.as_bytes()).map_err(|error| error.to_string())?;
+        if (scenario.version == MANAGEMENT_MODEL_VERSION) != scenario.management.is_some() {
+            return Err("scenario version 3 requires management inputs".into());
+        }
+        if let Some(management) = &scenario.management {
+            let alternate = compile(management.alternate_contract.as_bytes())
+                .map_err(|error| error.to_string())?;
+            if alternate.digest() == contract.digest()
+                || !scenario
+                    .requests
+                    .iter()
+                    .any(|op| op.request.selector.server == management.server)
+            {
+                return Err(
+                    "management model requires a distinct alternate and a modeled server".into(),
+                );
+            }
+        } else if scenario.invariants.iter().any(|rule| {
+            matches!(
+                rule,
+                Invariant::DisabledServerNoDispatch {}
+                    | Invariant::ManagementAccountingContinuity {}
+                    | Invariant::ManagementRevisionSafety {}
+                    | Invariant::NeverActivateAlternate {}
+            )
+        }) {
+            return Err("management invariant requires version 3".into());
+        }
+
         let policy = create_state(&contract, &scenario.session, scenario.times[0])
             .ok_or("invalid initial session time")?;
         let initial = State {
             policy,
             time_index: 0,
             ledger: vec![None; scenario.requests.len()],
-            workflow: (scenario.version == WORKFLOW_MODEL_VERSION).then_some(WorkflowProjection {
+            workflow: (scenario.version >= WORKFLOW_MODEL_VERSION).then_some(WorkflowProjection {
                 lifecycle: WorkflowState::Configured,
                 revision: 0,
             }),
+            management: scenario
+                .management
+                .as_ref()
+                .map(|_| ManagementProjection::default()),
         };
         let identity = hash(
             "writwell.verification.scenario.v1",
@@ -221,6 +271,19 @@ impl Model {
         } else if active(state.policy) {
             actions.push(Transition::Terminate);
         }
+        if let Some(management) = state.management {
+            actions.push(if management.alternate {
+                Transition::RollbackDefault(management.revision)
+            } else {
+                Transition::ActivateAlternate(management.revision)
+            });
+            if !management.disabled {
+                actions.push(Transition::DisableServer(management.revision));
+            }
+            if management.revision > 0 {
+                actions.push(Transition::ActivateAlternate(management.revision - 1));
+            }
+        }
         actions
     }
 
@@ -245,6 +308,10 @@ impl Model {
             }
             Transition::Deny(_) | Transition::Revoke(_) => return None,
             Transition::Attempt(slot) => {
+                let request = self.scenario.requests.get(usize::from(slot))?;
+                if self.administratively_denied(state, &request.request.selector.server) {
+                    return None;
+                }
                 let entry = next.ledger.get_mut(usize::from(slot))?.as_mut()?;
                 if !state.dispatch_active()
                     || entry.workflow_revision != state.workflow.map(|workflow| workflow.revision)
@@ -293,6 +360,32 @@ impl Model {
                 workflow.revision = workflow.revision.checked_add(1)?;
                 expire(&mut next);
             }
+            Transition::ActivateAlternate(revision)
+            | Transition::RollbackDefault(revision)
+            | Transition::DisableServer(revision) => {
+                let management = next.management.as_mut()?;
+                if management.revision != revision {
+                    return None;
+                }
+                match action {
+                    Transition::ActivateAlternate(_) if !management.alternate => {
+                        management.alternate = true
+                    }
+                    Transition::RollbackDefault(_) if management.alternate => {
+                        management.alternate = false
+                    }
+                    Transition::DisableServer(_) if !management.disabled => {
+                        management.disabled = true;
+                        for entry in next.ledger.iter_mut().flatten() {
+                            if matches!(entry.phase, Phase::Pending | Phase::Approved) {
+                                entry.phase = Phase::Expired;
+                            }
+                        }
+                    }
+                    _ => return None,
+                }
+                management.revision = management.revision.checked_add(1)?;
+            }
             Transition::Terminate => {
                 if next.workflow.is_some() || !active(next.policy) {
                     return None;
@@ -309,6 +402,15 @@ impl Model {
         })
     }
 
+    fn administratively_denied(&self, state: &State, server: &ServerId) -> bool {
+        state.management.is_some_and(|view| view.disabled)
+            && self
+                .scenario
+                .management
+                .as_ref()
+                .is_some_and(|config| &config.server == server)
+    }
+
     fn submit(
         &self,
         before: &State,
@@ -317,6 +419,11 @@ impl Model {
         index: usize,
     ) -> Option<()> {
         let operation = self.scenario.requests.get(index)?;
+        if self.administratively_denied(before, &operation.request.selector.server) {
+            observation.verdict = Some(Verdict::Deny);
+            return Some(());
+        }
+
         if before
             .workflow
             .is_some_and(|workflow| !workflow.lifecycle.permits_dispatch())
@@ -444,6 +551,16 @@ impl Model {
                     matches!(&op.request.flow, DataFlow::Transfer { destination, .. }
                         if !policy.permits_transfer(destination, effective.expect("operation supplies classification")))
                 }),
+                Invariant::DisabledServerNoDispatch {} => authorized(facts)
+                    && operation.is_some_and(|item| self.administratively_denied(before, &item.request.selector.server)),
+                Invariant::ManagementAccountingContinuity {} => before.management != state.management && before.policy != state.policy,
+                Invariant::ManagementRevisionSafety {} => match step.transition {
+                    Transition::ActivateAlternate(expected) | Transition::RollbackDefault(expected) | Transition::DisableServer(expected) =>
+                        before.management.is_none_or(|view| view.revision != expected)
+                        || state.management.is_none_or(|view| Some(view.revision) != expected.checked_add(1)),
+                    _ => false,
+                },
+                Invariant::NeverActivateAlternate {} => state.management.is_some_and(|view| view.alternate),
                 Invariant::WorkflowDispatchRequiresActive {} => authorized(facts) &&
                     before.workflow.is_none_or(|workflow| !workflow.lifecycle.permits_dispatch()),
                 Invariant::SessionTermination {} => facts.reservation && !active(before.policy),
@@ -523,6 +640,16 @@ pub struct State {
     pub ledger: Vec<Option<Entry>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow: Option<WorkflowProjection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub management: Option<ManagementProjection>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManagementProjection {
+    pub revision: u64,
+    pub alternate: bool,
+    pub disabled: bool,
 }
 
 impl State {
@@ -579,6 +706,9 @@ pub enum Transition {
     AdvanceTime,
     Terminate,
     Workflow(WorkflowAction),
+    ActivateAlternate(u64),
+    RollbackDefault(u64),
+    DisableServer(u64),
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
