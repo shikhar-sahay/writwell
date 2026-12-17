@@ -2,6 +2,7 @@ mod artifacts;
 mod contract;
 mod evidence;
 mod gateway;
+mod management;
 mod operator;
 mod replay;
 mod verify;

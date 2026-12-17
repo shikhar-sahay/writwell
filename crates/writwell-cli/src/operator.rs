@@ -13,6 +13,18 @@ use writwell_runtime::{
 const HELP: &str = "Writwell local operator commands
 
   writwell storage init|migrate --config <path> [--capture-replay]
+  writwell storage provision --config <new> --from <existing> [--capture-replay]
+  writwell operator --config <path> registry inspect|profile
+  writwell operator --config <path> registry server admit|validate <id> <revision> [trusted-config]
+  writwell operator --config <path> registry server inspect <digest>
+  writwell operator --config <path> registry server state <id> enabled|disabled|retired <revision>
+  writwell operator --config <path> registry policy add <source> <revision>
+  writwell operator --config <path> registry policy validate|retire <digest> <revision>
+  writwell operator --config <path> registry policy inspect <digest>
+  writwell operator --config <path> registry policy compare <before> <after>
+  writwell operator --config <path> registry snapshot preview <trusted-config>
+  writwell operator --config <path> registry snapshot create <trusted-config> <revision>
+  writwell operator --config <path> registry snapshot activate|rollback|bind <digest> <revision>
   writwell operator --config <path> init|rotate|status
   writwell operator --config <path> sessions inspect|terminate
   writwell operator --config <path> workflows inspect
@@ -34,18 +46,41 @@ pub(crate) fn storage(args: Vec<OsString>) -> io::Result<ExitCode> {
     let [command, flag, path, rest @ ..] = args.as_slice() else {
         return report(invalid(), 2);
     };
+    if command == "provision" && flag == "--config" {
+        let [from, prior, capture @ ..] = rest else {
+            return report(invalid(), 2);
+        };
+        if from != "--from" {
+            return report(invalid(), 2);
+        }
+        let Some(capture) = capture_flag(capture) else {
+            return report(invalid(), 2);
+        };
+        let result = (|| {
+            let source = Config::load(Path::new(prior)).map_err(|error| error.to_string())?;
+            let target = Config::load(Path::new(path)).map_err(|error| error.to_string())?;
+            target.provision_from(&source, capture)
+        })();
+        return report(result, 3);
+    }
     if (command != "init" && command != "migrate") || flag != "--config" {
         return report(invalid(), 2);
     }
-    let capture = match rest {
-        [] => Capture::EvidenceOnly,
-        [flag] if flag == "--capture-replay" => Capture::AuthorizationMetadata,
-        _ => return report(invalid(), 2),
+    let Some(capture) = capture_flag(rest) else {
+        return report(invalid(), 2);
     };
     let result = Config::load(Path::new(path))
         .map_err(|error| error.to_string())
         .and_then(|config| config.initialize_storage(capture, command == "migrate"));
     report(result, 3)
+}
+
+fn capture_flag(args: &[OsString]) -> Option<Capture> {
+    match args {
+        [] => Some(Capture::EvidenceOnly),
+        [flag] if flag == "--capture-replay" => Some(Capture::AuthorizationMetadata),
+        _ => None,
+    }
 }
 
 pub(crate) fn operator(args: Vec<OsString>) -> io::Result<ExitCode> {
@@ -84,6 +119,12 @@ pub(crate) fn operator(args: Vec<OsString>) -> io::Result<ExitCode> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
+    if let ["registry", command @ ..] = text.as_slice() {
+        return report(
+            runtime.block_on(crate::management::run(&config, credential, command)),
+            1,
+        );
+    }
     let result = match parse(&text) {
         Ok(Invocation::Command(command)) => {
             runtime.block_on(operator_call(&config, credential, command))
