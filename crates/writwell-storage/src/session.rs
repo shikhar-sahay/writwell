@@ -23,6 +23,7 @@ pub struct Authority {
     pub(crate) db: Database,
     pub(crate) context: Context,
     pub(crate) journal: Journal,
+    pub(crate) registry: Option<writwell_evidence::management::Registry>,
 }
 
 #[derive(Serialize)]
@@ -52,11 +53,22 @@ impl Authority {
     }
 
     pub fn initialize_bound(
+        db: Database,
+        context: Context,
+        at: Timestamp,
+        capture: Capture,
+        workflow: Option<&WorkflowId>,
+    ) -> Result<Self, StorageError> {
+        Self::initialize_managed(db, context, at, capture, workflow, None)
+    }
+
+    pub fn initialize_managed(
         mut db: Database,
         context: Context,
         at: Timestamp,
         capture: Capture,
         workflow: Option<&WorkflowId>,
+        profile: Option<&writwell_evidence::management::Snapshot>,
     ) -> Result<Self, StorageError> {
         let journal = Journal::initialize(&db.path, &context, capture, false)?;
         let start = SessionSnapshot::initial(&context.contract, context.session.clone(), at)
@@ -71,17 +83,21 @@ impl Authority {
                 sql_at(at)?, sql_at(start.expires_at())?, context.contract.policy().session().budget().max_dispatches()],
         )?;
         let state = load(&transaction, &context)?;
-        let activation = if workflow.is_some() {
-            Activation::WorkflowSessionV1
-        } else {
-            Activation::SessionCreated
+        let activation = match (workflow.is_some(), profile.is_some()) {
+            (true, true) => Activation::ManagedWorkflowV1,
+            (false, true) => Activation::ManagedSessionV1,
+            (true, false) => Activation::WorkflowSessionV1,
+            (false, false) => Activation::SessionCreated,
         };
         journal.activate(&transaction, &state, activation, at)?;
         if let Some(id) = workflow {
             Workflow::configure(&transaction, &journal, id, &state)?;
         }
+        if let Some(profile) = profile {
+            crate::management::initialize(&transaction, &journal, profile, at)?;
+        }
         transaction.commit()?;
-        Self::open_bound(db, context, workflow)
+        Self::open_managed(db, context, workflow, profile)
     }
 
     pub fn migrate_m3(
@@ -101,6 +117,7 @@ impl Authority {
             Ok(())
         })?;
         db.upgrade_workflow(|_| Ok(()))?;
+        db.upgrade_management(|_| Ok(()))?;
         Self::open(db, context)
     }
 
@@ -113,15 +130,29 @@ impl Authority {
         context: Context,
         workflow: Option<&WorkflowId>,
     ) -> Result<Self, StorageError> {
+        Self::open_managed(db, context, workflow, None)
+    }
+
+    pub fn open_managed(
+        db: Database,
+        context: Context,
+        workflow: Option<&WorkflowId>,
+        profile: Option<&writwell_evidence::management::Snapshot>,
+    ) -> Result<Self, StorageError> {
         if Workflow::load(&db.conn)?.as_ref().map(|state| &state.id) != workflow {
             return Err(StorageError::Incompatible);
         }
         let state = check_operational(&db, &context)?;
         let journal = Journal::load(&db.path, &db.conn, &context, &state)?;
+        let registry = crate::management::load(&db.conn)?;
+        if registry.as_ref().map(|state| &state.profile) != profile {
+            return Err(StorageError::Incompatible);
+        }
         Ok(Self {
             db,
             context,
             journal,
+            registry,
         })
     }
 
@@ -249,6 +280,9 @@ impl Authority {
             "consumed": state.consumed, "budget": state.budget, "remaining": state.budget - state.consumed,
             "confidentiality": state.classification, "pending": pending, "incomplete": incomplete, "unknown": unknown,
         });
+        if let Some(registry) = &self.registry {
+            result["management"] = json!({"revision":registry.revision,"bound":registry.bound,"default":registry.default});
+        }
         if let Some(workflow) = workflow {
             result["workflow"] = json!(workflow);
         }

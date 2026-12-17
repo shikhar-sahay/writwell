@@ -110,6 +110,10 @@ impl Journal {
             },
         };
         let (chain, receipts) = journal.read_chain(connection)?;
+        let registry = crate::management::load(connection)?;
+        if chain.is_managed() != registry.is_some() || chain.management() != registry.as_ref() {
+            return Err(StorageError::Corrupt);
+        }
         let workflow = Workflow::load(connection)?;
         if chain.is_workflow() != workflow.is_some()
             || chain.workflow() != workflow.as_ref().map(Workflow::witness).transpose()?

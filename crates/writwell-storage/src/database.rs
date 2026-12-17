@@ -16,7 +16,9 @@ const SCHEMA: &str = include_str!("schema.sql");
 const APP_ID: i64 = 0x5752_4954;
 const BASE_VERSION: i64 = 1;
 const EVIDENCE_VERSION: i64 = 2;
-const VERSION: i64 = 3;
+const WORKFLOW_VERSION: i64 = 3;
+const VERSION: i64 = 4;
+const MANAGEMENT: &str = include_str!("management.sql");
 const WORKFLOW: &str = include_str!("workflow.sql");
 const EVIDENCE: &str = include_str!("evidence.sql");
 const OWNER: &str = ".writwell-owner";
@@ -100,6 +102,7 @@ impl Database {
         apply_migration(&mut db.conn, |_| Ok(()))?;
         db.upgrade(|_| Ok(()))?;
         db.upgrade_workflow(|_| Ok(()))?;
+        db.upgrade_management(|_| Ok(()))?;
         db.verify_schema(VERSION)?;
         Ok(db)
     }
@@ -110,6 +113,10 @@ impl Database {
         if pragma(&db.conn, "user_version")? == EVIDENCE_VERSION {
             db.verify_schema(EVIDENCE_VERSION)?;
             db.upgrade_workflow(|_| Ok(()))?;
+        }
+        if pragma(&db.conn, "user_version")? == WORKFLOW_VERSION {
+            db.verify_schema(WORKFLOW_VERSION)?;
+            db.upgrade_management(|_| Ok(()))?;
         }
         db.verify_schema(VERSION)?;
         Ok(db)
@@ -156,7 +163,28 @@ impl Database {
         tx.execute_batch(WORKFLOW)?;
         tx.execute(
             "INSERT INTO migrations VALUES(?1,?2)",
-            params![VERSION, checksum(WORKFLOW).as_slice()],
+            params![WORKFLOW_VERSION, checksum(WORKFLOW).as_slice()],
+        )?;
+        tx.pragma_update(None, "user_version", WORKFLOW_VERSION)?;
+        before_commit(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn upgrade_management(
+        &mut self,
+        before_commit: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<(), StorageError>,
+    ) -> Result<(), StorageError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if pragma(&tx, "user_version")? != WORKFLOW_VERSION {
+            return Err(StorageError::Incompatible);
+        }
+        tx.execute_batch(MANAGEMENT)?;
+        tx.execute(
+            "INSERT INTO migrations VALUES(?1,?2)",
+            params![VERSION, checksum(MANAGEMENT).as_slice()],
         )?;
         tx.pragma_update(None, "user_version", VERSION)?;
         before_commit(&tx)?;
@@ -238,9 +266,13 @@ impl Database {
             expected.execute_batch(EVIDENCE)?;
             migrations.push((EVIDENCE_VERSION, checksum(EVIDENCE).to_vec()));
         }
-        if version == VERSION {
+        if version >= WORKFLOW_VERSION {
             expected.execute_batch(WORKFLOW)?;
-            migrations.push((VERSION, checksum(WORKFLOW).to_vec()));
+            migrations.push((WORKFLOW_VERSION, checksum(WORKFLOW).to_vec()));
+        }
+        if version == VERSION {
+            expected.execute_batch(MANAGEMENT)?;
+            migrations.push((VERSION, checksum(MANAGEMENT).to_vec()));
         }
         if stored != migrations || schema(&self.conn)? != schema(&expected)? {
             return Err(StorageError::Incompatible);
@@ -373,7 +405,7 @@ mod tests {
         drop(authority);
         let mut db = Database::acquire(&path).unwrap();
         db.configure().unwrap();
-        db.conn.execute_batch("DROP TABLE workflows; DELETE FROM migrations WHERE version=3; PRAGMA user_version=2;").unwrap();
+        db.conn.execute_batch("DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions; DROP TABLE management_head; DROP TABLE workflows; DELETE FROM migrations WHERE version>=3; PRAGMA user_version=2;").unwrap();
         db.verify_schema(EVIDENCE_VERSION).unwrap();
         assert!(db.upgrade_workflow(|_| Err(StorageError::State)).is_err());
         db.verify_schema(EVIDENCE_VERSION).unwrap();
@@ -391,6 +423,51 @@ mod tests {
                 .get("workflow")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn v3_management_migration_rolls_back_and_standalone_bytes_are_unchanged() {
+        use crate::{Authority, Context};
+        use std::sync::Arc;
+        use writwell_core::Timestamp;
+        let temporary = tempfile::tempdir().unwrap();
+        let path = temporary.path().join("state").join("legacy.sqlite");
+        let context = Context {
+            contract: Arc::new(
+                writwell_contract::compile(include_bytes!(
+                    "../../../contracts/examples/local-read.yaml"
+                ))
+                .unwrap(),
+            ),
+            session: "legacy-v3".parse().unwrap(),
+            configuration: [23; 32],
+            approval_seconds: 15,
+            max_records: 100,
+        };
+        let authority = Authority::initialize(
+            Database::initialize(&path).unwrap(),
+            context.clone(),
+            Timestamp(1),
+        )
+        .unwrap();
+        let key = authority.public_key();
+        let bundle = writwell_evidence::canonical(&authority.evidence_bundle().unwrap()).unwrap();
+        drop(authority);
+        let mut db = Database::acquire(&path).unwrap();
+        db.configure().unwrap();
+        db.conn.execute_batch("DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions;
+            DROP TABLE management_head; DELETE FROM migrations WHERE version=4; PRAGMA user_version=3;").unwrap();
+        db.verify_schema(WORKFLOW_VERSION).unwrap();
+        assert!(db.upgrade_management(|_| Err(StorageError::State)).is_err());
+        db.verify_schema(WORKFLOW_VERSION).unwrap();
+        drop(db);
+        let owner = Authority::open(Database::open(&path).unwrap(), context).unwrap();
+        assert_eq!(owner.public_key(), key);
+        assert_eq!(
+            writwell_evidence::canonical(&owner.evidence_bundle().unwrap()).unwrap(),
+            bundle
+        );
+        assert!(owner.registry().is_err());
     }
 
     #[test]

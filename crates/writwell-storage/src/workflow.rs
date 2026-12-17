@@ -141,6 +141,13 @@ impl Authority {
         action: WorkflowAction,
         at: Timestamp,
     ) -> Result<Value, StorageError> {
+        if self
+            .registry
+            .as_ref()
+            .is_some_and(|registry| registry.bound.is_none())
+        {
+            return Err(StorageError::State);
+        }
         let tx = self
             .db
             .conn

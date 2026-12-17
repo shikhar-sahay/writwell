@@ -25,7 +25,9 @@ pub(crate) fn verify(
             | Event::WorkflowV1 { state, .. } => {
                 signed_state = Some(*state);
             }
-            Event::WorkflowDeniedV1 { .. } => {}
+            Event::WorkflowDeniedV1 { .. }
+            | Event::ManagementV1 { .. }
+            | Event::ManagementDeniedV1 { .. } => {}
             Event::Authorization(authorization) => {
                 signed_state = Some(authorization.after);
                 if let Some(id) = &authorization.reservation {

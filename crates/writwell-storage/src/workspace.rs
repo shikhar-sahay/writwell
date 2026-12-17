@@ -16,6 +16,8 @@ pub enum EventKind {
     Execution,
     WorkflowV1,
     WorkflowDeniedV1,
+    ManagementV1,
+    ManagementDeniedV1,
 }
 
 impl EventKind {
@@ -28,6 +30,8 @@ impl EventKind {
             Self::Execution => "execution",
             Self::WorkflowV1 => "workflow_v1",
             Self::WorkflowDeniedV1 => "workflow_denied_v1",
+            Self::ManagementV1 => "management_v1",
+            Self::ManagementDeniedV1 => "management_denied_v1",
         }
     }
 }
@@ -78,7 +82,7 @@ impl Authority {
             "session":session,
             "first_confidential_reservation":first_confidential, "observed_success":observed, "rejected_records":rejected,
             "evidence":{"head":head,"chain":self.journal.id,"key":self.public_key(),"activation":first.event,"capture":self.journal.capture},
-            "storage":{"status":"ready","schema":3,"sqlite":crate::sqlite_version()},
+            "storage":{"status":"ready","schema":4,"sqlite":crate::sqlite_version()},
             "observed_at":now,
         }))
     }

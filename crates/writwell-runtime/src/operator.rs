@@ -4,11 +4,13 @@ use crate::{
     config::Config,
     durable::{Security, wall_time},
     gateway::Clock,
+    management::CatalogReport,
+    registry::{Change, Digest, Snapshot},
 };
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
+use sha2::{Digest as _, Sha256};
 use std::{
     collections::BTreeMap,
     fmt::Write,
@@ -83,6 +85,29 @@ pub enum OperatorCommand {
         id: writwell_core::WorkflowId,
         revision: i64,
         action: writwell_contract::WorkflowAction,
+    },
+    ManagementState,
+    ManagementServer {
+        digest: Digest,
+    },
+    ManagementPolicy {
+        digest: Digest,
+    },
+    ManagementCompare {
+        before: Digest,
+        after: Digest,
+    },
+    ManagementPreview {
+        snapshot: Snapshot,
+    },
+    ManagementMutation {
+        revision: u64,
+        change: Box<Change>,
+        source: Option<String>,
+    },
+    ManagementValidateObserved {
+        revision: u64,
+        digest: Digest,
     },
     WorkstationStatus,
     WorkstationReceipts {
@@ -258,6 +283,7 @@ pub(crate) async fn listen(
     authority: Shared,
     clock: Clock,
     health: RuntimeHealth,
+    reports: BTreeMap<ServerId, CatalogReport>,
 ) -> Result<OperatorServer, String> {
     let key = authority
         .lock()
@@ -289,6 +315,7 @@ pub(crate) async fn listen(
         &mut std::io::stderr().lock(),
         format!("writwell operator listening on {address}\n").as_bytes(),
     );
+    let reports = Arc::new(reports);
     let task = tokio::spawn(async move {
         let mut tasks = JoinSet::new();
         loop {
@@ -299,8 +326,9 @@ pub(crate) async fn listen(
                     if remote.ip().is_loopback() && tasks.len() < 8 {
                         let authority = authority.clone();
                         let health = health.clone();
+                        let reports = reports.clone();
                         tasks.spawn(async move {
-                            let _ = timeout(TIME,handle(socket,key,authority,clock,address.to_string(), health)).await;
+                            let _ = timeout(TIME,handle(socket,key,authority,clock,address.to_string(), health,reports)).await;
                         });
                     }
                 }
@@ -317,6 +345,7 @@ async fn handle(
     clock: Clock,
     endpoint: String,
     health: RuntimeHealth,
+    reports: Arc<BTreeMap<ServerId, CatalogReport>>,
 ) -> Result<(), String> {
     let (rx, mut tx) = socket.into_split();
     let mut rx = FrameReader::new(BufReader::new(rx), FRAME);
@@ -341,7 +370,7 @@ async fn handle(
     let time = clock.now().ok_or("trusted clock unavailable")?;
     let result = {
         let mut db = authority.lock().map_err(|_| "durable state unavailable")?;
-        execute(&mut db, command, time, endpoint, &health)
+        execute(&mut db, command, time, endpoint, &health, &reports)
     };
     let body = match result {
         Ok(value) => json!({"ok":true,"result":value}),
@@ -356,8 +385,86 @@ fn execute(
     now: Timestamp,
     endpoint: String,
     health: &RuntimeHealth,
+    reports: &BTreeMap<ServerId, CatalogReport>,
 ) -> Result<Value, writwell_storage::StorageError> {
+    use writwell_storage::StorageError;
     match command {
+        OperatorCommand::ManagementState => {
+            let registry = authority.registry()?;
+            let health = health.lock().map_err(|_| StorageError::State)?;
+            Ok(
+                json!({"registry":registry,"catalogs":reports,"health":health.upstreams,"observed_at":now}),
+            )
+        }
+        OperatorCommand::ManagementServer { digest } => {
+            let registry = authority.registry()?;
+            let record = registry
+                .server_revisions
+                .get(&digest)
+                .ok_or(StorageError::State)?;
+            let lifecycle = registry
+                .servers
+                .get(&record.record.server)
+                .ok_or(StorageError::Corrupt)?;
+            Ok(
+                json!({"revision":digest,"record":record,"lifecycle":lifecycle,"catalog":reports.get(&record.record.server)}),
+            )
+        }
+        OperatorCommand::ManagementPolicy { digest } => {
+            Ok(json!({"digest":digest,"source":authority.management_policy(digest)?}))
+        }
+        OperatorCommand::ManagementCompare { before, after } => {
+            crate::management::compare_policies(
+                &authority.management_policy(before)?,
+                &authority.management_policy(after)?,
+            )
+        }
+        OperatorCommand::ManagementPreview { snapshot } => {
+            let registry = authority.registry()?;
+            let previous = registry
+                .default
+                .and_then(|current| registry.snapshots.get(&current));
+            let status = authority.preview_management(&snapshot);
+            let servers: std::collections::BTreeSet<_> = snapshot
+                .servers
+                .keys()
+                .chain(previous.into_iter().flat_map(|s| s.servers.keys()))
+                .collect();
+            let changed: Vec<_> = servers
+                .into_iter()
+                .filter(|server| {
+                    previous.and_then(|s| s.servers.get(*server)) != snapshot.servers.get(*server)
+                })
+                .collect();
+            Ok(
+                json!({"revision":registry.revision,"proposed":snapshot.digest()?,"compatible":status.is_ok(),
+                "problem":status.err().map(|error| error.to_string()),"changed_servers":changed,"previous_policy":previous.map(|s|s.policy),
+                "proposed_policy":snapshot.policy,"bound_unchanged":registry.bound,
+                "pending_approvals_invalidated":false}),
+            )
+        }
+        OperatorCommand::ManagementMutation {
+            revision,
+            change,
+            source,
+        } => {
+            if source.as_ref().is_some_and(|source| source.len() > 12_000) {
+                return Err(StorageError::Limits);
+            }
+            Ok(json!({"revision":authority.manage(revision, *change, source.as_deref(), now)?}))
+        }
+        OperatorCommand::ManagementValidateObserved { revision, digest } => {
+            let observation = reports
+                .values()
+                .find(|report| report.revision == digest)
+                .ok_or(StorageError::State)?;
+            if !observation.valid() {
+                return Err(StorageError::Incompatible);
+            }
+            Ok(
+                json!({"revision":authority.manage(revision, Change::ValidateServer { digest }, None, now)?, "catalog":observation}),
+            )
+        }
         OperatorCommand::Status => {
             let mut status = authority.status(now)?;
             status["operator_endpoint"] = json!(endpoint);

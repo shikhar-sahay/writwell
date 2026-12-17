@@ -1,3 +1,4 @@
+use crate::management::{Change, Registry};
 use crate::workflow::WorkflowHistory;
 use crate::{
     Activation, Bytes, Capture, Context, Error, Event, MAX_BUNDLE_BYTES, MAX_RECEIPT_BYTES,
@@ -5,8 +6,10 @@ use crate::{
 };
 use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use writwell_contract::WorkflowState;
 use writwell_core::Timestamp;
+use writwell_core::{RequestId, ServerId};
 
 const SIGNATURE: &str = "writwell.evidence.receipt-signature.v1";
 const EVENT: &str = "writwell.evidence.event.v1";
@@ -172,6 +175,10 @@ pub struct Chain {
     last_time: Option<Timestamp>,
     capture: Option<Capture>,
     workflow: Option<WorkflowHistory>,
+    managed: bool,
+    registry: Option<Registry>,
+    reservation_servers: BTreeMap<RequestId, (ServerId, u64)>,
+    approval_invalidation: bool,
 }
 
 impl Chain {
@@ -190,11 +197,114 @@ impl Chain {
             last_time: None,
             capture: None,
             workflow: None,
+            managed: false,
+            registry: None,
+            reservation_servers: BTreeMap::new(),
+            approval_invalidation: false,
         })
     }
 
     pub fn head(&self) -> Head {
         self.head
+    }
+
+    pub fn management(&self) -> Option<&Registry> {
+        self.registry.as_ref()
+    }
+
+    pub fn is_managed(&self) -> bool {
+        self.managed
+    }
+
+    fn check_management(&mut self, receipt: &Receipt) -> Result<(), Error> {
+        if let Event::ManagementV1 { revision, change } = &receipt.event {
+            if !self.managed {
+                return Err(Error::Context);
+            }
+            if let Some(mut next) = self.registry.clone() {
+                next.apply(revision.checked_sub(1).ok_or(Error::Continuity)?, change)?;
+                self.registry = Some(next);
+            } else if let Change::Initialize { profile } = change.as_ref()
+                && *revision == 0
+                && profile.policy == self.context.contract
+                && receipt.body.sequence == if self.is_workflow() { 3 } else { 2 }
+            {
+                self.registry = Some(Registry::first(profile.clone())?);
+            } else {
+                return Err(Error::Context);
+            }
+            self.approval_invalidation = change.invalidates_approvals();
+            return Ok(());
+        }
+        if !self.managed {
+            return if matches!(receipt.event, Event::ManagementDeniedV1 { .. }) {
+                Err(Error::Context)
+            } else {
+                Ok(())
+            };
+        }
+        let Some(registry) = &self.registry else {
+            return if receipt.body.sequence == 2
+                && self.is_workflow()
+                && matches!(receipt.event, Event::WorkflowV1 { .. })
+            {
+                Ok(())
+            } else {
+                Err(Error::Context)
+            };
+        };
+        match &receipt.event {
+            Event::ManagementDeniedV1 { request, revision } => {
+                if *revision != registry.revision
+                    || registry.enabled_epoch(&request.server).is_some()
+                {
+                    return Err(Error::Context);
+                }
+            }
+            Event::Authorization(auth) => {
+                let epoch = registry
+                    .enabled_epoch(&auth.request.server)
+                    .ok_or(Error::Context)?;
+                if !registry.checks_pin(&auth.request) {
+                    return Err(Error::Context);
+                }
+                if let Some(id) = &auth.reservation {
+                    if self.reservation_servers.contains_key(id) {
+                        return Err(Error::Context);
+                    }
+                    self.reservation_servers
+                        .insert(id.clone(), (auth.request.server.clone(), epoch));
+                }
+            }
+            Event::Execution {
+                request,
+                state: crate::Execution::Attempted,
+                ..
+            } => {
+                let (server, epoch) = self
+                    .reservation_servers
+                    .get(request)
+                    .ok_or(Error::Context)?;
+                if registry.enabled_epoch(server) != Some(*epoch) {
+                    return Err(Error::Context);
+                }
+            }
+            Event::WorkflowV1 {
+                status: WorkflowState::Created | WorkflowState::Active,
+                ..
+            } if registry.bound.is_none() => return Err(Error::Context),
+            _ => {}
+        }
+        if !matches!(
+            receipt.event,
+            Event::Approval {
+                change: crate::ApprovalChange::Expired,
+                ..
+            }
+        ) {
+            self.approval_invalidation = false;
+        }
+        Ok(())
     }
 
     pub fn is_workflow(&self) -> bool {
@@ -232,7 +342,9 @@ impl Chain {
         verify_signature(&self.key, SIGNATURE, body, receipt.signature)?;
         let request = match &receipt.event {
             Event::Authorization(event) => Some(&event.request),
-            Event::WorkflowDeniedV1 { request, .. } => Some(request.as_ref()),
+            Event::WorkflowDeniedV1 { request, .. } | Event::ManagementDeniedV1 { request, .. } => {
+                Some(request.as_ref())
+            }
             _ => None,
         };
         if let Some(evidence) = request
@@ -257,17 +369,27 @@ impl Chain {
             state,
         } = &receipt.event
         {
-            if *activation == Activation::WorkflowSessionV1 {
+            if matches!(
+                activation,
+                Activation::WorkflowSessionV1 | Activation::ManagedWorkflowV1
+            ) {
                 self.workflow = Some(WorkflowHistory::new(*state, body.at)?);
             }
+            self.managed = matches!(
+                activation,
+                Activation::ManagedSessionV1 | Activation::ManagedWorkflowV1
+            );
             self.capture = Some(*capture);
-        } else if let Some(history) = self.workflow.as_mut() {
-            history.accept(receipt)?;
-        } else if matches!(
-            receipt.event,
-            Event::WorkflowV1 { .. } | Event::WorkflowDeniedV1 { .. }
-        ) {
-            return Err(Error::Context);
+        } else {
+            if let Some(history) = self.workflow.as_mut() {
+                history.accept(receipt, self.approval_invalidation)?;
+            } else if matches!(
+                receipt.event,
+                Event::WorkflowV1 { .. } | Event::WorkflowDeniedV1 { .. }
+            ) {
+                return Err(Error::Context);
+            }
+            self.check_management(receipt)?;
         }
         self.head = Head {
             sequence: body.sequence,
@@ -379,6 +501,16 @@ pub struct Report {
     pub completeness_limit: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workflow: Option<WorkflowReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub management: Option<ManagementReport>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ManagementReport {
+    pub revision: u64,
+    pub bound: Option<crate::management::Digest>,
+    pub default: Option<crate::management::Digest>,
+    pub pinned_references: Vec<crate::management::Reference>,
 }
 
 #[derive(Debug, Serialize)]
@@ -456,6 +588,12 @@ pub fn verify(
     {
         return Err(Error::Context);
     }
+    if chain.is_managed()
+        && chain.management().is_none()
+        && coverage == Coverage::ValidCheckpointAnchored
+    {
+        return Err(Error::Context);
+    }
     Ok(Report {
         format_valid: true,
         signatures_valid: true,
@@ -466,6 +604,31 @@ pub fn verify(
         head: chain.head,
         coverage,
         completeness_limit,
+        management: chain.management().map(|state| ManagementReport {
+            revision: state.revision,
+            bound: state.bound,
+            default: state.default,
+            pinned_references: state
+                .bound
+                .and_then(|digest| state.snapshots.get(&digest))
+                .into_iter()
+                .flat_map(|snapshot| snapshot.servers.values())
+                .filter_map(|revision| state.server_revisions.get(revision))
+                .flat_map(|server| {
+                    server
+                        .record
+                        .pins
+                        .iter()
+                        .map(|pin| crate::management::Reference {
+                            server: server.record.server.clone(),
+                            tool: pin.tool.clone(),
+                            action: pin.action.clone(),
+                        })
+                })
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+        }),
         workflow: chain
             .workflow()
             .map(

@@ -42,6 +42,8 @@ pub(crate) struct Settings {
     pub(crate) session_id: SessionId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) workflow: Option<WorkflowId>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) managed: bool,
     pub(crate) upstreams: Vec<UpstreamConfig>,
     pub(crate) bindings: Vec<BindingConfig>,
     pub(crate) limits: Limits,
@@ -55,7 +57,7 @@ enum ConfigVersion {
     V1,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpstreamConfig {
     pub(crate) id: ServerId,
@@ -65,7 +67,7 @@ pub struct UpstreamConfig {
     pub(crate) inherit_environment: Vec<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct BindingConfig {
     pub(crate) name: String,

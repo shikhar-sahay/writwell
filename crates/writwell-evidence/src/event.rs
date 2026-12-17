@@ -26,6 +26,8 @@ pub enum Capture {
 pub enum Activation {
     SessionCreated,
     WorkflowSessionV1,
+    ManagedSessionV1,
+    ManagedWorkflowV1,
     MigratedFromM3,
 }
 
@@ -126,6 +128,14 @@ pub enum Event {
         state: PolicyState,
     },
     Authorization(Box<Authorization>),
+    ManagementV1 {
+        revision: u64,
+        change: Box<crate::management::Change>,
+    },
+    ManagementDeniedV1 {
+        request: Box<RequestEvidence>,
+        revision: u64,
+    },
     WorkflowV1 {
         identity: Bytes<32>,
         status: WorkflowState,

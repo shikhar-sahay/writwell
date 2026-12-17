@@ -147,7 +147,12 @@ impl Config {
         let at = wall_time().ok_or("trusted clock unavailable")?;
         let path = &self.durable()?.database;
         let workflow = self.settings.workflow.as_ref();
-        if migrate_m3 && workflow.is_some() {
+        let profile = self
+            .settings
+            .managed
+            .then(|| self.management_profile())
+            .transpose()?;
+        if migrate_m3 && (workflow.is_some() || profile.is_some()) {
             return Err(
                 "existing authorization history cannot be enrolled as a new workflow".into(),
             );
@@ -155,8 +160,9 @@ impl Config {
         let mut authority = if migrate_m3 {
             Database::open_m3(path).and_then(|db| Authority::migrate_m3(db, context, capture, at))
         } else {
-            Database::initialize(path)
-                .and_then(|db| Authority::initialize_bound(db, context, at, capture, workflow))
+            Database::initialize(path).and_then(|db| {
+                Authority::initialize_managed(db, context, at, capture, workflow, profile.as_ref())
+            })
         }
         .map_err(|error| error.to_string())?;
         let mut status = authority.status(at).map_err(|error| error.to_string())?;
@@ -165,12 +171,107 @@ impl Config {
         Ok(status)
     }
 
+    /// Provision fresh state from an owner-verified default. The source owner lock is held
+    /// until the selected snapshot has been recorded in the new isolated authority.
+    pub fn provision_from(
+        &self,
+        source: &Self,
+        capture: Capture,
+    ) -> Result<serde_json::Value, String> {
+        use crate::registry::{Change, ServerStatus};
+        let source = source.open_authority()?;
+        let registry = source.registry().map_err(|error| error.to_string())?;
+        let expected = registry
+            .default
+            .ok_or("source registry has no active selection")?;
+        let snapshot = registry
+            .snapshots
+            .get(&expected)
+            .ok_or("source snapshot unavailable")?;
+        registry
+            .compatible(snapshot, true)
+            .map_err(|error| error.to_string())?;
+        if !self.settings.managed || &self.management_profile()? != snapshot {
+            return Err("target configuration does not match the active snapshot".into());
+        }
+        let mut events = Vec::new();
+        for (id, digest) in &snapshot.servers {
+            let record = registry
+                .server_revisions
+                .get(digest)
+                .ok_or("admitted server missing")?
+                .record
+                .clone();
+            events.push((Change::AdmitServer { record }, None));
+            events.push((Change::ValidateServer { digest: *digest }, None));
+            events.push((
+                Change::SetServer {
+                    server: id.clone(),
+                    status: ServerStatus::Enabled,
+                },
+                None,
+            ));
+        }
+        let policy = registry
+            .policies
+            .get(&snapshot.policy)
+            .ok_or("admitted policy missing")?
+            .record
+            .clone();
+        let source_policy = source
+            .management_policy(snapshot.policy)
+            .map_err(|error| error.to_string())?;
+        events.push((
+            Change::AddPolicy { record: policy },
+            Some(source_policy.as_str()),
+        ));
+        events.push((
+            Change::ValidatePolicy {
+                digest: snapshot.policy,
+            },
+            None,
+        ));
+        events.push((
+            Change::CreateSnapshot {
+                snapshot: snapshot.clone(),
+            },
+            None,
+        ));
+        events.push((
+            Change::Activate {
+                digest: expected,
+                rollback: false,
+            },
+            None,
+        ));
+        events.push((Change::Bind { digest: expected }, None));
+        self.initialize_storage(capture, false)?;
+        let mut target = self.open_authority()?;
+        let at = wall_time().ok_or("trusted clock unavailable")?;
+        for (revision, (change, source)) in events.into_iter().enumerate() {
+            target
+                .manage(revision as u64, change, source, at)
+                .map_err(|error| error.to_string())?;
+        }
+        target.status(at).map_err(|error| error.to_string())
+    }
+
     /// Offline management holds the same exclusive owner lock as the live gateway.
     pub fn open_authority(&self) -> Result<Authority, String> {
         let context = self.context()?;
         let db = Database::open(&self.durable()?.database).map_err(|error| error.to_string())?;
-        Authority::open_bound(db, context, self.settings.workflow.as_ref())
-            .map_err(|error| error.to_string())
+        let profile = self
+            .settings
+            .managed
+            .then(|| self.management_profile())
+            .transpose()?;
+        Authority::open_managed(
+            db,
+            context,
+            self.settings.workflow.as_ref(),
+            profile.as_ref(),
+        )
+        .map_err(|error| error.to_string())
     }
 }
 

@@ -2,7 +2,11 @@
 
 pub mod config;
 mod durable;
+mod management;
 mod operator;
+pub use management::CatalogReport;
+pub use writwell_evidence::management as registry;
+pub use writwell_storage::policy_record;
 
 pub use operator::{OperatorCommand, initialize_operator, operator_call};
 pub use writwell_contract::WorkflowAction;

@@ -40,6 +40,7 @@ pub enum Authorization {
     Pending { id: String, expires: i64 },
     Denied(ReasonCode),
     ApprovalUnavailable,
+    ManagementDenied,
     WorkflowInactive(writwell_contract::WorkflowState),
     Duplicate,
     Reserved(Reservation),
@@ -51,6 +52,7 @@ pub struct Reservation {
     id: String,
     revision: i64,
     workflow_revision: Option<i64>,
+    server_epoch: Option<(writwell_core::ServerId, u64)>,
     consumed: u32,
 }
 
@@ -122,12 +124,36 @@ impl Authority {
         let state = touch(&tx, &self.context, &self.journal, at)?;
         let workflow = Workflow::load(&tx)?;
         let record = Record {
-            input,
             session: self.context.session.to_string(),
             digest,
             now,
             workflow_revision: workflow.as_ref().map(|state| state.revision),
+            server_epoch: self.registry.as_ref().and_then(|registry| {
+                let server = &input.request.selector.server;
+                registry
+                    .enabled_epoch(server)
+                    .map(|epoch| (server.clone(), epoch))
+            }),
+            input,
         };
+        if let Some(registry) = &self.registry {
+            let evidence = record.evidence(self.journal.capture)?;
+            if record.server_epoch.is_none() {
+                self.journal.append(
+                    &tx,
+                    at,
+                    Event::ManagementDeniedV1 {
+                        request: Box::new(evidence),
+                        revision: registry.revision,
+                    },
+                )?;
+                tx.commit()?;
+                return Ok(Authorization::ManagementDenied);
+            }
+            if !registry.checks_pin(&evidence) {
+                return Err(StorageError::Incompatible);
+            }
+        }
         if let Some(workflow) = &workflow
             && !workflow.status.permits_dispatch()
         {
@@ -270,7 +296,9 @@ impl Authority {
             )?),
         };
         let (disposition, approval, reservation) = match &result {
-            Authorization::WorkflowInactive(_) => return Err(StorageError::State),
+            Authorization::WorkflowInactive(_) | Authorization::ManagementDenied => {
+                return Err(StorageError::State);
+            }
             Authorization::Denied(_) => (Disposition::Denied, None, None),
             Authorization::ApprovalUnavailable => (Disposition::ApprovalUnavailable, None, None),
             Authorization::Duplicate => (Disposition::Duplicate, None, None),
@@ -318,6 +346,15 @@ impl Authority {
                 .as_ref()
                 .is_some_and(|state| !state.status.permits_dispatch())
             || workflow.map(|state| state.revision) != reservation.workflow_revision
+            || reservation
+                .server_epoch
+                .as_ref()
+                .is_some_and(|(server, epoch)| {
+                    self.registry
+                        .as_ref()
+                        .and_then(|registry| registry.enabled_epoch(server))
+                        != Some(*epoch)
+                })
         {
             tx.commit()?;
             return Err(StorageError::State);
@@ -397,6 +434,7 @@ struct Record<'a> {
     digest: [u8; 32],
     now: i64,
     workflow_revision: Option<i64>,
+    server_epoch: Option<(writwell_core::ServerId, u64)>,
 }
 
 struct NewRecord<'a> {
@@ -521,6 +559,7 @@ fn reserve(
         id,
         revision,
         workflow_revision: record.workflow_revision,
+        server_epoch: record.server_epoch.clone(),
         consumed,
     })
 }

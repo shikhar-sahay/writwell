@@ -56,11 +56,16 @@ impl WorkflowHistory {
         self.lifecycle
     }
 
-    pub(crate) fn accept(&mut self, receipt: &Receipt) -> Result<(), Error> {
-        self.check(receipt).ok_or(Error::Context)
+    pub(crate) fn accept(
+        &mut self,
+        receipt: &Receipt,
+        administrative_expiry: bool,
+    ) -> Result<(), Error> {
+        self.check(receipt, administrative_expiry)
+            .ok_or(Error::Context)
     }
 
-    fn check(&mut self, receipt: &Receipt) -> Option<()> {
+    fn check(&mut self, receipt: &Receipt, administrative_expiry: bool) -> Option<()> {
         let at = receipt.body.at;
         let before = PolicyState {
             as_of: at,
@@ -258,7 +263,7 @@ impl WorkflowHistory {
                     (
                         Some(ApprovalChange::Pending | ApprovalChange::Approved),
                         ApprovalChange::Expired,
-                    ) => !active || at >= *expires_at,
+                    ) => !active || at >= *expires_at || administrative_expiry,
                     _ => false,
                 };
                 if !valid {
@@ -305,6 +310,7 @@ impl WorkflowHistory {
                 }
                 attempt.outcome = Some(*state);
             }
+            Event::ManagementV1 { .. } | Event::ManagementDeniedV1 { .. } => {}
             _ => return None,
         }
         Some(())

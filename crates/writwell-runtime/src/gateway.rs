@@ -1,5 +1,6 @@
 use crate::{
     config::{Config, Limits, Logging},
+    management::CatalogReport,
     operator::{self, OperatorServer, RuntimeHealth, Shared},
     schema::{BoundTool, Candidate, CheckedCall, SchemaError},
     upstream::{Upstream, UpstreamError},
@@ -188,6 +189,17 @@ async fn establish(
         Clock::start().ok_or_else(|| GatewayError("trusted runtime clock unavailable".into()))?;
     let digest = config.contract.digest();
     let authority = Arc::new(Mutex::new(config.open_authority().map_err(GatewayError)?));
+    let profile = config
+        .settings
+        .managed
+        .then(|| config.management_profile())
+        .transpose()
+        .map_err(GatewayError)?;
+    let catalog_sources = if profile.is_some() {
+        config.catalog_sources()
+    } else {
+        BTreeMap::new()
+    };
     let settings = config.settings;
     let mut gateway = Gateway {
         authority,
@@ -206,22 +218,58 @@ async fn establish(
     };
     let result = timeout(settings.limits.startup(), async {
         let mut catalogs = BTreeMap::new();
+        let mut observations = BTreeMap::<ServerId, CatalogReport>::new();
         for (index, server) in settings.upstreams.iter().enumerate() {
             let generation = index as u64 + 1;
-            let process = Upstream::start(server, generation, settings.limits)
-                .map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
-            let process = gateway
-                .upstreams
-                .entry(server.id.clone())
-                .or_insert(process);
-            let catalog = process
-                .catalog()
-                .await
-                .map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
+            operator::observe(&gateway.health, &server.id, "starting", clock);
+            let spawned = Upstream::start(server, generation, settings.limits);
+            let catalog = match spawned {
+                Ok(process) => {
+                    gateway
+                        .upstreams
+                        .entry(server.id.clone())
+                        .or_insert(process)
+                        .catalog()
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            if let Some(profile) = &profile {
+                let revision = profile
+                    .servers
+                    .get(&server.id)
+                    .ok_or_else(|| GatewayError("missing managed server".into()))?;
+                let source = catalog_sources
+                    .get(&server.id)
+                    .ok_or_else(|| GatewayError("missing catalog source".into()))?;
+                let mut report = source.compare(*revision, catalog.clone());
+                report.generation = gateway
+                    .upstreams
+                    .contains_key(&server.id)
+                    .then_some(generation);
+                report.observed_at = clock.now();
+                let ready = report.valid();
+                operator::observe(&gateway.health, &server.id, report.status, clock);
+                observations.insert(server.id.clone(), report);
+                if !ready {
+                    if let Some(mut process) = gateway.upstreams.remove(&server.id) {
+                        process
+                            .shutdown()
+                            .await
+                            .map_err(|error| GatewayError(error.to_string()))?;
+                    }
+                    continue;
+                }
+            }
+            let catalog =
+                catalog.map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
             catalogs.insert(server.id.clone(), catalog);
             operator::observe(&gateway.health, &server.id, "catalog_verified", clock);
         }
         for binding in settings.bindings {
+            if profile.is_some() && !catalogs.contains_key(&binding.server) {
+                continue;
+            }
             let process = gateway
                 .upstreams
                 .get_mut(&binding.server)
@@ -288,6 +336,7 @@ async fn establish(
                 gateway.authority.clone(),
                 clock,
                 gateway.health.clone(),
+                observations,
             )
             .await
             .map_err(GatewayError)?,
@@ -452,6 +501,12 @@ impl Gateway {
                 );
                 fault.data = Some(json!({"challenge":id,"expires_at":expires}));
                 return Err(fault);
+            }
+            Authorization::ManagementDenied => {
+                return Err(Fault::new(
+                    -32032,
+                    "Managed configuration denies this server",
+                ));
             }
             Authorization::WorkflowInactive(status) => {
                 let mut fault = Fault::new(-32032, "Workflow is inactive");
