@@ -36,3 +36,17 @@ Anchored verification of 174 receipts had medians of 75.75 and 83.87 ms. Baselin
 The 1, 64 and 256 allow-rule groups measured per-evaluation medians of 0.155, 0.731 and 1.022 µs. Median signed authorization commits were 5.11, 5.17 and 4.92 ms. Intent commits were 4.43, 4.44 and 4.26 ms. Outcome commits were 4.42, 4.58 and 4.41 ms. Local test and compilation activity overlapped portions of the wider campaign. The performance figures are descriptive and cannot attribute differences solely to dependency changes.
 
 [Raw candidate benchmark](data/windows-performance.json) · [Raw transaction benchmark](data/windows-stages.json)
+
+## M7 workflow measurements on Windows
+
+Optimized binary built from `1a7f8b0e20d035918f3ac2e26811bb9ed18ea466`. The later implementation fix changed TypeScript link rendering only. The Rust source and lockfile remained identical. Each cell reports median and nearest-rank p95 in milliseconds. Each path and round used five warmups and 24 samples per category.
+
+| Operation | Standalone R1 | Workflow R1 | Standalone R2 | Workflow R2 |
+| --- | ---: | ---: | ---: | ---: |
+| Signed MCP success | 20.60 / 27.14 | 23.14 / 29.23 | 22.74 / 26.17 | 22.48 / 24.45 |
+| Cross-tool clearance denial | 8.14 / 10.35 | 7.50 / 9.01 | 6.82 / 9.12 | 7.66 / 9.38 |
+| Signed pause/resume pair | — | 106.60 / 138.79 | — | 96.71 / 113.89 |
+| Anchored offline verification | 69.04 / 75.70 | 110.76 / 138.06 | 91.26 / 103.93 | 83.91 / 92.97 |
+| Baseline workflow or standalone replay | 84.25 / 91.63 | 144.02 / 167.33 | 115.20 / 153.88 | 98.65 / 121.92 |
+
+Signed MCP calls include IPC, schema validation, reservation, attempt, outcome and SQLite WAL FULL evidence commits. The control pair includes two authenticated CLI invocations. Offline rows include CLI process startup and differ in signed input length because workflow runs include lifecycle records. The paired rounds show host noise and do not isolate a fixed per-operation overhead. [Raw samples and environment](data/windows-workflow.json) · [Methodology](methodology.md)

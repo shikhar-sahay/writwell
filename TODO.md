@@ -13,6 +13,6 @@
 | P2 | WW-RC-02 Private preview preparation | WW-RC-01 | Documentation closeout, cohort on hold | Complete the [owner authorization record](docs/release/preview/authorization.md) before allowing any access to the frozen reviewed candidate. |
 | P2 | WW-PREVIEW-02 Preview operations and artifact trust | WW-PREVIEW-01 | Engineering accepted, cohort on hold | Retain the exact verified candidate records and the owner HOLD. See the [handoff](docs/engineering/handoffs/WW-PREVIEW-02.md). |
 | P2 | WW-PREVIEW-03 Evaluator rehearsal and launch decision | WW-PREVIEW-02 | Engineering verified | Record the owner's decision and preserve the [owner hold](docs/release/preview/launch-decision.md). |
-| P1 | WW-M7-01 Durable multi-tool workflow authorization | WW-M6-01 | Engineering verification | Verify the exact implementation in private CI and record the handoff. |
+| P1 | WW-M7-01 Durable multi-tool workflow authorization | WW-M6-01 | Engineering complete, cohort on hold | Retain the verified engineering evidence and keep distribution at the owner gate. |
 
 WW-PREVIEW-01 verification and owner-controlled follow-up are tracked in the [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md).
