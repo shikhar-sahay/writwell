@@ -1,9 +1,11 @@
+use crate::workflow::WorkflowHistory;
 use crate::{
-    Bytes, Capture, Context, Error, Event, MAX_BUNDLE_BYTES, MAX_RECEIPT_BYTES, MAX_RECEIPTS,
-    VERSION, canonical, hash,
+    Activation, Bytes, Capture, Context, Error, Event, MAX_BUNDLE_BYTES, MAX_RECEIPT_BYTES,
+    MAX_RECEIPTS, VERSION, canonical, hash,
 };
 use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
+use writwell_contract::WorkflowState;
 use writwell_core::Timestamp;
 
 const SIGNATURE: &str = "writwell.evidence.receipt-signature.v1";
@@ -169,6 +171,7 @@ pub struct Chain {
     head: Head,
     last_time: Option<Timestamp>,
     capture: Option<Capture>,
+    workflow: Option<WorkflowHistory>,
 }
 
 impl Chain {
@@ -186,11 +189,16 @@ impl Chain {
             head,
             last_time: None,
             capture: None,
+            workflow: None,
         })
     }
 
     pub fn head(&self) -> Head {
         self.head
+    }
+
+    pub fn workflow(&self) -> Option<(Bytes<32>, WorkflowState, u64, Timestamp)> {
+        self.workflow.as_ref().and_then(WorkflowHistory::witness)
     }
 
     pub fn accept(&mut self, receipt: &Receipt) -> Result<(), Error> {
@@ -218,14 +226,19 @@ impl Chain {
             return Err(Error::Signature);
         }
         verify_signature(&self.key, SIGNATURE, body, receipt.signature)?;
-        if let Event::Authorization(event) = &receipt.event
-            && let Some(request) = &event.request.metadata
+        let request = match &receipt.event {
+            Event::Authorization(event) => Some(&event.request),
+            Event::WorkflowDeniedV1 { request, .. } => Some(request.as_ref()),
+            _ => None,
+        };
+        if let Some(evidence) = request
+            && let Some(request) = &evidence.metadata
             && (self.capture != Some(Capture::AuthorizationMetadata)
-                || event.request.id != request.id
-                || event.request.server != request.selector.server
-                || event.request.tool != request.selector.tool
-                || event.request.action != request.selector.action
-                || event.request.resource_commitment
+                || evidence.id != request.id
+                || evidence.server != request.selector.server
+                || evidence.tool != request.selector.tool
+                || evidence.action != request.selector.action
+                || evidence.resource_commitment
                     != hash(
                         "writwell.evidence.resource.v1",
                         &canonical(&request.selector.resource)?,
@@ -233,12 +246,28 @@ impl Chain {
         {
             return Err(Error::Context);
         }
-        if let Event::Activation { capture, .. } = &receipt.event {
+        let commitment = receipt.commitment()?;
+        if let Event::Activation {
+            capture,
+            activation,
+            state,
+        } = &receipt.event
+        {
+            if *activation == Activation::WorkflowSessionV1 {
+                self.workflow = Some(WorkflowHistory::new(*state, body.at)?);
+            }
             self.capture = Some(*capture);
+        } else if let Some(history) = self.workflow.as_mut() {
+            history.accept(receipt)?;
+        } else if matches!(
+            receipt.event,
+            Event::WorkflowV1 { .. } | Event::WorkflowDeniedV1 { .. }
+        ) {
+            return Err(Error::Context);
         }
         self.head = Head {
             sequence: body.sequence,
-            commitment: receipt.commitment()?,
+            commitment,
         };
         self.last_time = Some(body.at);
         Ok(())
@@ -344,6 +373,16 @@ pub struct Report {
     pub head: Head,
     pub coverage: Coverage,
     pub completeness_limit: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<WorkflowReport>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WorkflowReport {
+    pub identity: Bytes<32>,
+    pub status: WorkflowState,
+    pub revision: u64,
+    pub committed_at: Timestamp,
 }
 
 pub fn verify(
@@ -417,5 +456,15 @@ pub fn verify(
         head: chain.head,
         coverage,
         completeness_limit,
+        workflow: chain
+            .workflow()
+            .map(
+                |(identity, status, revision, committed_at)| WorkflowReport {
+                    identity,
+                    status,
+                    revision,
+                    committed_at,
+                },
+            ),
     })
 }

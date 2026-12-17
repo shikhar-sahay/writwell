@@ -146,11 +146,17 @@ impl Config {
         let context = self.context()?;
         let at = wall_time().ok_or("trusted clock unavailable")?;
         let path = &self.durable()?.database;
+        let workflow = self.settings.workflow.as_ref();
+        if migrate_m3 && workflow.is_some() {
+            return Err(
+                "existing authorization history cannot be enrolled as a new workflow".into(),
+            );
+        }
         let mut authority = if migrate_m3 {
             Database::open_m3(path).and_then(|db| Authority::migrate_m3(db, context, capture, at))
         } else {
             Database::initialize(path)
-                .and_then(|db| Authority::initialize_with_capture(db, context, at, capture))
+                .and_then(|db| Authority::initialize_bound(db, context, at, capture, workflow))
         }
         .map_err(|error| error.to_string())?;
         let mut status = authority.status(at).map_err(|error| error.to_string())?;
@@ -163,7 +169,8 @@ impl Config {
     pub fn open_authority(&self) -> Result<Authority, String> {
         let context = self.context()?;
         let db = Database::open(&self.durable()?.database).map_err(|error| error.to_string())?;
-        Authority::open(db, context).map_err(|error| error.to_string())
+        Authority::open_bound(db, context, self.settings.workflow.as_ref())
+            .map_err(|error| error.to_string())
     }
 }
 

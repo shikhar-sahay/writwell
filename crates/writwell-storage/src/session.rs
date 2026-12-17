@@ -1,10 +1,10 @@
-use crate::{Database, StorageError, evidence::Journal, request::event};
+use crate::{Database, StorageError, evidence::Journal, request::event, workflow::Workflow};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use writwell_contract::{CompiledContract, SessionCheckpoint, SessionSnapshot};
-use writwell_core::{Classification, SessionId, Timestamp};
+use writwell_core::{Classification, SessionId, Timestamp, WorkflowId};
 use writwell_evidence::{
     Activation, ApprovalChange, Bundle, Capture, Checkpoint, Event, PolicyState, SessionChange,
     TrustedKey,
@@ -43,10 +43,20 @@ impl Authority {
     }
 
     pub fn initialize_with_capture(
+        db: Database,
+        context: Context,
+        at: Timestamp,
+        capture: Capture,
+    ) -> Result<Self, StorageError> {
+        Self::initialize_bound(db, context, at, capture, None)
+    }
+
+    pub fn initialize_bound(
         mut db: Database,
         context: Context,
         at: Timestamp,
         capture: Capture,
+        workflow: Option<&WorkflowId>,
     ) -> Result<Self, StorageError> {
         let journal = Journal::initialize(&db.path, &context, capture, false)?;
         let start = SessionSnapshot::initial(&context.contract, context.session.clone(), at)
@@ -60,14 +70,18 @@ impl Authority {
             params![context.session.to_string(), context.contract.digest().to_string(), context.configuration.as_slice(),
                 sql_at(at)?, sql_at(start.expires_at())?, context.contract.policy().session().budget().max_dispatches()],
         )?;
-        journal.activate(
-            &transaction,
-            &load(&transaction, &context)?,
-            Activation::SessionCreated,
-            at,
-        )?;
+        let state = load(&transaction, &context)?;
+        let activation = if workflow.is_some() {
+            Activation::WorkflowSessionV1
+        } else {
+            Activation::SessionCreated
+        };
+        journal.activate(&transaction, &state, activation, at)?;
+        if let Some(id) = workflow {
+            Workflow::configure(&transaction, &journal, id, &state)?;
+        }
         transaction.commit()?;
-        Self::open(db, context)
+        Self::open_bound(db, context, workflow)
     }
 
     pub fn migrate_m3(
@@ -86,10 +100,22 @@ impl Authority {
             touch(tx, &context, &journal, at)?;
             Ok(())
         })?;
+        db.upgrade_workflow(|_| Ok(()))?;
         Self::open(db, context)
     }
 
     pub fn open(db: Database, context: Context) -> Result<Self, StorageError> {
+        Self::open_bound(db, context, None)
+    }
+
+    pub fn open_bound(
+        db: Database,
+        context: Context,
+        workflow: Option<&WorkflowId>,
+    ) -> Result<Self, StorageError> {
+        if Workflow::load(&db.conn)?.as_ref().map(|state| &state.id) != workflow {
+            return Err(StorageError::Incompatible);
+        }
         let state = check_operational(&db, &context)?;
         let journal = Journal::load(&db.path, &db.conn, &context, &state)?;
         Ok(Self {
@@ -214,7 +240,8 @@ impl Authority {
             [],
             |row| row.get(0),
         )?;
-        let result = json!({
+        let workflow = Workflow::load(&tx)?;
+        let mut result = json!({
             "session": self.context.session, "contract": self.context.contract.digest(),
             "configuration": writwell_evidence::Bytes(self.context.configuration),
             "status": status, "revision": state.revision, "expires_at": state.expires,
@@ -222,6 +249,9 @@ impl Authority {
             "consumed": state.consumed, "budget": state.budget, "remaining": state.budget - state.consumed,
             "confidentiality": state.classification, "pending": pending, "incomplete": incomplete, "unknown": unknown,
         });
+        if let Some(workflow) = workflow {
+            result["workflow"] = json!(workflow);
+        }
         tx.commit()?;
         Ok(result)
     }
@@ -240,7 +270,8 @@ impl Authority {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let state = touch(&tx, &self.context, &self.journal, at)?;
-        if state.terminated.is_some()
+        if Workflow::load(&tx)?.is_some()
+            || state.terminated.is_some()
             || state.expires <= sql_at(at)?
             || expected_revision.is_some_and(|expected| expected != state.revision)
         {
@@ -389,6 +420,7 @@ pub(crate) fn touch(
                 state: state.evidence()?,
             },
         )?;
+        Workflow::expire(tx, journal, &state)?;
     }
     expire(
         tx,
@@ -399,7 +431,7 @@ pub(crate) fn touch(
     Ok(state)
 }
 
-fn expire(
+pub(crate) fn expire(
     tx: &Transaction<'_>,
     journal: &Journal,
     now: i64,

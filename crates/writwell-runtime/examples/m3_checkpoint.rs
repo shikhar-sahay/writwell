@@ -22,6 +22,8 @@ fn main() {
     let expected = match stage.to_str() {
         Some("before-reservation") => Checkpoint::BeforeReservation,
         Some("reserved") => Checkpoint::ReservationCommitted,
+        Some("attempted") => Checkpoint::AttemptCommitted,
+        Some("recorded") => Checkpoint::OutcomeCommitted,
         Some("observed") => Checkpoint::OutcomeObserved,
         _ => panic!("unknown test checkpoint"),
     };

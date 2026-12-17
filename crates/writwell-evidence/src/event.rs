@@ -1,6 +1,6 @@
 use crate::Bytes;
 use serde::{Deserialize, Serialize};
-use writwell_contract::{ReasonCode, Verdict};
+use writwell_contract::{ReasonCode, Verdict, WorkflowState};
 use writwell_core::{
     Action, Classification, Request, RequestId, ServerId, SessionId, Timestamp, ToolId,
 };
@@ -25,6 +25,7 @@ pub enum Capture {
 #[serde(rename_all = "snake_case")]
 pub enum Activation {
     SessionCreated,
+    WorkflowSessionV1,
     MigratedFromM3,
 }
 
@@ -125,6 +126,17 @@ pub enum Event {
         state: PolicyState,
     },
     Authorization(Box<Authorization>),
+    WorkflowV1 {
+        identity: Bytes<32>,
+        status: WorkflowState,
+        revision: u64,
+        state: PolicyState,
+    },
+    WorkflowDeniedV1 {
+        status: WorkflowState,
+        revision: u64,
+        request: Box<RequestEvidence>,
+    },
     Approval {
         request: RequestId,
         commitment: Bytes<32>,

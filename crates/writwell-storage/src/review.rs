@@ -1,4 +1,4 @@
-use crate::{Authority, StorageError, request::event, session::touch};
+use crate::{Authority, StorageError, request::event, session::touch, workflow::Workflow};
 use rusqlite::{OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -138,7 +138,9 @@ impl Authority {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let session = touch(&tx, &self.context, &self.journal, now)?;
-        if expected_revision.is_some_and(|expected| expected != session.revision) {
+        if expected_revision.is_some_and(|expected| expected != session.revision)
+            || Workflow::load(&tx)?.is_some_and(|state| !state.status.permits_dispatch())
+        {
             tx.commit()?;
             return Err(StorageError::State);
         }

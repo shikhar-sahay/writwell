@@ -20,9 +20,12 @@ pub(crate) fn verify(
     let mut signed_state = None;
     for receipt in receipts {
         match &receipt.event {
-            Event::Activation { state, .. } | Event::Session { state, .. } => {
+            Event::Activation { state, .. }
+            | Event::Session { state, .. }
+            | Event::WorkflowV1 { state, .. } => {
                 signed_state = Some(*state);
             }
+            Event::WorkflowDeniedV1 { .. } => {}
             Event::Authorization(authorization) => {
                 signed_state = Some(authorization.after);
                 if let Some(id) = &authorization.reservation {

@@ -1,5 +1,5 @@
 use crate::{Authority, StorageError, evidence::read_head};
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use writwell_contract::Verdict;
@@ -14,6 +14,8 @@ pub enum EventKind {
     Authorization,
     Approval,
     Execution,
+    WorkflowV1,
+    WorkflowDeniedV1,
 }
 
 impl EventKind {
@@ -24,6 +26,8 @@ impl EventKind {
             Self::Authorization => "authorization",
             Self::Approval => "approval",
             Self::Execution => "execution",
+            Self::WorkflowV1 => "workflow_v1",
+            Self::WorkflowDeniedV1 => "workflow_denied_v1",
         }
     }
 }
@@ -58,10 +62,23 @@ impl Authority {
             |row| row.get(0),
         )?;
         let first: Receipt = decode(&first, MAX_RECEIPT_BYTES, 150)?;
+        let first_confidential = if session.get("workflow").is_some() {
+            db.query_row(
+                "SELECT id FROM requests WHERE revision IS NOT NULL
+                 AND json_extract(flow,'$.classification') IN ('confidential','restricted')
+                 ORDER BY revision LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+        } else {
+            None
+        };
         Ok(json!({
-            "session":session, "observed_success":observed, "rejected_records":rejected,
+            "session":session,
+            "first_confidential_reservation":first_confidential, "observed_success":observed, "rejected_records":rejected,
             "evidence":{"head":head,"chain":self.journal.id,"key":self.public_key(),"activation":first.event,"capture":self.journal.capture},
-            "storage":{"status":"ready","schema":2,"sqlite":crate::sqlite_version()},
+            "storage":{"status":"ready","schema":3,"sqlite":crate::sqlite_version()},
             "observed_at":now,
         }))
     }

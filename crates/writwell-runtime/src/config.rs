@@ -10,7 +10,9 @@ use std::{
     time::Duration,
 };
 use writwell_contract::{CompiledContract, MAX_CONTRACT_BYTES, compile};
-use writwell_core::{Action, Classification, DataFlow, DestinationId, ServerId, SessionId, ToolId};
+use writwell_core::{
+    Action, Classification, DataFlow, DestinationId, ServerId, SessionId, ToolId, WorkflowId,
+};
 use writwell_mcp::{strict_json, tool_name};
 
 const MAX_CONFIG_BYTES: usize = 65_536;
@@ -38,6 +40,8 @@ pub(crate) struct Settings {
     version: ConfigVersion,
     contract: PathBuf,
     pub(crate) session_id: SessionId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) workflow: Option<WorkflowId>,
     pub(crate) upstreams: Vec<UpstreamConfig>,
     pub(crate) bindings: Vec<BindingConfig>,
     pub(crate) limits: Limits,

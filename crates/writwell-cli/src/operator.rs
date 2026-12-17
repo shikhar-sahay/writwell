@@ -6,8 +6,8 @@ use std::{
 };
 use writwell_core::RequestId;
 use writwell_runtime::{
-    Capture, Entries, OperatorCommand, ReviewAction, config::Config, initialize_operator,
-    operator_call,
+    Capture, Entries, OperatorCommand, ReviewAction, WorkflowAction, config::Config,
+    initialize_operator, operator_call,
 };
 
 const HELP: &str = "Writwell local operator commands
@@ -15,6 +15,9 @@ const HELP: &str = "Writwell local operator commands
   writwell storage init|migrate --config <path> [--capture-replay]
   writwell operator --config <path> init|rotate|status
   writwell operator --config <path> sessions inspect|terminate
+  writwell operator --config <path> workflows inspect
+  writwell operator --config <path> workflows create|activate|pause|resume <id> <revision>
+  writwell operator --config <path> workflows terminate <id> <revision> --confirm-termination
   writwell operator --config <path> approvals list [offset]
   writwell operator --config <path> approvals show|approve|deny|revoke <id>
   writwell operator --config <path> executions list [offset]
@@ -99,7 +102,36 @@ enum Invocation {
 fn parse(args: &[&str]) -> Result<Invocation, String> {
     let invalid = || "invalid operator command; see operator --help".to_owned();
     let command = match args {
-        ["status"] | ["sessions", "inspect"] => OperatorCommand::Status,
+        ["status"] | ["sessions" | "workflows", "inspect"] => OperatorCommand::Status,
+        [
+            "workflows",
+            action @ ("create" | "activate" | "pause" | "resume"),
+            id,
+            revision,
+        ] => {
+            let action = match *action {
+                "create" => WorkflowAction::Create,
+                "activate" => WorkflowAction::Activate,
+                "pause" => WorkflowAction::Pause,
+                _ => WorkflowAction::Resume,
+            };
+            OperatorCommand::WorkflowTransition {
+                id: id.parse().map_err(|_| invalid())?,
+                revision: revision.parse().map_err(|_| invalid())?,
+                action,
+            }
+        }
+        [
+            "workflows",
+            "terminate",
+            id,
+            revision,
+            "--confirm-termination",
+        ] => OperatorCommand::WorkflowTransition {
+            id: id.parse().map_err(|_| invalid())?,
+            revision: revision.parse().map_err(|_| invalid())?,
+            action: WorkflowAction::Terminate,
+        },
         ["sessions", "terminate"] => OperatorCommand::Terminate,
         [kind @ ("approvals" | "executions"), "list", rest @ ..] => {
             let offset = match rest {

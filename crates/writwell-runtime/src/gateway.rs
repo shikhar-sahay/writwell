@@ -117,7 +117,9 @@ impl Permit {
 pub enum Checkpoint {
     BeforeReservation,
     ReservationCommitted,
+    AttemptCommitted,
     OutcomeObserved,
+    OutcomeCommitted,
 }
 
 fn session_fault() -> Fault {
@@ -451,6 +453,11 @@ impl Gateway {
                 fault.data = Some(json!({"challenge":id,"expires_at":expires}));
                 return Err(fault);
             }
+            Authorization::WorkflowInactive(status) => {
+                let mut fault = Fault::new(-32032, "Workflow is inactive");
+                fault.data = Some(json!({"workflow_status":status}));
+                return Err(fault);
+            }
             Authorization::Denied(reason) => {
                 trace.write("rejected_before_reservation", Some(reason), None);
                 return Err(deny(reason));
@@ -487,6 +494,7 @@ impl Gateway {
             let _ = finish(&self.authority, &id, Outcome::StoppedBeforeSend, now);
             return Err(session_fault());
         }
+        (self.checkpoint)(Checkpoint::AttemptCommitted);
         let permit = Permit {
             call,
             _reservation: reservation,
@@ -552,6 +560,7 @@ impl Gateway {
                 "Durable execution outcome could not be recorded",
             ));
         }
+        (self.checkpoint)(Checkpoint::OutcomeCommitted);
         trace.write(label, None, used);
         if retire {
             operator::observe(&self.health, &trace.server, "unavailable", self.clock);

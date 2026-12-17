@@ -2,6 +2,7 @@ use crate::{
     Context, StorageError,
     files::{create_private_file, open_private},
     session::State,
+    workflow::Workflow,
 };
 use rusqlite::{Connection, Transaction, params};
 use std::{
@@ -108,7 +109,11 @@ impl Journal {
                 Capture::EvidenceOnly
             },
         };
-        let (_, receipts) = journal.read_chain(connection)?;
+        let (chain, receipts) = journal.read_chain(connection)?;
+        let workflow = Workflow::load(connection)?;
+        if chain.workflow() != workflow.as_ref().map(Workflow::witness).transpose()? {
+            return Err(StorageError::Corrupt);
+        }
         crate::audit::verify(connection, state, &receipts)?;
         Ok(journal)
     }

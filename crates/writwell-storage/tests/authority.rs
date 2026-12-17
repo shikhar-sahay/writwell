@@ -3,8 +3,8 @@ use std::{
     path::PathBuf,
     sync::{Arc, Barrier, Mutex},
 };
-use writwell_contract::{ReasonCode, compile};
-use writwell_core::{Classification, DataFlow, Request, Selector, Timestamp};
+use writwell_contract::{ReasonCode, WorkflowAction, WorkflowState, compile};
+use writwell_core::{Classification, DataFlow, Request, Selector, Timestamp, WorkflowId};
 use writwell_storage::{
     Authority, Authorization, Context, Database, Entries, Input, Outcome, ReviewAction,
     StorageError,
@@ -18,10 +18,15 @@ struct Fixture {
     _dir: tempfile::TempDir,
     path: PathBuf,
     context: Context,
+    workflow: Option<WorkflowId>,
 }
 
 impl Fixture {
     fn begin(approval: bool) -> (Self, Authority) {
+        Self::bound(approval, None)
+    }
+
+    fn bound(approval: bool, workflow: Option<WorkflowId>) -> (Self, Authority) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("state").join("test.sqlite");
         let source = if approval {
@@ -37,19 +42,32 @@ impl Fixture {
             max_records: 100,
         };
         let db = Database::initialize(&path).unwrap();
-        let authority = Authority::initialize(db, context.clone(), Timestamp(100)).unwrap();
+        let authority = Authority::initialize_bound(
+            db,
+            context.clone(),
+            Timestamp(100),
+            writwell_storage::Capture::AuthorizationMetadata,
+            workflow.as_ref(),
+        )
+        .unwrap();
         (
             Self {
                 _dir: dir,
                 path,
                 context,
+                workflow,
             },
             authority,
         )
     }
 
     fn reopen(&self) -> Authority {
-        Authority::open(Database::open(&self.path).unwrap(), self.context.clone()).unwrap()
+        Authority::open_bound(
+            Database::open(&self.path).unwrap(),
+            self.context.clone(),
+            self.workflow.as_ref(),
+        )
+        .unwrap()
     }
 }
 
@@ -293,4 +311,254 @@ fn identity_and_sqlite_contention_fail_closed() {
         fixture.reopen().status(Timestamp(103)).unwrap()["consumed"],
         0
     );
+}
+
+fn running_workflow(approval: bool) -> (Fixture, Authority, WorkflowId) {
+    let id: WorkflowId = "workflow".parse().unwrap();
+    let (fixture, mut owner) = Fixture::bound(approval, Some(id.clone()));
+    owner
+        .transition_workflow(&id, 0, WorkflowAction::Create, Timestamp(101))
+        .unwrap();
+    owner
+        .transition_workflow(&id, 1, WorkflowAction::Activate, Timestamp(101))
+        .unwrap();
+    (fixture, owner, id)
+}
+
+#[test]
+fn workflow_terminal_identity_and_reservation_recovery_survive_reopen() {
+    let (fixture, mut owner, id) = running_workflow(false);
+    let arguments = json!({"path":"notes/overview.txt","value":"synthetic"});
+    let call = request("interrupted", false);
+    let Authorization::Reserved(reservation) = owner
+        .authorize(input(&call, &arguments), Timestamp(102))
+        .unwrap()
+    else {
+        panic!("expected reservation");
+    };
+    owner.attempt(&reservation, Timestamp(102)).unwrap();
+    drop(owner);
+    assert!(
+        Authority::open(
+            Database::open(&fixture.path).unwrap(),
+            fixture.context.clone()
+        )
+        .is_err()
+    );
+    let wrong: WorkflowId = "different".parse().unwrap();
+    assert!(
+        Authority::open_bound(
+            Database::open(&fixture.path).unwrap(),
+            fixture.context.clone(),
+            Some(&wrong)
+        )
+        .is_err()
+    );
+    let mut wrong_session = fixture.context.clone();
+    wrong_session.session = "other-session".parse().unwrap();
+    assert!(
+        Authority::open_bound(
+            Database::open(&fixture.path).unwrap(),
+            wrong_session,
+            Some(&id)
+        )
+        .is_err()
+    );
+    let mut owner = fixture.reopen();
+    assert_eq!(owner.recover(Timestamp(103)).unwrap(), 1);
+    assert_eq!(owner.recover(Timestamp(103)).unwrap(), 0);
+    assert!(
+        owner
+            .finish(reservation.id(), Outcome::Success, Timestamp(103))
+            .is_err()
+    );
+    owner
+        .transition_workflow(&id, 2, WorkflowAction::Terminate, Timestamp(103))
+        .unwrap();
+    assert!(
+        owner
+            .transition_workflow(&id, 3, WorkflowAction::Resume, Timestamp(103))
+            .is_err()
+    );
+    let previous = owner.evidence_bundle().unwrap();
+    drop(owner);
+    let mut owner = fixture.reopen();
+    let state = owner.status(Timestamp(104)).unwrap();
+    assert_eq!(state["workflow"]["status"], "terminated");
+    assert_eq!(state["consumed"], 1);
+    assert_eq!(state["confidentiality"], "confidential");
+    assert_eq!(state["unknown"], 1);
+    assert!(matches!(
+        owner
+            .authorize(input(&request("after", false), &arguments), Timestamp(104))
+            .unwrap(),
+        Authorization::WorkflowInactive(WorkflowState::Terminated)
+    ));
+    assert!(owner.terminate(Timestamp(104)).is_err());
+    let checkpoint = owner.evidence_checkpoint(Timestamp(104)).unwrap();
+    assert_eq!(
+        writwell_evidence::verify(&previous, &owner.public_key(), Some(&checkpoint))
+            .unwrap()
+            .coverage,
+        writwell_evidence::Coverage::ValidPrefixIncompleteCheckpoint
+    );
+    writwell_evidence::verify(
+        &owner.evidence_bundle().unwrap(),
+        &owner.public_key(),
+        Some(&checkpoint),
+    )
+    .unwrap();
+}
+
+#[test]
+fn workflow_final_budget_unit_and_approval_termination_races_are_serialized() {
+    let (_fixture, mut owner, _) = running_workflow(false);
+    let first = request("first", false);
+    let arguments = json!({"path":"notes/overview.txt","value":"first"});
+    assert!(matches!(
+        owner
+            .authorize(input(&first, &arguments), Timestamp(102))
+            .unwrap(),
+        Authorization::Reserved(_)
+    ));
+    let owner = Arc::new(Mutex::new(owner));
+    let ready = Arc::new(Barrier::new(2));
+    let handles: Vec<_> = ["left", "right"]
+        .into_iter()
+        .map(|label| {
+            let (owner, ready) = (owner.clone(), ready.clone());
+            std::thread::spawn(move || {
+                let call = request(label, false);
+                let arguments = json!({"path":"notes/overview.txt","value":label});
+                ready.wait();
+                owner
+                    .lock()
+                    .unwrap()
+                    .authorize(input(&call, &arguments), Timestamp(103))
+                    .unwrap()
+            })
+        })
+        .collect();
+    let results: Vec<_> = handles
+        .into_iter()
+        .map(|handle| handle.join().unwrap())
+        .collect();
+    assert_eq!(
+        results
+            .iter()
+            .filter(|value| matches!(value, Authorization::Reserved(_)))
+            .count(),
+        1
+    );
+    assert_eq!(
+        results
+            .iter()
+            .filter(|value| matches!(value, Authorization::Denied(ReasonCode::BudgetExhausted)))
+            .count(),
+        1
+    );
+    assert_eq!(
+        owner.lock().unwrap().status(Timestamp(104)).unwrap()["consumed"],
+        2
+    );
+
+    let (_fixture, mut owner, id) = running_workflow(true);
+    let pending = request("approved-or-terminated", true);
+    assert!(matches!(
+        owner
+            .authorize(input(&pending, &arguments), Timestamp(102))
+            .unwrap(),
+        Authorization::Pending { .. }
+    ));
+    let detail = owner
+        .show(Entries::Approvals, &pending.id, Timestamp(102))
+        .unwrap();
+    let digest = detail["digest"].as_str().unwrap().to_owned();
+    let owner = Arc::new(Mutex::new(owner));
+    let ready = Arc::new(Barrier::new(2));
+    let review_owner = owner.clone();
+    let review_ready = ready.clone();
+    let request_id = pending.id.clone();
+    let review = std::thread::spawn(move || {
+        review_ready.wait();
+        review_owner.lock().unwrap().review(
+            &request_id,
+            &digest,
+            ReviewAction::Approve,
+            Timestamp(103),
+        )
+    });
+    ready.wait();
+    owner
+        .lock()
+        .unwrap()
+        .transition_workflow(&id, 2, WorkflowAction::Terminate, Timestamp(103))
+        .unwrap();
+    let reviewed = review.join().unwrap();
+    assert!(reviewed.is_ok() || matches!(reviewed, Err(StorageError::State)));
+    let mut owner = owner.lock().unwrap();
+    assert_eq!(
+        owner
+            .show(Entries::Approvals, &pending.id, Timestamp(104))
+            .unwrap()["approval"],
+        "expired"
+    );
+    assert!(matches!(
+        owner
+            .authorize(input(&pending, &arguments), Timestamp(104))
+            .unwrap(),
+        Authorization::WorkflowInactive(WorkflowState::Terminated)
+    ));
+    assert_eq!(owner.status(Timestamp(104)).unwrap()["consumed"], 0);
+}
+
+#[test]
+fn workflow_attempt_cannot_cross_pause_resume_or_expiry() {
+    let (fixture, mut owner, id) = running_workflow(false);
+    let arguments = json!({"path":"notes/overview.txt","value":"synthetic"});
+    let call = request("before-pause", false);
+    let Authorization::Reserved(reservation) = owner
+        .authorize(input(&call, &arguments), Timestamp(102))
+        .unwrap()
+    else {
+        panic!("expected reservation");
+    };
+    owner
+        .transition_workflow(&id, 2, WorkflowAction::Pause, Timestamp(103))
+        .unwrap();
+    owner
+        .transition_workflow(&id, 3, WorkflowAction::Resume, Timestamp(103))
+        .unwrap();
+    assert!(owner.attempt(&reservation, Timestamp(103)).is_err());
+    owner
+        .finish(reservation.id(), Outcome::StoppedBeforeSend, Timestamp(103))
+        .unwrap();
+    let expiry = Timestamp(
+        owner.status(Timestamp(104)).unwrap()["expires_at"]
+            .as_u64()
+            .unwrap(),
+    );
+    let next = request("next", false);
+    let different = json!({"path":"notes/overview.txt","value":"different"});
+    let Authorization::Reserved(reservation) = owner
+        .authorize(input(&next, &different), Timestamp(expiry.0 - 1))
+        .unwrap()
+    else {
+        panic!("expected reservation");
+    };
+    assert!(owner.attempt(&reservation, expiry).is_err());
+    drop(owner);
+    let mut owner = fixture.reopen();
+    assert_eq!(owner.recover(expiry).unwrap(), 1);
+    assert_eq!(
+        owner.status(expiry).unwrap()["workflow"]["status"],
+        "expired"
+    );
+    assert_eq!(owner.status(expiry).unwrap()["consumed"], 2);
+    assert!(matches!(
+        owner
+            .authorize(input(&request("too-late", false), &arguments), expiry)
+            .unwrap(),
+        Authorization::WorkflowInactive(WorkflowState::Expired)
+    ));
 }

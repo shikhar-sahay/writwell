@@ -2,9 +2,11 @@
 mod chain;
 mod encoding;
 mod event;
+mod workflow;
 
 pub use chain::{
-    Bundle, Chain, Checkpoint, Coverage, Head, Receipt, Report, Signer, TrustedKey, verify,
+    Bundle, Chain, Checkpoint, Coverage, Head, Receipt, Report, Signer, TrustedKey, WorkflowReport,
+    verify,
 };
 pub use encoding::{Bytes, Error, canonical, decode, hash};
 pub use event::{

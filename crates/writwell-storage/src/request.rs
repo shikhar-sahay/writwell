@@ -2,6 +2,7 @@ use crate::{
     Authority, StorageError,
     evidence::{Journal, bytes},
     session::{State, from_sql_time, load, sql_at, touch},
+    workflow::Workflow,
 };
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
@@ -39,6 +40,7 @@ pub enum Authorization {
     Pending { id: String, expires: i64 },
     Denied(ReasonCode),
     ApprovalUnavailable,
+    WorkflowInactive(writwell_contract::WorkflowState),
     Duplicate,
     Reserved(Reservation),
 }
@@ -48,6 +50,7 @@ pub enum Authorization {
 pub struct Reservation {
     id: String,
     revision: i64,
+    workflow_revision: Option<i64>,
     consumed: u32,
 }
 
@@ -117,16 +120,42 @@ impl Authority {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let state = touch(&tx, &self.context, &self.journal, at)?;
+        let workflow = Workflow::load(&tx)?;
+        let record = Record {
+            input,
+            session: self.context.session.to_string(),
+            digest,
+            now,
+            workflow_revision: workflow.as_ref().map(|state| state.revision),
+        };
+        if let Some(workflow) = &workflow
+            && !workflow.status.permits_dispatch()
+        {
+            self.journal.append(
+                &tx,
+                at,
+                Event::WorkflowDeniedV1 {
+                    status: workflow.status,
+                    revision: workflow
+                        .revision
+                        .try_into()
+                        .map_err(|_| StorageError::Corrupt)?,
+                    request: Box::new(record.evidence(self.journal.capture)?),
+                },
+            )?;
+            tx.commit()?;
+            return Ok(Authorization::WorkflowInactive(workflow.status));
+        }
         let decision = evaluate(
             &self.context.contract,
             &state.snapshot(&self.context)?,
-            input.request,
+            record.input.request,
             at,
         );
         let conflicting_id = tx
             .query_row(
                 "SELECT 1 FROM requests WHERE id=?1 AND digest<>?2",
-                params![input.request.id.to_string(), digest.as_slice()],
+                params![record.input.request.id.to_string(), digest.as_slice()],
                 |_| Ok(()),
             )
             .optional()?
@@ -137,12 +166,6 @@ impl Authority {
                 id:row.get(0)?, approval:row.get(1)?, expires:row.get(2)?, revision:row.get(3)?,
             }),
         ).optional()?;
-        let record = Record {
-            input,
-            session: self.context.session.to_string(),
-            digest,
-            now,
-        };
         let max_records = self.context.max_records;
         let request_evidence = record.evidence(self.journal.capture)?;
         let before = state.evidence()?;
@@ -247,6 +270,7 @@ impl Authority {
             )?),
         };
         let (disposition, approval, reservation) = match &result {
+            Authorization::WorkflowInactive(_) => return Err(StorageError::State),
             Authorization::Denied(_) => (Disposition::Denied, None, None),
             Authorization::ApprovalUnavailable => (Disposition::ApprovalUnavailable, None, None),
             Authorization::Duplicate => (Disposition::Duplicate, None, None),
@@ -286,9 +310,14 @@ impl Authority {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let state = touch(&tx, &self.context, &self.journal, at)?;
+        let workflow = Workflow::load(&tx)?;
         if state.terminated.is_some()
             || state.expires <= state.last_seen
             || state.revision != reservation.revision
+            || workflow
+                .as_ref()
+                .is_some_and(|state| !state.status.permits_dispatch())
+            || workflow.map(|state| state.revision) != reservation.workflow_revision
         {
             tx.commit()?;
             return Err(StorageError::State);
@@ -367,6 +396,7 @@ struct Record<'a> {
     session: String,
     digest: [u8; 32],
     now: i64,
+    workflow_revision: Option<i64>,
 }
 
 struct NewRecord<'a> {
@@ -490,6 +520,7 @@ fn reserve(
     Ok(Reservation {
         id,
         revision,
+        workflow_revision: record.workflow_revision,
         consumed,
     })
 }

@@ -79,6 +79,11 @@ pub enum OperatorCommand {
         action: ReviewAction,
     },
     Terminate,
+    WorkflowTransition {
+        id: writwell_core::WorkflowId,
+        revision: i64,
+        action: writwell_contract::WorkflowAction,
+    },
     WorkstationStatus,
     WorkstationReceipts {
         query: writwell_storage::ReceiptQuery,
@@ -367,6 +372,11 @@ fn execute(
             authority.terminate(now)?;
             Ok(json!({"status":"terminated"}))
         }
+        OperatorCommand::WorkflowTransition {
+            id,
+            revision,
+            action,
+        } => authority.transition_workflow(&id, revision, action, now),
         OperatorCommand::WorkstationStatus => {
             let mut status = authority.workstation_status(now)?;
             let health = health

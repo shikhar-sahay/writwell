@@ -8,6 +8,7 @@ mod files;
 mod request;
 mod review;
 mod session;
+mod workflow;
 mod workspace;
 pub use workspace::{EventKind, ReceiptQuery};
 
