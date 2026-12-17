@@ -34,6 +34,8 @@ Options:
   -h, --help      Print help
   -V, --version   Print version";
 const STATUS: &str = "Writwell development status
+M8 — Trusted server and policy management
+Managed workflows pin immutable configurations and can select defaults for future contexts.
 M7 — Durable Multi-Tool Workflow Authorization
 The M5 Connected Operator Workstation now manages workflow lifecycle and shared security state.
 The MCP 2026-07-28 gateway signs durable authorization and operator approval records.

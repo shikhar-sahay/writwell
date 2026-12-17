@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { connect, operator, tool, command } from "./harness.mjs";
@@ -8,7 +8,8 @@ import { lifecycle, readConfidential, vaultSelector, exitSelector } from "./work
 import { checked, enroll, manage, managedFixture } from "./management.mjs";
 
 test("three managed MCP processes retain pinned policy through activation, disable and rollback", {timeout:210_000}, async (t)=>{
-  const {fixture,allCounts,second,secondContract}=managedFixture(t);
+  const {fixture,allCounts,second,secondContract,closeAndConfirm}=managedFixture(t);
+  t.after(() => assert.equal(existsSync(fixture.root), false));
   let {client}=await connect(t,fixture);
   await assert.rejects(tool(client,"mirror_note","mirrored.txt"),error=>error.code===-32032);
   lifecycle(fixture,"create",0,1);
@@ -34,6 +35,9 @@ test("three managed MCP processes retain pinned policy through activation, disab
   const preview=manage(fixture,["snapshot","preview",second]);
   assert.equal(preview.compatible,true);
   assert.equal(preview.bound_unchanged,enrolled.digest);
+  assert.deepEqual(preview.inventory_changes,[]);
+  assert.equal(preview.existing_workflows_rebound,0);
+  assert.equal(preview.operator_action,"record_snapshot_before_activation");
   manage(fixture,["snapshot","create",second,revision++]);
   const next=preview.proposed;
   manage(fixture,["snapshot","activate",next,revision-1],1);
@@ -48,7 +52,7 @@ test("three managed MCP processes retain pinned policy through activation, disab
   assert.equal(paused.consumed,3);
   const authorization = await tool(client,"export_note","export.txt","public exit denied").catch(error=>error);
   assert.equal(authorization.code,-32030);
-  await client.close();
+  await closeAndConfirm(client);
 
   checked(fixture,["storage","provision","--config",second,"--from",fixture.configPath,"--capture-replay"]);
   const b={...fixture,configPath:second,initialized:true};
@@ -59,7 +63,7 @@ test("three managed MCP processes retain pinned policy through activation, disab
   lifecycle(b,"activate",1,0,"synthetic-b");
   await assert.rejects(tool(other,"mirror_note","mirrored.txt","B denies"),error=>error.code===-32030);
   assert.deepEqual(allCounts(),[1,1,1]);
-  await other.close();
+  await closeAndConfirm(other);
 
   ({client}=await connect(t,fixture));
   let pending;
@@ -72,7 +76,7 @@ test("three managed MCP processes retain pinned policy through activation, disab
   await assert.rejects(tool(client,"write_note","approval.txt","revoked by change"),error=>error.code===-32032);
   assert.equal(fixture.exists("approval.txt"),false);
   assert.deepEqual(allCounts(),[1,1,1]);
-  await client.close();
+  await closeAndConfirm(client);
   ({client}=await connect(t,fixture));
   assert.equal(manage(fixture,["inspect"]).registry.servers.fixture.status,"disabled");
   assert.equal(JSON.parse(operator(fixture,["approvals","show",pending]).stdout).approval,"expired");
@@ -86,7 +90,7 @@ test("three managed MCP processes retain pinned policy through activation, disab
   assert.equal(preserved.confidentiality,"confidential");
   assert.equal(preserved.consumed,3);
   assert.deepEqual(allCounts(),[1,1,1]);
-  await client.close();
+  await closeAndConfirm(client);
 
   const local=(name)=>join(fixture.root,name);
   for (const [action,name] of [["key","public.json"],["export","bundle.json"],["checkpoint","anchor.json"]]) {
@@ -148,13 +152,14 @@ test("three managed MCP processes retain pinned policy through activation, disab
 });
 
 test("schema mismatch is observable and never replaces the managed pin", {timeout:150_000}, async (t)=>{
-  const {fixture,allCounts}=managedFixture(t);
+  const {fixture,allCounts,closeAndConfirm}=managedFixture(t);
+  t.after(() => assert.equal(existsSync(fixture.root), false));
   let {client}=await connect(t,fixture);
   const enrolled=enroll(fixture);
   lifecycle(fixture,"create",0);
   lifecycle(fixture,"activate",1);
   await tool(client,"mirror_note","mirrored.txt","independent control");
-  await client.close();
+  await closeAndConfirm(client);
   writeFileSync(join(fixture.root,"schema-changed"),"change the fixture schema on startup");
   ({client}=await connect(t,fixture));
   const state=manage(fixture,["inspect"]);
@@ -169,4 +174,5 @@ test("schema mismatch is observable and never replaces the managed pin", {timeou
   assert.equal(manage(fixture,["inspect"]).registry.revision,enrolled.revision);
   assert.equal(fixture.exists("allowed.txt"),false);
   assert.deepEqual(allCounts(),[0,0,1]);
+  await closeAndConfirm(client);
 });

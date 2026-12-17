@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { cli, command, operator } from "./harness.mjs";
+import { cli, command, operator, waitFor } from "./harness.mjs";
 import { workflowFixture } from "./workflow.mjs";
 
 export function managedFixture(t) {
@@ -36,7 +36,24 @@ export function managedFixture(t) {
     const log=join(mirror,"invocations.jsonl");
     return [...counts(), existsSync(log) ? readFileSync(log,"utf8").trim().split("\n").length : 0];
   };
-  return { fixture, allCounts, second, secondContract, enlarged };
+  const closeAndConfirm = async (client) => {
+    const pids = fixture.config.upstreams.map(server =>
+      Number(readFileSync(join(server.working_directory, "upstream.pid"), "utf8")));
+    assert.equal(new Set(pids).size, 3);
+    assert.ok(pids.every(pid => Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid));
+    await client.close();
+    for (const pid of pids) {
+      await waitFor(() => {
+        try { process.kill(pid, 0); }
+        catch (error) {
+          if (error.code === "ESRCH") return true;
+          throw error;
+        }
+        return false;
+      });
+    }
+  };
+  return { fixture, allCounts, second, secondContract, enlarged, closeAndConfirm };
 }
 
 export function manage(fixture, args, expected=0) {

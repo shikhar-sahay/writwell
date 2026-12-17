@@ -1,7 +1,9 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+
+writeFileSync("upstream.pid", String(process.pid));
 
 serveStdio(() => {
   const server = new McpServer({ name: "writwell-synthetic-vault", version: "1.0.0" });

@@ -430,17 +430,46 @@ fn execute(
                 .keys()
                 .chain(previous.into_iter().flat_map(|s| s.servers.keys()))
                 .collect();
-            let changed: Vec<_> = servers
-                .into_iter()
-                .filter(|server| {
-                    previous.and_then(|s| s.servers.get(*server)) != snapshot.servers.get(*server)
-                })
-                .collect();
+            let mut changed = Vec::new();
+            let mut inventory = Vec::new();
+            for server in servers {
+                let old = previous.and_then(|s| s.servers.get(server));
+                let new = snapshot.servers.get(server);
+                if old == new {
+                    continue;
+                }
+                changed.push(server);
+                let pins = |revision: Option<&Digest>| {
+                    revision
+                        .and_then(|key| registry.server_revisions.get(key))
+                        .map_or(&[][..], |entry| entry.record.pins.as_slice())
+                };
+                let before = pins(old);
+                let after = pins(new);
+                inventory.push(json!({
+                    "server":server, "previous_revision":old, "proposed_revision":new,
+                    "removed_or_changed_pins":before.iter().filter(|pin| !after.contains(pin)).collect::<Vec<_>>(),
+                    "added_or_changed_pins":after.iter().filter(|pin| !before.contains(pin)).collect::<Vec<_>>(),
+                }));
+            }
+            let digest = snapshot.digest()?;
+            let action = match (
+                status.is_ok(),
+                registry.snapshots.contains_key(&digest),
+                registry.default == Some(digest),
+            ) {
+                (false, _, _) => "resolve_compatibility",
+                (true, _, true) => "already_selected",
+                (true, false, _) => "record_snapshot_before_activation",
+                (true, true, false) => "confirm_activation_at_current_revision",
+            };
             Ok(
-                json!({"revision":registry.revision,"proposed":snapshot.digest()?,"compatible":status.is_ok(),
-                "problem":status.err().map(|error| error.to_string()),"changed_servers":changed,"previous_policy":previous.map(|s|s.policy),
+                json!({"revision":registry.revision,"proposed":digest,"compatible":status.is_ok(),
+                "problem":status.err().map(|error| error.to_string()),"changed_servers":changed,
+                "inventory_changes":inventory,"previous_policy":previous.map(|s|s.policy),
                 "proposed_policy":snapshot.policy,"bound_unchanged":registry.bound,
-                "pending_approvals_invalidated":false}),
+                "existing_workflows_rebound":0,"pending_approvals_invalidated":false,
+                "operator_action":action}),
             )
         }
         OperatorCommand::ManagementMutation {
