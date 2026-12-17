@@ -21,9 +21,9 @@ use std::{
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
-use writwell_core::{RequestId, SessionId};
+use writwell_core::{RequestId, SessionId, WorkflowId};
 use writwell_evidence::{Bundle, Bytes, Head, Receipt, TrustedKey};
-use writwell_runtime::{Entries, OperatorCommand, ReceiptQuery, ReviewAction};
+use writwell_runtime::{Entries, OperatorCommand, ReceiptQuery, ReviewAction, WorkflowAction};
 
 const SMALL_BODY: usize = 128 * 1024;
 const LIVE_EXPORT_MAX: u64 = 512;
@@ -124,6 +124,10 @@ async fn read(app: &App, principal: Principal, route: &str, uri: &Uri) -> Result
             "origin":app.0.origin,"transport":"loopback_http","runtime":runtime(app).await,
             "analysis":{"queue_capacity":6,"parallel":2,"max_import_bytes":MAX_ARTIFACT_BYTES,"retained_seconds":600}
         }),
+        ["workflow"] => {
+            let value = app.live(OperatorCommand::WorkstationStatus).await?;
+            json!({"session":value["session"],"evidence":value["evidence"],"first_confidential_reservation":value["first_confidential_reservation"]})
+        }
         ["sessions"] => {
             let value = app.live(OperatorCommand::WorkstationStatus).await?;
             json!({"entries":[value["session"].clone()],"next_offset":null,"scope":"configured_database"})
@@ -264,6 +268,14 @@ struct Terminate {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct WorkflowTransition {
+    action: WorkflowAction,
+    revision: i64,
+    confirmation: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ContractInput {
     source: String,
 }
@@ -307,6 +319,25 @@ async fn mutate(
                 digest: review.digest.to_string(),
                 action: review.action,
                 revision: review.revision,
+            })
+            .await?
+        }
+        ["workflow", id, "transition"] => {
+            let id: WorkflowId = id.parse().map_err(|_| Error::Invalid)?;
+            let input: WorkflowTransition = body(request, 1024).await?;
+            if input.revision < 0
+                || (input.action == WorkflowAction::Terminate
+                    && input.confirmation.as_deref() != Some(format!("TERMINATE {id}").as_str()))
+            {
+                return Err(Error::Forbidden);
+            }
+            if !app.session_valid(principal.id) {
+                return Err(Error::Unauthorized);
+            }
+            app.live(OperatorCommand::WorkflowTransition {
+                id,
+                action: input.action,
+                revision: input.revision,
             })
             .await?
         }

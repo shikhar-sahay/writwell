@@ -162,6 +162,8 @@ function Explorer({ epoch }: { epoch: number }) {
                 "authorization",
                 "approval",
                 "execution",
+                "workflow_v1",
+                "workflow_denied_v1",
               ].map((name) => (
                 <option key={name}>{name}</option>
               ))}

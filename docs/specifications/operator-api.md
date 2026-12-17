@@ -15,6 +15,7 @@ GET returns JSON, a typed download, or SSE. POST requires the exact workstation 
 | Browser authority | POST `/auth/bootstrap`, GET `/auth`, POST `/auth/logout` |
 | Runtime | GET `/runtime`, GET `/settings`, GET `/events` |
 | Sessions and requests | GET `/sessions`, GET `/sessions/{id}`, GET `/requests`, GET `/requests/{id}`, POST `/sessions/{id}/terminate` |
+| Workflow | GET `/workflow`, POST `/workflow/{id}/transition` |
 | Contracts | GET `/contracts/active`, POST `/contracts/validate`, POST `/contracts/compare` |
 | Approvals | GET `/approvals`, GET `/approvals/{id}`, POST `/approvals/{id}/review` |
 | Evidence | GET `/evidence/receipts`, GET `/evidence/receipts/{sequence}`, GET `/evidence/key`, GET `/evidence/checkpoint`, GET `/evidence/bundle` |
@@ -23,6 +24,8 @@ GET returns JSON, a typed download, or SSE. POST requires the exact workstation 
 A browser approval submits challenge ID, exact commitment, reviewed session revision, decision and the applicable typed confirmation. The gateway checks eligibility, expiry, digest, and revision in the authoritative transaction. An agent must separately resubmit the exact call. Session termination requires the reviewed revision and `TERMINATE <id>`.
 
 The runtime describes the bound session, whether active or terminal, and its stored history from the configured database. Request and approval pages contain up to 15 rows, ordered by descending creation time and request ID as tie break. Evidence reads up to eight ascending receipts and supports exact event kind, request, session, authorization verdict and execution outcome filters and inclusive Unix-second time bounds. Browser exports use a captured head and verify the resulting chain. Live export is bounded to 512 receipts. The offline CLI supports the larger M4 format. Keep exported checkpoints separately.
+
+Workflow mutations use the current workflow revision and the authenticated operator session, exact Origin and CSRF proof. Termination also requires the phrase `TERMINATE <id>`. The response contains committed lifecycle state. A workflow transition appends a receipt and advances the same evidence head observed by the event stream.
 
 ## Updates and jobs
 

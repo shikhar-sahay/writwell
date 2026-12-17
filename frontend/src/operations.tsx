@@ -472,7 +472,12 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
                     ["Expires", time(info.expires_at)],
                   ]}
                 />
-                {info.status === "active" && !state.error && (
+                {info.workflow && (
+                  <p>
+                    <Link href="/workflow">Manage workflow lifecycle</Link>
+                  </p>
+                )}
+                {info.status === "active" && !info.workflow && !state.error && (
                   <div className="panel-actions">
                     <button
                       className="button danger"

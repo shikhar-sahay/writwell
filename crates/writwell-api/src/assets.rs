@@ -64,6 +64,7 @@ impl Assets {
             segment,
             "" | "overview"
                 | "sessions"
+                | "workflow"
                 | "contracts"
                 | "approvals"
                 | "replay"
