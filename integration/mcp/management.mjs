@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { cli, command, operator, waitFor } from "./harness.mjs";
+import { cli, command, connect, operator, waitFor } from "./harness.mjs";
 import { workflowFixture } from "./workflow.mjs";
 
 export function managedFixture(t) {
@@ -36,24 +36,34 @@ export function managedFixture(t) {
     const log=join(mirror,"invocations.jsonl");
     return [...counts(), existsSync(log) ? readFileSync(log,"utf8").trim().split("\n").length : 0];
   };
-  const closeAndConfirm = async (client) => {
-    const pids = fixture.config.upstreams.map(server =>
-      Number(readFileSync(join(server.working_directory, "upstream.pid"), "utf8")));
-    assert.equal(new Set(pids).size, 3);
-    assert.ok(pids.every(pid => Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid));
-    await client.close();
-    for (const pid of pids) {
-      await waitFor(() => {
-        try { process.kill(pid, 0); }
-        catch (error) {
-          if (error.code === "ESRCH") return true;
-          throw error;
-        }
-        return false;
-      });
+  const processes = new WeakMap();
+  const isLive = (pid) => {
+    try { process.kill(pid, 0); }
+    catch (error) {
+      if (error.code === "ESRCH") return false;
+      throw error;
     }
+    return true;
   };
-  return { fixture, allCounts, second, secondContract, enlarged, closeAndConfirm };
+  const connectTracked = async (target = fixture, unavailable = []) => {
+    const { client } = await connect(t, target);
+    const pids = fixture.config.upstreams.map(server => {
+      const pid = Number(readFileSync(join(server.working_directory, "upstream.pid"), "utf8"));
+      assert.ok(Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid);
+      assert.equal(isLive(pid), !unavailable.includes(server.id), server.id);
+      return pid;
+    });
+    assert.equal(new Set(pids).size, 3);
+    processes.set(client, pids);
+    return { client };
+  };
+  const closeAndConfirm = async (client) => {
+    const pids = processes.get(client);
+    assert.ok(pids);
+    await client.close();
+    for (const pid of pids) await waitFor(() => !isLive(pid));
+  };
+  return { fixture, allCounts, second, secondContract, enlarged, connectTracked, closeAndConfirm };
 }
 
 export function manage(fixture, args, expected=0) {
