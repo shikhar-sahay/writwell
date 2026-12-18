@@ -61,3 +61,15 @@ The fingerprint is SHA-256 over ASCII `writwell.mcp-tool-schema.v1`, one zero by
 The accepted JSON Schema 2020-12 subset includes primitive types, objects with `properties` and `required`, `additionalProperties: false`, homogeneous array `items`, `enum`, `const`, length, item-count and numeric bounds, and `title`, `description` and `default` annotations. The dialect marker may appear only at the root and must identify 2020-12. Reference keywords, remote retrieval, pattern matching, and applicators outside this list fail binding validation. Input closure rejects any undeclared top-level key even if the registered schema leaves it open. Arguments are neither defaulted nor coerced.
 
 The [integration configuration fixture](../../integration/mcp/fixtures/gateway.json) contains the reviewed SDK server fingerprint. The [demonstration](../../integration/mcp/demo.test.mjs) substitutes the local Node executable and a fresh temporary directory, loads the [synthetic contract](../../integration/mcp/fixtures/contract.yaml), and validates the resulting configuration before a process is launched.
+
+## Opt-in multi-context mode
+
+Set context_budget on a new managed, durable owner and omit the legacy
+workflow field. The owner budget is positive and at most 100,000.
+Each upstream declares integrity as a native executable SHA-256 or a
+script pin with the interpreter SHA-256, zero-based entrypoint argument
+index, entrypoint SHA-256 and up to eight additional declared inputs.
+Pins refer to absolute local paths. They are checked at admission and
+before launch. Configuration profile inspection commits declared metadata.
+A mismatching managed upstream becomes unavailable without lending its
+bindings to another process. See [M9 runtime trust](multi-context-authority.md#persistence-and-trust).

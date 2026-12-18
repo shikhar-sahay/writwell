@@ -36,3 +36,15 @@ Uploads are limited to 8 MiB including JSON framing. The service admits 12 activ
 ## Managed configuration
 
 Authenticated reads are `GET /api/v1/management` and `GET /api/v1/management/policies/{digest}`. Exact Origin and CSRF checks apply to `POST /api/v1/management/{change,policy,validate-server,compare,preview}`. Requests carry typed operation inputs and mutation requests include the expected registry revision. Stale or invalid state returns a conflict. Disable, retire, activate, rollback and bind require exact target-bound confirmation. The browser cannot admit executable launch settings. See [managed configuration](managed-configuration.md).
+
+## Authorization contexts
+
+The opt-in M9 surface uses GET /api/v1/contexts to return committed
+sessions, workflows, review states and a bounded window of recent decisions.
+Owner-only metadata includes principals, login status and the committed
+evidence head. Scoped operator credentials limit both reads and mutations.
+Use POST /api/v1/contexts with the exact observed revision, typed change and
+confirmation phrase. Existing Origin, CSRF and cookie controls apply.
+Trusted CLI provisioning creates credentials outside the browser. A scoped
+workstation exposes only its own authority view and authentication endpoints.
+See [scoped roles](multi-context-authority.md#operator-permissions).

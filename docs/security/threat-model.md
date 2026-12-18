@@ -57,3 +57,16 @@ See [signed evidence](../specifications/evidence.md), [trace replay](../specific
 ## Managed configuration
 
 Stable IDs, exact schema pins and immutable snapshot bindings reduce substitution risk. The operator owns the admitted launch inputs, policy and SQLite directory. Writwell commits launch configuration and selected environment values and does not elevate its commitment into an executable byte identity or host isolation claim. Cross-database administration, local administrator compromise, already-started effects and trust in upstream data classifications remain outside this boundary. See [managed configuration](../specifications/managed-configuration.md).
+
+## Multi-context trust assumptions
+
+One gateway owns each SQLite database. Scoped authorization uses a capability
+delivered locally to the intended session, and operator credentials are
+independent. Shared accounting and conservative confidentiality apply to
+mediated reservations under that owner. Delegated actors have bounded scopes
+and lose authority when their role revision or login is revoked. Executable
+and declared script content is checked at the supported launch boundary.
+The host must protect path components and code between validation and launch.
+Ungoverned tools, shared external resources and previously committed attempts
+retain the existing host trust boundary. See the
+[context authority specification](../specifications/multi-context-authority.md).

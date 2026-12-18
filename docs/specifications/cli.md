@@ -49,3 +49,11 @@ Outputs are created at new files and existing paths are refused. The offline ana
 ## Managed configuration
 
 Use `writwell operator --config gateway.json registry` followed by `inspect`, `profile`, or the `server`, `policy` and `snapshot` commands listed in `operator --help`. `writwell storage provision --config new.json --from gateway.json` provisions a fresh isolated context from the currently selected default. See the [operational sequence](managed-configuration.md).
+
+## Multi-context operations
+
+The [M9 CLI guide](multi-context-authority.md#configure-or-inspect-an-isolated-synthetic-owner)
+shows owner provisioning, confirmed context mutations, scoped operator login
+and workstation startup commands. The context-check and context-reproduce
+subcommands use a bounded declarative scenario and local artifacts. Exit 4
+reports resource exhaustion and exit 5 reports a discovered counterexample.

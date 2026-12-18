@@ -72,7 +72,7 @@ export function Contexts({
     if (!owner || !principalId) return;
     propose({
       title: "Assign scoped authority",
-      phrase: "PRINCIPAL " + principalId,
+      phrase: `PRINCIPAL ${principalId}`,
       data: { action: "set_principal", id: principalId, role, sessions: scope },
       detail:
         principalId +
@@ -85,6 +85,26 @@ export function Contexts({
   }
   const selected = sessions.find((row) => row.id === parent);
   const owner = actor.role === "owner";
+  function consequences(kind: "session" | "workflow", id: string) {
+    const children = workflows
+      .filter((row) => object(row.workflow).session === id)
+      .map((row) => text(row.id));
+    const pending = requests.filter(
+      (row) =>
+        (kind === "session" ? row.session === id : row.workflow === id) &&
+        ["pending", "approved"].includes(text(object(row.phase).phase)),
+    ).length;
+    const target =
+      kind === "session" && children.length
+        ? "Affected workflows " + children.join(", ") + ". "
+        : "";
+    return (
+      target +
+      String(pending) +
+      " pending or approved requests in this scope. " +
+      "New governed attempts will be blocked. Committed attempts may still have effects."
+    );
+  }
   const buttons = (
     kind: "session" | "workflow",
     id: string,
@@ -107,16 +127,16 @@ export function Contexts({
             propose({
               title:
                 status === "revoked"
-                  ? "Revoke " + id
+                  ? `Revoke ${id}`
                   : status === "terminated"
-                    ? "Terminate " + id
-                    : "Update " + id,
+                    ? `Terminate ${id}`
+                    : `Update ${id}`,
               phrase: `${kind.toUpperCase()} ${id}`,
               data: { action: `set_${kind}`, id, status },
               detail:
                 status === "active"
                   ? "Future requests still require the pinned policy, available budget and applicable approval."
-                  : "New governed attempts will be blocked. Committed attempts may still have effects.",
+                  : consequences(kind, id),
             })
           }
         >
@@ -183,6 +203,10 @@ export function Contexts({
                         string,
                         string,
                       ],
+                      [
+                        "Evidence commitment",
+                        <Digest key="context-head" value={head.commitment} />,
+                      ] as [string, React.ReactNode],
                     ]
                   : []),
               ]}
@@ -383,7 +407,7 @@ export function Contexts({
                     ["Workflow", display(entry.workflow)],
                     [
                       "Endpoint",
-                      display(entry.server) + " / " + display(entry.tool),
+                      `${display(entry.server)} / ${display(entry.tool)}`,
                     ],
                     ["Policy reason", human(entry.reason)],
                   ]}
