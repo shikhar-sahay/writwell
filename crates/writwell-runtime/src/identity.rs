@@ -98,22 +98,25 @@ impl UpstreamConfig {
 }
 
 fn local_path(path: &Path) -> bool {
-    if !path.is_absolute()
-        || path
+    path.is_absolute()
+        && local_volume(path)
+        && !path
             .components()
             .any(|part| matches!(part, Component::ParentDir))
-    {
-        return false;
-    }
-    #[cfg(windows)]
-    if let Some(Component::Prefix(prefix)) = path.components().next()
-        && !matches!(
-            prefix.kind(),
-            std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)
-        )
-    {
-        return false;
-    }
+}
+
+#[cfg(windows)]
+fn local_volume(path: &Path) -> bool {
+    use std::path::Prefix;
+    matches!(
+        path.components().next(),
+        Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+    )
+}
+
+#[cfg(not(windows))]
+fn local_volume(_: &Path) -> bool {
     true
 }
 
