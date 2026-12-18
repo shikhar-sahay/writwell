@@ -10,8 +10,7 @@
 | M5 Operator workstation | Complete | An authenticated local control plane supports real session inspection, approval and evidence lookup in the UI. Browser tests cover accessible core workflows. |
 | M6 Interoperability, adversarial testing, benchmarks and release preparation | Private candidate delivered | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
 | M7 Durable multi-tool workflow authorization | Complete, private engineering only | Verify durable lifecycle and cross-tool clearance, evidence and replay, browser and package acceptance on Windows and Ubuntu. |
-
-| M8 Trusted configuration and policy lifecycle | Implementation delivered, acceptance in progress | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
+| M8 Trusted configuration and policy lifecycle | Complete, private engineering only | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 

@@ -50,3 +50,22 @@ Optimized binary built from `1a7f8b0e20d035918f3ac2e26811bb9ed18ea466`. The late
 | Baseline workflow or standalone replay | 84.25 / 91.63 | 144.02 / 167.33 | 115.20 / 153.88 | 98.65 / 121.92 |
 
 Signed MCP calls include IPC, schema validation, reservation, attempt, outcome and SQLite WAL FULL evidence commits. The control pair includes two authenticated CLI invocations. Offline rows include CLI process startup and differ in signed input length because workflow runs include lifecycle records. The paired rounds show host noise and do not isolate a fixed per-operation overhead. [Raw samples and environment](data/windows-workflow.json) · [Methodology](methodology.md)
+
+## M8 managed configuration on Windows
+
+The extracted optimized archive at `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45` supplied the executable for two balanced rounds using the same three configured fixture processes. Each metric has 24 measured samples after four warm-ups. Values below are median / p95 in milliseconds.
+
+| Workload | Workflow round 1 | Managed round 1 | Managed round 2 | Workflow round 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Signed governed dispatch | 21.69 / 25.49 | 19.68 / 23.10 | 19.69 / 22.21 | 23.18 / 45.55 |
+| Server lookup | — | 34.65 / 55.43 | 20.26 / 47.32 | — |
+| Policy lookup | — | 36.32 / 48.23 | 21.34 / 45.41 | — |
+| Strict policy compilation | — | 26.88 / 41.85 | 14.95 / 38.09 | — |
+| Snapshot compatibility preview | — | 40.36 / 55.47 | 23.65 / 80.75 | — |
+| Activation with signed record and durable commit | — | 44.93 / 65.76 | 26.91 / 45.63 | — |
+| Anchored evidence verification | 55.48 / 66.09 | 70.43 / 99.45 | 19.94 / 22.59 | 35.63 / 105.26 |
+| Baseline replay | 72.22 / 94.33 | 87.04 / 94.47 | 21.43 / 29.27 | 37.14 / 103.63 |
+
+The timed activation includes CLI and operator transport, validation, SQLite commit and signature creation. Verifier and replay measurements read their own artifacts, and the managed bundle contains extra lifecycle records. The same host showed substantial variation across rounds. These observations characterize the tested workload. [Methodology](methodology.md) · [Raw final samples](data/windows-management.json)
+
+The earlier samples represent superseded implementation sources. [First implementation samples](data/windows-management-preliminary-c26b229.json) · [Recovered implementation samples](data/windows-management-preliminary-24c52dd.json)

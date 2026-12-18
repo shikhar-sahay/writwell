@@ -44,3 +44,5 @@ A comparison shows all file differences, archive and manifest digests, raw execu
 The [current verified registry](ww-preview-03-verified.json) preserves six historical records and identifies both current platform archives. Use `verify <id> <archive> --commit <expected-source>` to require that an independently supplied source matches the selected record before reading the archive. The [evaluator start guide](evaluator-start.md) selects the proposed engineering records and shows verification with staged trusted files and no developer checkout. Consult the [owner decision](launch-decision.md) before any external use.
 
 [M7 engineering packages](ww-m7-01-verified.json) add opt-in workflow mode and SQLite schema v3. Historical preview candidates do not verify M7 workflow event kinds. Keep baseline package identities and owner authorization separate.
+
+The [verified M8 registry](ww-m8-01-verified.json) adds exact-source Windows and Ubuntu packages and preserves earlier candidate records. Its entries are engineering-only, and the [owner authorization form](authorization.md) remains on HOLD.

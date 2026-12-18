@@ -28,4 +28,4 @@ The [WW-PREVIEW-03 decision package](preview/launch-decision.md) recommends the 
 
 ## M8 engineering candidate
 
-Managed configuration adds a new set of private engineering artifacts. Its implementation and artifact verification are tracked in [WW-M8-01](../engineering/handoffs/WW-M8-01.md). Historical binary identities and the [owner authorization HOLD](preview/authorization.md) are unchanged.
+Managed configuration adds a new set of private engineering artifacts. The exact Windows and Ubuntu packages passed acceptance and archive verification. See [WW-M8-01](../engineering/handoffs/WW-M8-01.md). Historical binary identities and the [owner authorization HOLD](preview/authorization.md) are unchanged.

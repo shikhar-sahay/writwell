@@ -1,6 +1,6 @@
 # Managed configuration
 
-Status: M8 architecture, implementation verification tracked in the live session.
+Implemented in M8. Verification and private package identities are recorded in the [engineering handoff](../engineering/handoffs/WW-M8-01.md).
 
 The existing exclusive gateway owner remains the authority for one session and one optional workflow per database. M8 management is explicit opt-in. Legacy configurations retain their identity and signed history. A managed context starts closed, then an authenticated operator binds one admitted snapshot whose executable configuration, contract, policy references, tool bindings and limits match the trusted gateway configuration. Binding is permanent for the life of the context.
 

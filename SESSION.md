@@ -8,22 +8,18 @@
 
 ## WW-M8-01 acceptance matrix
 
-Baseline `410452872c32a89b72d4577b8747b39636b7aca5` verified clean and synchronized with authenticated private main. The [M7 implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50074577027) positively verified at `ef0f51827ac1d19aa032e011e877c427d8ae6ab9`, with 12 of 12 required jobs successful. Historical candidate records and the owner HOLD are preserved.
+M8 started from the clean private baseline `410452872c32a89b72d4577b8747b39636b7aca5`. [M7 hosted acceptance](https://github.com/shikhar-sahay/writwell/actions/runs/50074577027) passed twelve jobs at `ef0f51827ac1d19aa032e011e877c427d8ae6ab9`.
 
-| Acceptance | Required proof | Status |
-| --- | --- | --- |
-| Registry and migration | Immutable server and policy revisions, strict input and v3 preservation | Implemented and locally exercised; see handoff |
-| Snapshot and lifecycle | Compatibility, activation CAS, immutable binding, safe rollback and retirement | Implemented and locally exercised; see handoff |
-| Runtime and restrictions | Three pinned processes, observed catalog mismatch, final attempt guard and independent effect counts | Implemented and locally exercised; see handoff |
-| Durable integrity | Signed atomic management, crash and concurrency regressions, prior receipt compatibility | Implemented and locally exercised; see handoff |
-| Offline analysis | Verified configuration binding, historical replay, modeled administrative constraints with bounds | Implemented and locally exercised; see handoff |
-| Operator experience | Authenticated CLI, CSRF-protected browser management, real state and responsive controls | Implemented and locally exercised; see handoff |
-| Performance and platform delivery | Repeated real tests, measured benchmarks, exact hosted and verified Windows and Ubuntu packages | Hosted and measured acceptance in progress |
-| Owner boundary | Private engineering only, authorization remains HOLD | Preserved |
+| Acceptance | Verified result |
+| --- | --- |
+| Registry, migration and lifecycle | Immutable revisions and snapshots, compatible selection and rollback, old bound authority, exact historical migration and owner serialization verified. |
+| Runtime and restrictions | Three pinned processes, overlapping upstream names, schema drift, fresh generations, exact grants, conservative recovery and one-way disable verified. |
+| Evidence and analysis | Anchored management history, replay and bounded counterexample verified. Independent counts stayed one, one and one during offline analysis. |
+| Operator experience | Authenticated CLI and API, live Chromium management with explicit confirmation, accessible controls, rollback and evidence verified. |
+| Performance and private packages | Raw optimized Windows samples preserved. Both exact hosted packages verified and all twelve required CI jobs passed. |
+| Owner boundary | HOLD. Engineering artifacts only. No recipients contacted and no distribution. |
 
-Recovered clean, private main at `24c52dd599fc434865381476575a4eba89d033f5`, with local, tracking and authenticated refs aligned. The [first implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50115337810) passed, the intervening run was cancelled, and the [recovered run](https://github.com/shikhar-sahay/writwell/actions/runs/50116718697) passed 11 of 12. The Windows package passed M8 and Chromium before the defensive restart timeout and lock contention. The Ubuntu candidate passed. Preliminary and recovered optimized raw samples exist locally. Next verify process shutdown and compatibility, rerun exact hosted and local package acceptance, retain final measurements, and independently verify final archives. [Architecture](docs/specifications/managed-configuration.md) · [M8 handoff](docs/engineering/handoffs/WW-M8-01.md)
-
-The first continuation source `073c5c72d394b8d41e8cff388b1fa58a00caa61a` passed focused browser, 20 defensive entries and the three-server scenario. A newly added check of authentic M7 v3 databases caught a migration fingerprint incompatibility across checkout line endings. Fix accepts only the fingerprints of the exact SQL in LF and CRLF form and compares the corresponding normalized schema. Verify the populated migration with the earlier package and replace hosted acceptance with the corrected exact-source run.
+Final implementation `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45` passed the [exact hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50315502074). The separately validated documentation successor preserves candidate identities. [Engineering handoff](docs/engineering/handoffs/WW-M8-01.md) · [Verified registry](docs/release/preview/ww-m8-01-verified.json) · [Benchmark results](docs/benchmarks/results.md#m8-managed-configuration-on-windows)
 
 ## WW-M7-01 acceptance matrix
 
