@@ -35,12 +35,26 @@ test("an actual M7 workflow migrates with the same receipts and signing identity
   const peer = raw(t, fixture);
   peer.send(request("ready", "tools/list"));
   assert.ok((await peer.next()).result.tools.length > 0);
+  const owned = fixture.config.upstreams.map(({ working_directory }) =>
+    Number(readFileSync(join(working_directory, "upstream.pid"), "utf8")));
+  assert.ok(owned.every(pid => Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid));
+  assert.equal(new Set(owned).size, owned.length);
   peer.send(request("interrupted", "tools/call", {
     name: "write_note", arguments: { path: "second.txt", value: "synthetic migration witness" },
   }));
   await waitFor(() => fixture.exists("second.txt"), 8_000);
-  peer.child.kill();
+  assert.equal(peer.child.kill(), true);
   await peer.exited;
+  for (const pid of owned) {
+    await waitFor(() => {
+      try { process.kill(pid, 0); }
+      catch (error) {
+        if (error.code === "ESRCH") return true;
+        throw error;
+      }
+      return false;
+    }, 12_000, "the interrupted legacy gateway's fixture process did not exit");
+  }
   assert.deepEqual(counts(), [1, 3]);
   const resumed = await connect(t, fixture);
   await resumed.close();
