@@ -8,7 +8,7 @@ use std::{
 use writwell_runtime::config::Config;
 
 const HELP: &str =
-    "writwell workstation serve --config <gateway.json> [--assets <path>] [--port <0-65535>] [--lifetime <terminal|stdin>]
+    "writwell workstation serve --config <gateway.json> [--assets <path>] [--port <0-65535>] [--lifetime <terminal|stdin>] [--scoped-credential <path>]
 Serve the operator workstation on IPv4 loopback. Use the one-use code printed at startup.";
 
 pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
@@ -25,7 +25,16 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
     if command != "serve" {
         return usage_error(HELP);
     }
-    let flags = match Flags::parse(flags, &["--config", "--assets", "--port", "--lifetime"]) {
+    let flags = match Flags::parse(
+        flags,
+        &[
+            "--config",
+            "--assets",
+            "--port",
+            "--lifetime",
+            "--scoped-credential",
+        ],
+    ) {
         Ok(flags) if !flags.json => flags,
         _ => return usage_error(HELP),
     };
@@ -50,6 +59,9 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
         Some(value) if value == Path::new("stdin") => true,
         Some(_) => return usage_error("invalid workstation lifetime"),
     };
+    let credential = flags
+        .optional_path("--scoped-credential")
+        .map(Path::to_path_buf);
     let config = Config::load(config_path).map_err(io::Error::other)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -63,12 +75,15 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
                     let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
                     let _ = closed.send(());
                 })?;
-            writwell_api::serve_until(config, &assets, port, async {
+            writwell_api::serve_scoped_until(config, &assets, port, credential, async {
                 let _ = wait.await;
             })
             .await
         } else {
-            writwell_api::serve(config, &assets, port).await
+            writwell_api::serve_scoped_until(config, &assets, port, credential, async {
+                let _ = tokio::signal::ctrl_c().await;
+            })
+            .await
         }
         .map_err(io::Error::other)
     })?;

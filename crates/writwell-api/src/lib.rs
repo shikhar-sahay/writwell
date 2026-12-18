@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::{
     io::ErrorKind,
     net::{Ipv4Addr, SocketAddrV4},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -39,6 +39,7 @@ struct Inner {
     assets: Assets,
     auth: Mutex<Auth>,
     config: Config,
+    scoped_credential: Option<PathBuf>,
     concurrent: Semaphore,
     streams: Arc<Semaphore>,
     jobs: jobs::Jobs,
@@ -167,6 +168,22 @@ pub async fn serve_until(
     port: u16,
     stopped: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<(), String> {
+    serve_scoped_until(config, assets, port, None, stopped).await
+}
+
+pub async fn serve_scoped_until(
+    config: Config,
+    assets: &Path,
+    port: u16,
+    scoped_credential: Option<PathBuf>,
+    stopped: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), String> {
+    if let Some(path) = scoped_credential.as_deref() {
+        let view = operator_call(&config, Some(path), OperatorCommand::ContextView).await?;
+        if view["actor"]["role"] != "scoped" {
+            return Err("the workstation requires an enrolled scoped credential".into());
+        }
+    }
     let assets =
         Assets::load(assets).map_err(|_| "build and supply the trusted workstation assets")?;
     let listener = bind_workstation(port).await?;
@@ -182,6 +199,7 @@ pub async fn serve_until(
         assets,
         auth: Mutex::new(auth),
         config,
+        scoped_credential,
         concurrent: Semaphore::new(12),
         streams: Arc::new(Semaphore::new(4)),
         jobs: jobs::Jobs::new(),
@@ -262,7 +280,7 @@ fn validate_site(
 
 impl App {
     async fn live(&self, command: OperatorCommand) -> Result<Value, Error> {
-        live_call(&self.0.config, command).await
+        live_call(&self.0.config, self.0.scoped_credential.as_deref(), command).await
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<Principal, Error> {
@@ -274,14 +292,20 @@ impl App {
     }
 }
 
-async fn live_call(config: &Config, command: OperatorCommand) -> Result<Value, Error> {
-    operator_call(config, None, command).await.map_err(|error| {
-        if error == "durable authorization transition is not available" {
-            Error::Conflict
-        } else {
-            Error::Unavailable
-        }
-    })
+async fn live_call(
+    config: &Config,
+    credential: Option<&Path>,
+    command: OperatorCommand,
+) -> Result<Value, Error> {
+    operator_call(config, credential, command)
+        .await
+        .map_err(|error| {
+            if error == "durable authorization transition is not available" {
+                Error::Conflict
+            } else {
+                Error::Unavailable
+            }
+        })
 }
 
 fn output(value: impl Serialize) -> Response {

@@ -20,11 +20,13 @@ import {
 import { Badge, Link, Notice } from "./ui";
 import { Workflow } from "./workflow";
 import { Management } from "./management";
+import { Contexts } from "./contexts";
 
 const Analysis = lazy(() => import("./analysis"));
 const Evidence = lazy(() => import("./evidence"));
 const navigation = [
   ["/overview", "Overview", "◫"],
+  ["/contexts", "Authorization contexts", "▦"],
   ["/sessions", "Live Sessions", "▤"],
   ["/workflow", "Workflow", "↳"],
   ["/management", "Management", "≋"],
@@ -207,7 +209,7 @@ function Workspace({
   const [epoch, setEpoch] = useState(0);
   const [stale, setStale] = useState(false);
   const [logoutError, setLogoutError] = useState("");
-  const runtime = useResource("/runtime", epoch);
+  const runtime = useResource(session.scoped ? null : "/runtime", epoch);
   useEffect(() => {
     function navigate() {
       setPath(
@@ -222,6 +224,7 @@ function Workspace({
     return () => window.removeEventListener("popstate", navigate);
   }, []);
   useEffect(() => {
+    if (session.scoped) return;
     const stream = new EventSource("/api/v1/events");
     function snapshot() {
       setStale(false);
@@ -241,7 +244,7 @@ function Workspace({
       stream.close();
       window.clearInterval(interval);
     };
-  }, []);
+  }, [session.scoped]);
   useEffect(() => {
     const expiry = window.setTimeout(
       signedOut,
@@ -249,9 +252,12 @@ function Workspace({
     );
     return () => window.clearTimeout(expiry);
   }, [session.expires_at, signedOut]);
-  const visible = navigation.find(
-    ([href]) => path === href || path.startsWith(`${href}/`),
-  );
+  const routes = session.scoped
+    ? navigation.filter(([href]) => href === "/contexts")
+    : navigation;
+  const visible = session.scoped
+    ? routes[0]
+    : routes.find(([href]) => path === href || path.startsWith(`${href}/`));
   const live = object(runtime.data?.latest);
   const pending = numeric(object(live.session).pending);
   const changed = () => setEpoch((value) => value + 1);
@@ -265,7 +271,7 @@ function Workspace({
         </Link>
         <div className="nav-rule" />
         <nav aria-label="Workstation navigation">
-          {navigation.map(([href, label, glyph]) => (
+          {routes.map(([href, label, glyph]) => (
             <Link
               key={href}
               href={href}
@@ -363,6 +369,9 @@ function Workspace({
             )}
             {visible?.[0] === "/sessions" && <Sessions {...props} />}
             {visible?.[0] === "/workflow" && <Workflow {...props} />}
+            {visible?.[0] === "/contexts" && (
+              <Contexts {...props} signedOut={signedOut} />
+            )}
             {visible?.[0] === "/management" && <Management {...props} />}
             {visible?.[0] === "/contracts" && <Contracts {...props} />}
             {visible?.[0] === "/approvals" && <Approvals {...props} />}

@@ -25,6 +25,7 @@ use writwell_core::{RequestId, SessionId, WorkflowId};
 use writwell_evidence::{Bundle, Bytes, Head, Receipt, TrustedKey};
 use writwell_runtime::{Entries, OperatorCommand, ReceiptQuery, ReviewAction, WorkflowAction};
 
+use writwell_runtime::contexts::Change as ContextChange;
 use writwell_runtime::registry::{Change, Digest, ServerStatus, Snapshot};
 
 const SMALL_BODY: usize = 128 * 1024;
@@ -54,6 +55,14 @@ pub(crate) async fn handle(app: &App, request: Request) -> Result<Response, Erro
         return bootstrap(app, request).await;
     }
     let principal = app.authenticate(request.headers())?;
+    if app.0.scoped_credential.is_some() && !matches!(route, "/auth/logout") {
+        app.live(OperatorCommand::ContextView)
+            .await
+            .map_err(|_| Error::Unauthorized)?;
+        if !matches!(route, "/auth" | "/contexts") {
+            return Err(Error::Forbidden);
+        }
+    }
     if request.method() == Method::POST {
         principal.check_csrf(request.headers())?;
         return mutate(app, principal, route, request).await;
@@ -69,8 +78,22 @@ struct Bootstrap {
 
 async fn bootstrap(app: &App, request: Request) -> Result<Response, Error> {
     let input: Bootstrap = body(request, 1024).await?;
+    if app.0.scoped_credential.is_some() {
+        app.live(OperatorCommand::ContextView)
+            .await
+            .map_err(|_| Error::Unauthorized)?;
+    }
     let (cookie, principal) = lock(&app.0.auth)?.login(input.code, Instant::now())?;
-    cookie_response(output(principal), auth::set_cookie(cookie))
+    cookie_response(
+        output(browser_operator(app, principal)),
+        auth::set_cookie(cookie),
+    )
+}
+
+fn browser_operator(app: &App, principal: Principal) -> Value {
+    let mut value = json!(principal);
+    value["scoped"] = json!(app.0.scoped_credential.is_some());
+    value
 }
 
 fn cookie_response(mut response: Response, cookie: String) -> Result<Response, Error> {
@@ -119,7 +142,8 @@ fn request_id(text: &str) -> Result<RequestId, Error> {
 async fn read(app: &App, principal: Principal, route: &str, uri: &Uri) -> Result<Response, Error> {
     let parts: Vec<_> = route[1..].split('/').take(5).collect();
     let value = match parts.as_slice() {
-        ["auth"] => return Ok(output(principal)),
+        ["auth"] => return Ok(output(browser_operator(app, principal))),
+        ["contexts"] => app.live(OperatorCommand::ContextView).await?,
         ["runtime"] => return Ok(output(runtime(app).await)),
         ["settings"] => json!({
             "version":env!("CARGO_PKG_VERSION"),"protocol":"2026-07-28","operator_expires_at":principal.expires_at,
@@ -351,6 +375,33 @@ struct CompareInput {
     alternative: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContextMutation {
+    revision: u64,
+    change: ContextChange,
+    confirmation: String,
+}
+
+fn context_confirmation(change: &ContextChange) -> Result<String, Error> {
+    Ok(match change {
+        ContextChange::SetSession { id, .. } => format!("SESSION {id}"),
+        ContextChange::SetWorkflow { id, .. } | ContextChange::CreateWorkflow { id, .. } => {
+            format!("WORKFLOW {id}")
+        }
+        ContextChange::SetPrincipal { id, .. } | ContextChange::RevokePrincipal { id } => {
+            format!("PRINCIPAL {id}")
+        }
+        ContextChange::RevokeLogin { id } => format!("LOGIN {id}"),
+        ContextChange::Review { id, approve, .. } => {
+            format!("{} {id}", if *approve { "APPROVE" } else { "REVOKE" })
+        }
+        ContextChange::CreateSession { .. } | ContextChange::OpenLogin { .. } => {
+            return Err(Error::Forbidden);
+        }
+    })
+}
+
 async fn mutate(
     app: &App,
     principal: Principal,
@@ -359,6 +410,20 @@ async fn mutate(
 ) -> Result<Response, Error> {
     let parts: Vec<_> = route[1..].split('/').take(5).collect();
     let result = match parts.as_slice() {
+        ["contexts"] => {
+            let input: ContextMutation = body(request, 16_384).await?;
+            if input.confirmation != context_confirmation(&input.change)? {
+                return Err(Error::Forbidden);
+            }
+            if !app.session_valid(principal.id) {
+                return Err(Error::Unauthorized);
+            }
+            app.live(OperatorCommand::ContextChange {
+                revision: input.revision,
+                change: Box::new(input.change),
+            })
+            .await?
+        }
         ["auth", "logout"] => {
             lock(&app.0.auth)?.logout(principal);
             app.0.jobs.invalidate(principal.id)?;

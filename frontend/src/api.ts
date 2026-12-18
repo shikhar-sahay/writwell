@@ -42,6 +42,7 @@ export class ApiError extends Error {
 export interface Operator {
   csrf: string;
   expires_at: number;
+  scoped?: boolean;
 }
 export function operator(value: unknown): Operator {
   const record = object(value);
@@ -50,7 +51,7 @@ export function operator(value: unknown): Operator {
   if (!/^[a-f0-9]{64}$/.test(csrf) || expiry === undefined) {
     throw new Error("The workstation returned an invalid session.");
   }
-  return { csrf, expires_at: expiry };
+  return { csrf, expires_at: expiry, scoped: record.scoped === true };
 }
 
 export async function api(
