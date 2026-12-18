@@ -24,3 +24,10 @@ M7 workflow mode retains the same MCP 2026-07-28 stdio surface. It binds one con
 ## Managed server inventory
 
 Managed configuration retains MCP 2026-07-28 and stdio. Synthetic acceptance uses three distinct configured processes and overlapping tool names pinned by stable server ID. Existing TypeScript and Python interoperable surfaces are unchanged. See [managed configuration](../specifications/managed-configuration.md).
+
+## Scoped MCP requests
+
+For opted-in M9 profiles, the gateway adds the local session capability field
+described in the [context authority specification](../specifications/multi-context-authority.md).
+The upstream MCP protocol remains 2026-07-28. The mediated connector must
+supply the capability under the exact supported metadata field.

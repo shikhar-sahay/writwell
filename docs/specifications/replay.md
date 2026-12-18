@@ -23,3 +23,10 @@ See [workflow replay](workflow-replay.md) for fixed lifecycle controls and hypot
 ## Snapshot-aware replay
 
 Managed evidence reports the immutable bound snapshot, historical administrative denials and final future-context default. Alternatives that require server/tool/action references outside the pinned inventory produce `incompatible_snapshot`. Administrative denials remain observed facts. See [managed configuration](managed-configuration.md).
+
+## Multiple authorization contexts
+
+M9 replay reports recorded and hypothetical decisions with each session,
+workflow and pinned snapshot. Independent comparison uses the signed
+pre-state. After a material divergence, sequential comparison reports an
+unsupported continuation. See the [context authority specification](multi-context-authority.md).

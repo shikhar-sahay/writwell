@@ -3,21 +3,29 @@
 | Field | Value |
 | --- | --- |
 | Task | WW-M9-01 multi-context authorization |
-| Updated | 2026-12-18 IST |
+| Updated | 2026-12-19 IST |
 | Branch | main |
 
 ## WW-M9-01 acceptance matrix
 
 Local HEAD, tracking ref and authenticated private main were clean and aligned at `53d201c5c3c929995649280237971c2d4e9d75bc`. The [baseline run](https://github.com/shikhar-sahay/writwell/actions/runs/50315502074) passed twelve jobs on `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45`. Rust 1.100.1, Node 22.17.0 and pnpm 10.12.4 are available. M8 demonstrates one session and one optional workflow beneath SQLite schema version 4. Historical artifacts and the HOLD record are unchanged.
 
-| Acceptance area | Required evidence | State |
-| --- | --- | --- |
-| Contexts and persistence | Independent sessions and workflows, atomic creation, v4 preservation, owner-bound invocation | Planned |
-| Accounting and confidentiality | Atomic hierarchical reservations, cross-session contention, replacement workflow propagation | Planned |
-| Principal authority and revocation | CLI, browser, scoped authentication, exact grants, races and durable revocation | Planned |
-| Runtime trust | Immutable executable and script pins, launch validation and supervised generation | Planned |
-| Evidence and analysis | Signed context continuity, historical compatibility, replay and finite checking | Planned |
-| Delivery | Real three-server acceptance, repeat campaign, raw benchmarks, exact hosted gates and engineering archives | Planned |
+### Recovery checkpoint
+
+Recovered local main at `2298b29`, three commits ahead of tracking and authenticated private main. The Git-advertised remote ref and authenticated branch API both returned `53d201c5c3c929995649280237971c2d4e9d75bc`. No M9 implementation had been pushed. The index was empty. Workstation, browser, synthetic fixture and private CI changes were present in the worktree.
+
+Local checkpoints `f050253`, `75a46bc` and `2298b29` contain the authority design, durable owner and executable checks, and the offline analysis. The locked Rust gate passed before the checker addition. Strict Clippy and both new bounded checker tests passed. The recovered Windows subprocess invocation passed with 56 anchored receipts, ten matching baseline decisions, first comparison divergence at receipt 40 and independent counts of 1, 2 and 1. The finite comparison found and reproduced a three-step grant-scope counterexample, expanded the restrictive model to 128 reached states and 693 attempted transitions, and returned inconclusive at a one-state bound. The frontend type check, lint, six tests and build passed. The first scoped Chromium attempt failed before login during vault subprocess shutdown.
+
+| Acceptance area | Recovery status and next evidence |
+| --- | --- |
+| Contexts and isolation | Implemented and verified in the three-context checkpoint. Additional targeted stale, expiry and substitution cases remain. |
+| Hierarchical accounting | Implemented. Shared cap and workflow replacement exercised. Simultaneous ingress contention, exceptional persistence and recovery remain to verify. |
+| Confidentiality | Replacement inheritance and restart verified. Cross-session transfer control needs explicit negative coverage. |
+| Scoped operators and revocation | CLI fixtures verified reviewer and auditor boundaries. Browser test failed during fixture startup. Role revision, browser revocation, and final-attempt interleavings need targeted coverage. |
+| Runtime trust | Admission and launch checks are implemented. Windows script drift suppressed the affected process. Investigate earlier deadline and shutdown observations and repeat with controlled load. |
+| Migration and recovery | Schema v5 installed. Exact historical v4 migration and M9 process loss need focused tests. |
+| Evidence, replay and model | Anchored replay and restrictive/permissive model demonstrated. Verify privacy, historical bytes, checkpoint coverage and missing metadata cases on the delivery commit. |
+| Delivery | No M9 hosted results or engineering artifacts recovered. Finish regression and browser tests, run optimized benchmark and repeats, then push for private Windows and Ubuntu acceptance. |
 
 [Authority and threat model](docs/specifications/multi-context-authority.md)
 

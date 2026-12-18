@@ -88,3 +88,10 @@ M3 reservations and normalized request identities survive gateway restart. Recov
 ## Managed configuration authority
 
 The SQLite owner persists an immutable revision catalog, reusable snapshot descriptors, a future-context default and a one-time binding. It reconstructs the registry against signed history. Existing supervisors perform discovery and dispatch through the same trusted pin and permit path. See [managed configuration](../specifications/managed-configuration.md).
+
+## Multi-context authority
+
+The [M9 authority](../specifications/multi-context-authority.md) resolves
+session capabilities, scoped operator roles and owner-wide accounting under the
+existing SQLite lock. Authorization reservations and final attempts continue
+through the same signed transaction and dispatch boundary.

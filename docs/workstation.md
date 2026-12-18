@@ -63,3 +63,11 @@ The authenticated **Workflow** page shows the configured workflow's committed li
 ## Managed configuration
 
 Open **Management** on an explicitly managed gateway to inspect persistent server revisions alongside process health and observed catalog differences. Compile and validate local policy text, compare revisions structurally, preview a snapshot and confirm activation for future contexts. **Workflow** shows the bound snapshot and current future default. Management actions refresh from the gateway owner and reject stale revisions. See the [managed configuration guide](specifications/managed-configuration.md).
+
+## Authorization contexts
+
+Open **Authorization contexts** in an M9 owner or scoped workstation.
+Owner administrators provision capabilities through the CLI and can assign
+roles and revoke scoped sign-ins in the workstation. Reviewers and auditors
+see only assigned sessions. Confirmations use the revision observed when the
+action was opened. See the [authority guide](specifications/multi-context-authority.md).

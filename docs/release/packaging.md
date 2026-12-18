@@ -26,3 +26,10 @@ Use the [candidate registry and verifier](preview/candidates.md) for exact no-ex
 ## Managed configuration acceptance
 
 M8 private engineering candidates retain the existing archive format, platform prerequisites and historical candidate identities. Hosted acceptance invokes the installed CLI in disposable fixture roots and adds a three-process MCP scenario and a management workstation browser case. See [M8 acceptance and candidate records](../engineering/handoffs/WW-M8-01.md).
+
+## M9 engineering candidates
+
+Private M9 builds use separate candidate identifiers and preserve earlier
+records. Artifact identity comprises its source commit, archive checksum,
+manifest checksum and recorded workflow run. Owner distribution permission
+continues through the [private preview authorization record](preview/authorization.md).

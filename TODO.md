@@ -15,5 +15,6 @@
 | P2 | WW-PREVIEW-03 Evaluator rehearsal and launch decision | WW-PREVIEW-02 | Engineering verified | Record the owner's decision and preserve the [owner hold](docs/release/preview/launch-decision.md). |
 | P1 | WW-M7-01 Durable multi-tool workflow authorization | WW-M6-01 | Engineering complete, cohort on hold | Retain the verified engineering evidence and keep distribution at the owner gate. |
 | P1 | WW-M8-01 Trusted multi-server and policy management | WW-M7-01 | Engineering complete, cohort on hold | Preserve the [exact private candidates](docs/release/preview/ww-m8-01-verified.json) and the unchanged authorization gate. |
+| P1 | WW-M9-01 Multi-context authority | WW-M8-01 | In acceptance | Verify the outstanding [M9 matrix](SESSION.md#ww-m9-01-acceptance-matrix) and preserve HOLD. |
 
 WW-PREVIEW-01 verification and owner-controlled follow-up are tracked in the [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md).

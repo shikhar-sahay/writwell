@@ -17,3 +17,14 @@ Build `cargo build --locked --release -p writwell-cli`. Set `WRITWELL_BINARY` to
 ## M8 managed configuration
 
 Use an optimized locked CLI and `node --test integration/mcp/management-benchmark.mjs` with the absolute `WRITWELL_BINARY` path, full `WRITWELL_BENCH_COMMIT` and a fresh `WRITWELL_BENCH_REPORT` path. Two balanced rounds use the same three local fixture processes and equivalent workflow requests. Each metric records 24 measured samples after four warm-ups. CLI queries, compilation, compatibility and activation include client startup and any authenticated local transport. Activation includes signature, SQLite commit and in-memory publication. Offline verification and replay include loading and parsing their artifacts. All mediated samples retain production SQLite durability and evidence. Treat the single-host measurements as workload characterizations.
+
+## M9 context measurements
+
+The context benchmark uses an optimized exact-source executable and the
+same counting MCP writer in legacy managed and opt-in scoped modes. It times
+end-to-end signed dispatch, scoped challenge and approval, authenticated
+lookup, signed revocation, catalog inspection, anchored verification and
+baseline replay. Dispatch includes reservation, commitment and the upstream
+round trip. Catalog inspection includes launching and discovering the real
+process. Store the raw samples and environment through the dedicated
+WRITWELL_BENCH_REPORT output and record the binary digest and source commit.

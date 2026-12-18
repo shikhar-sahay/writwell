@@ -61,3 +61,10 @@ For workflow chain kinds, see the [versioned workflow evidence specification](wo
 ## Managed configuration records
 
 The managed activation and versioned management records extend the existing evidence chain. The verifier reconstructs the registry and rejects invalid revisions, invalid binding, false administrative denials, or attempts on a disabled or superseded authorization epoch. Management receipts expose commitments and typed identifiers. Configured executable arguments, environment values and policy source are excluded. An independent checkpoint remains necessary to detect omitted suffixes. See [managed configuration](managed-configuration.md).
+
+## Multi-context receipts
+
+M9 records typed ContextV1 transitions in the existing ordered receipt chain.
+The verifier reconstructs lifecycle, issuer, request and shared accounting
+continuity with the production reducer. See the
+[context authority specification](multi-context-authority.md#persistence-and-trust) for scope and checkpoint assumptions.

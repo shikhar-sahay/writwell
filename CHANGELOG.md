@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+
+- Opt-in multi-context managed authorization shares the existing SQLite owner, with scoped operator credentials, signed lifecycle changes, hierarchical accounting and executable input pins.
+- The operator workstation exposes scoped context metadata and confirms owner or reviewer actions. Offline replay and a finite context checker support the new evidence transitions.
+
 ### Added
 
 - Managed server and policy revisions, immutable configuration snapshots, and signed activation, rollback, binding, disable and retirement.

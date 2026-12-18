@@ -35,3 +35,11 @@ On Windows use `target\debug\writwell.exe`. The checked scenario deliberately pe
 ## Managed configuration model
 
 Scenario version 3 adds `management: {server, alternate_contract}` and finite enable, disable, activate, rollback and stale-edit transitions. The model keeps one pinned workflow, projects administrative gating onto the selected server and checks accounting continuity, revision safety and dispatch suppression. The authoritative contract evaluator still decides requests. Finite exploration does not validate the native process supervisor, SQLite, operating system, or arbitrary deployments. See [managed configuration](managed-configuration.md).
+
+## Multi-context finite checker
+
+The dedicated context checker explores two sessions at fixed synthetic time
+with the shared authority reducer. Bounded grant scope, budget, revocation,
+operator permission and confidentiality checks model logical attempts. Hashing
+a declared scenario or reproducing a shortest trace makes no claim about
+SQLite, process effects or unrestricted behavior. See the [M9 handoff](../engineering/handoffs/WW-M9-01.md).

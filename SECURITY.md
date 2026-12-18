@@ -11,3 +11,12 @@ The [M7 workflow model](docs/specifications/workflow-security-model.md) binds co
 ## Managed configuration
 
 Trusted local configuration and the authenticated operator define admitted server identity. A healthy process has no authority from discovery alone. The durable attempt requires the pinned bindings and current administrative gate. Workstation management can validate an observed admitted revision and inspect policy, snapshot and lifecycle state. Only the trusted local configuration and CLI select executable settings. The [managed configuration specification](docs/specifications/managed-configuration.md) describes process replacement, availability and recovery boundaries.
+
+## Multi-context authority
+
+The opt-in [multi-context authority](docs/specifications/multi-context-authority.md)
+requires an independently provisioned capability for each governed session.
+Scoped operator sign-in follows separate credentials and current durable roles.
+Shared limits and clearance apply only to operations mediated by this owner.
+Executable and declared script digests are checked at launch. Trusted host
+paths and undeclared dependencies remain deployment assumptions.

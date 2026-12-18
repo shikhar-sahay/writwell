@@ -23,17 +23,59 @@ An approval is a one-use commitment to the exact request, session, optional work
 | Role | Allowed scope |
 | --- | --- |
 | Owner administrator | Bootstrap and manage principals, operator sessions, trusted registry, contexts, workflow lifecycle, grants, and evidence under the owner. |
-| Security operator | Inspect assigned contexts, operate their workflows, review exact scoped requests, and access evidence filtered to those scopes. |
-| Read-only auditor | Inspect authorized metadata and scope-filtered evidence. |
+| Security operator | Inspect assigned contexts, operate their workflows, review exact scoped requests, and inspect recent decision metadata filtered to those scopes. |
+| Read-only auditor | Inspect authorized metadata and scope-filtered recent decisions. |
 
 Unspecified actions are denied. Existing local bootstrap credentials are owner-level and must remain available only through trusted local startup. Scoped authentications require a separate credential and durable principal identity and revision. A browser authentication cookie ties to the server-resolved identity and remains subject to exact Host and Origin, CSRF, expiry and current authority checks.
 
 ## Persistence and trust
 
-The next SQLite migration adds versioned authority state beneath the existing owner. The historical schema, original signing material and receipt bytes remain available. Migrating a historical workspace grants no new authority without explicit enrollment. Commit context decisions, complete accounting, and ordered evidence atomically. Recovery preserves unknown outcomes and does not dispatch them again. Evidence uses versioned typed context witnesses and the existing keyed chain. Offline replay verifies scope and ordering, and reports insufficient metadata for unsupported reconstruction.
+SQLite schema v5 adds versioned authority state beneath the existing owner. The historical schema, original signing material and receipt bytes remain available. Migrating a historical workspace grants no new authority without explicit enrollment. Commit context decisions, complete accounting, and ordered evidence atomically. Recovery preserves unknown outcomes and does not dispatch them again. Evidence uses versioned typed context witnesses and the existing keyed chain. Offline replay verifies scope and ordering, and reports insufficient metadata for unsupported reconstruction.
 
 Managed executable identity consists of the configured executable SHA-256 plus explicitly selected local inputs. For interpreted servers, record the entrypoint and any declared files such as a lockfile. Verification never launches a file. The process supervisor validates expected identities at its launch boundary. Admission fixes the commitments in the immutable server revision. Trusted local files and their enclosing directories must be protected from untrusted modification. Portable pathname validation and spawning leave a check-to-execution interval. Interpreter modules, dynamic libraries and data outside declared inputs remain outside the assurance.
 
 ## Initial bounds
 
-Target eight sessions, sixteen historical workflow identities, sixteen principals, four concurrently authenticated operator actions and one active governed stdio dispatch. Preserve the stricter existing upstream, evidence record, revision, JSON and SQLite bounds. Never recycle a context identifier to satisfy capacity. Checkpoint and offline export continue to require independent key and checkpoint trust.
+The authority retains at most eight sessions, sixteen workflow identities, sixteen principals, thirty-two scoped logins and ninety-six approval or reservation records. The existing runtime admits at most eight upstream processes and processes one governed MCP operation at a time. Preserve the stricter existing upstream, evidence record, revision, JSON and SQLite bounds. Never recycle a context identifier to satisfy capacity. Checkpoint and offline export continue to require independent key and checkpoint trust.
+
+## Configure or inspect an isolated synthetic owner
+
+Use a new state directory with an explicitly managed gateway, a positive
+`context_budget` field and native or script integrity pins for every configured server.
+Initialize the database and owner credential, start the gateway, then admit and
+validate each server. Register and activate the compatible policy and snapshot.
+The existing managed configuration guide explains these steps. Set
+`context_budget` only for new scoped deployments. An existing M8 owner keeps its original mode after schema migration.
+
+~~~text
+writwell operator --config gateway.json contexts list
+writwell operator --config gateway.json contexts create-session SESSION SNAPSHOT BUDGET EXPIRES_UNIX REVISION CREDENTIAL_FILE
+writwell operator --config gateway.json contexts apply REVISION CHANGE_JSON --confirm
+writwell operator --config gateway.json contexts open-login PRINCIPAL EXPIRES_UNIX REVISION SCOPED_CREDENTIAL_FILE
+writwell workstation serve --config gateway.json --scoped-credential SCOPED_CREDENTIAL_FILE
+~~~
+
+CLI enrollment writes newly generated credentials to private files. The client
+must present the 32-byte session capability as lower-case hexadecimal in
+`_meta.io.writwell/contextCredential` on mediated calls. Share it only with the
+trusted process that owns the intended session. Credentials are distinct from
+auditable verifier commitments. Owner bootstrap remains a trusted local
+procedure. Scoped browser sign-in is bound to the credential supplied by the
+local workstation launcher. Principal changes invalidate existing scoped logins
+and applicable grants. Unconsumed invalidated grants cannot be reassigned.
+
+The owner can export the full evidence chain and its checkpoint. Scoped
+operator and auditor workstations expose a bounded recent decision view
+filtered by session. Windowed metadata omits raw arguments and the global
+evidence head. It makes no independent completeness claim. Keep exported
+bundles and checkpoints private and retain the checkpoint through a separate
+trusted channel.
+
+Offline context replay requires opted-in authorization metadata and a matching
+policy per analyzed baseline. Independent comparison holds observed state
+fixed. Sequential comparison stops with an explicit unsupported continuation
+at a divergence. The finite checker exercises two synthetic sessions against
+the production reducer at fixed time using supplied trusted verdicts.
+`verify context-check` and `verify context-reproduce` return stable JSON.
+A model with relaxed grant matching exists solely to demonstrate a bounded
+counterexample and shares no dispatch interface with the gateway.
