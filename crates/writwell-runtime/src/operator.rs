@@ -608,25 +608,64 @@ fn execute(
     }
 }
 
+struct OperatorIdentity {
+    login: Option<Digest>,
+    key: Key,
+}
+
+impl OperatorIdentity {
+    fn load(file: &Path) -> Result<Self, String> {
+        let data = read_private_file(file, 64).map_err(|error| error.to_string())?;
+        let (login, secret): (Option<Digest>, Key) = match data.as_slice() {
+            raw if raw.len() == 32 => (None, raw.try_into().map_err(|_| "invalid credential")?),
+            raw if raw.len() == 64 => (
+                Some(Bytes(
+                    raw[..32].try_into().map_err(|_| "invalid credential")?,
+                )),
+                raw[32..].try_into().map_err(|_| "invalid credential")?,
+            ),
+            _ => return Err("invalid operator credential file".into()),
+        };
+        Ok(Self {
+            login,
+            key: verifier(&secret),
+        })
+    }
+}
+
+/// The workstation binds its running browser authority to one enrolled login.
+pub struct ScopedOperatorCredential(OperatorIdentity);
+
+impl ScopedOperatorCredential {
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let identity = OperatorIdentity::load(path)?;
+        if identity.login.is_none() {
+            return Err("the workstation requires an enrolled scoped credential".into());
+        }
+        Ok(Self(identity))
+    }
+
+    pub async fn call(&self, config: &Config, command: OperatorCommand) -> Result<Value, String> {
+        operator_call_authenticated(config, &self.0, command).await
+    }
+}
+
 pub async fn operator_call(
     config: &Config,
     credential: Option<&Path>,
     command: OperatorCommand,
 ) -> Result<Value, String> {
     let security = config.durable()?;
-    let file = credential.unwrap_or(&security.credential);
-    let data = read_private_file(file, 64).map_err(|error| error.to_string())?;
-    let (login, secret): (Option<Digest>, Key) = match data.as_slice() {
-        raw if raw.len() == 32 => (None, raw.try_into().map_err(|_| "invalid credential")?),
-        raw if raw.len() == 64 => (
-            Some(Bytes(
-                raw[..32].try_into().map_err(|_| "invalid credential")?,
-            )),
-            raw[32..].try_into().map_err(|_| "invalid credential")?,
-        ),
-        _ => return Err("invalid operator credential file".into()),
-    };
-    let key = verifier(&secret);
+    let identity = OperatorIdentity::load(credential.unwrap_or(&security.credential))?;
+    operator_call_authenticated(config, &identity, command).await
+}
+
+async fn operator_call_authenticated(
+    config: &Config,
+    identity: &OperatorIdentity,
+    command: OperatorCommand,
+) -> Result<Value, String> {
+    let security = config.durable()?;
     let endpoint = if security.endpoint.port() != 0 {
         security.endpoint
     } else {
@@ -640,7 +679,7 @@ pub async fn operator_call(
         }
         endpoint
     };
-    timeout(TIME, call(endpoint, key, login, command))
+    timeout(TIME, call(endpoint, identity.key, identity.login, command))
         .await
         .map_err(|_| "operator connection timed out".to_owned())?
 }

@@ -640,6 +640,11 @@ test("scoped browser approval is real, revision-bound and revoked with its login
     await expect(page.getByText("No approvals or executions are visible.")).toBeVisible();
     const auth = await (await context.request.get(web.origin + "/api/v1/auth")).json();
     const headers = { Origin:web.origin, "X-Writwell-CSRF":auth.csrf };
+    const originalIdentity = (await (await context.request.get(endpoint)).json()).actor;
+    writeFileSync(credential,readFileSync(local(fixture.config.security.credential)));
+    const unchanged = await (await context.request.get(endpoint)).json();
+    expect(unchanged.actor).toEqual(originalIdentity);
+    expect(unchanged.sessions.map(row=>row.id)).toEqual(["browser-visible"]);
     expect((await context.request.get(web.origin + "/api/v1/management")).status()).toBe(403);
     const invoke = async id => {
       const message = request(id,"tools/call",{name:"write_note",arguments:{path:"approval.txt",value:"synthetic browser M9"}});

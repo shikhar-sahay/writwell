@@ -39,7 +39,7 @@ struct Inner {
     assets: Assets,
     auth: Mutex<Auth>,
     config: Config,
-    scoped_credential: Option<PathBuf>,
+    scoped_credential: Option<writwell_runtime::ScopedOperatorCredential>,
     concurrent: Semaphore,
     streams: Arc<Semaphore>,
     jobs: jobs::Jobs,
@@ -178,11 +178,14 @@ pub async fn serve_scoped_until(
     scoped_credential: Option<PathBuf>,
     stopped: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<(), String> {
-    if let Some(path) = scoped_credential.as_deref() {
-        let view = operator_call(&config, Some(path), OperatorCommand::ContextView).await?;
-        if view["actor"]["role"] != "scoped" {
-            return Err("the workstation requires an enrolled scoped credential".into());
-        }
+    let scoped_credential = scoped_credential
+        .as_deref()
+        .map(writwell_runtime::ScopedOperatorCredential::load)
+        .transpose()?;
+    if let Some(credential) = &scoped_credential {
+        credential
+            .call(&config, OperatorCommand::ContextView)
+            .await?;
     }
     let assets =
         Assets::load(assets).map_err(|_| "build and supply the trusted workstation assets")?;
@@ -280,7 +283,7 @@ fn validate_site(
 
 impl App {
     async fn live(&self, command: OperatorCommand) -> Result<Value, Error> {
-        live_call(&self.0.config, self.0.scoped_credential.as_deref(), command).await
+        live_call(&self.0.config, self.0.scoped_credential.as_ref(), command).await
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<Principal, Error> {
@@ -294,18 +297,20 @@ impl App {
 
 async fn live_call(
     config: &Config,
-    credential: Option<&Path>,
+    credential: Option<&writwell_runtime::ScopedOperatorCredential>,
     command: OperatorCommand,
 ) -> Result<Value, Error> {
-    operator_call(config, credential, command)
-        .await
-        .map_err(|error| {
-            if error == "durable authorization transition is not available" {
-                Error::Conflict
-            } else {
-                Error::Unavailable
-            }
-        })
+    let result = match credential {
+        Some(credential) => credential.call(config, command).await,
+        None => operator_call(config, None, command).await,
+    };
+    result.map_err(|error| {
+        if error == "durable authorization transition is not available" {
+            Error::Conflict
+        } else {
+            Error::Unavailable
+        }
+    })
 }
 
 fn output(value: impl Serialize) -> Response {

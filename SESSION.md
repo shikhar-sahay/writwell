@@ -33,6 +33,14 @@ The local real Windows MCP and browser exercises passed. The original three-sess
 
 The first M9 implementation at 2d93662 passed hosted Ubuntu MCP and Chromium, Windows Rust and Chromium, documentation, frontend, dependency and tooling checks as of the recovery poll. The [first run](https://github.com/shikhar-sahay/writwell/actions/runs/50373924087) detected a Linux-only Clippy warning in path validation. The following implementation separates local volume validation per platform and reruns the complete hosted matrix. The benchmark's first attempt failed on a relative output path for a private credential. The harness now selects an explicit bounded fixture path.
 
+The pre-closeout security review found that a running scoped workstation
+reloaded its credential on each operation. The workstation now pins the
+verified scoped login at launch while the gateway rechecks its current
+authority. The real Chromium regression kept an existing cookie bound to
+the original principal across synthetic credential-file replacement, then
+confirmed durable revocation. The optimized stage benchmark passed at
+b6768ac. Use the exact successor for final benchmark and artifact evidence.
+
 [Authority and threat model](docs/specifications/multi-context-authority.md)
 
 ## WW-M8-01 acceptance matrix

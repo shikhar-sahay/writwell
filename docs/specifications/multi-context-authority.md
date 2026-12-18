@@ -61,7 +61,8 @@ must present the 32-byte session capability as lower-case hexadecimal in
 trusted process that owns the intended session. Credentials are distinct from
 auditable verifier commitments. Owner bootstrap remains a trusted local
 procedure. Scoped browser sign-in is bound to the credential supplied by the
-local workstation launcher. Principal changes invalidate existing scoped logins
+local workstation launcher. A running workstation keeps that login identity even
+if its source file is replaced. Principal changes invalidate existing scoped logins
 and applicable grants. Unconsumed invalidated grants cannot be reassigned.
 
 The owner can export the full evidence chain and its checkpoint. Scoped

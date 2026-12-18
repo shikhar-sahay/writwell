@@ -10,8 +10,8 @@ pub use writwell_evidence::management as registry;
 pub use writwell_storage::policy_record;
 
 pub use operator::{
-    ContextEnrollment, OperatorCommand, initialize_operator, operator_call,
-    provision_context_credential, provision_scoped_login,
+    ContextEnrollment, OperatorCommand, ScopedOperatorCredential, initialize_operator,
+    operator_call, provision_context_credential, provision_scoped_login,
 };
 pub use writwell_contract::WorkflowAction;
 pub use writwell_evidence::contexts;
