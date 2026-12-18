@@ -7,3 +7,12 @@ The authorization evaluator uses max(accumulated label, configured operation lab
 The workstation links the first committed confidential or restricted reservation to its session record. Recent requests show the policy reason and observable ledger outcome. This identifies a workflow-level influence and its subsequent policy decision. Exact provenance of bytes and effects requires independent evidence. The integrated synthetic test uses an independently counted vault and writer with file-effect witnesses.
 
 See [security model](workflow-security-model.md) and [MCP integration](mcp-integration.md).
+
+## Multiple managed contexts
+
+M9 retains labels on the durable parent session across workflow termination
+and replacement. Its single gateway owner also uses its highest seen
+classification when checking a mediated transfer from any enrolled session.
+This prevents the alternate context from clearing that shared transfer
+boundary. Shared upstream application state, external agent memory and direct
+tool access remain outside the model. See [multi-context accounting](multi-context-authority.md#accounting-and-revocation).

@@ -89,3 +89,8 @@
 - [Workflow evidence](specifications/workflow-evidence.md)
 - [Workflow replay](specifications/workflow-replay.md)
 - [Workflow verification](specifications/workflow-verification.md)
+
+## M9 engineering evidence
+
+- [M9 handoff](engineering/handoffs/WW-M9-01.md) records the implementation, Windows and Ubuntu acceptance, verified packages and owner hold.
+- [M9 benchmark results](benchmarks/results.md#m9-windows-multi-context-authorization) link the raw measurements.

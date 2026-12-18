@@ -35,9 +35,9 @@ Supersession links are ordered, same-platform references that record an engineer
 | Independent rebuild | Unestablished. The separate comparison reports exact differences without altering either archive. |
 | Distribution | Requires separate owner consent for the exact candidate and scope. |
 
-The private repository’s existing credentials did not establish GitHub Enterprise Cloud eligibility. An authenticated subject-attestation lookup returned HTTP 404, which does not distinguish absence, permissions and plan support. If authorized Enterprise Cloud support becomes available, require a digest-bound attestation and independently validate the issuer, expected repository and workflow. [GitHub artifact-attestation eligibility](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+The private repositoryâ€™s existing credentials did not establish GitHub Enterprise Cloud eligibility. An authenticated subject-attestation lookup returned HTTP 404, which does not distinguish absence, permissions and plan support. If authorized Enterprise Cloud support becomes available, require a digest-bound attestation and independently validate the issuer, expected repository and workflow. [GitHub artifact-attestation eligibility](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
-The verifier bounds compressed input and expanded inventory to 128 MiB each, entries to 1,024, the ZIP directory and JSON inputs independently, and JSON nesting to 32. It accepts the builder’s regular-file ZIP and USTAR forms. Its checks reject ambiguous paths, unsafe entry types, manifest disagreement and missing notice files. Notice presence is a package check. Legal clearance for distribution remains an owner decision.
+The verifier bounds compressed input and expanded inventory to 128 MiB each, entries to 1,024, the ZIP directory and JSON inputs independently, and JSON nesting to 32. It accepts the builderâ€™s regular-file ZIP and USTAR forms. Its checks reject ambiguous paths, unsafe entry types, manifest disagreement and missing notice files. Notice presence is a package check. Legal clearance for distribution remains an owner decision.
 
 A comparison shows all file differences, archive and manifest digests, raw executable SHA-256, workstation equality, build metadata fields and observed Windows PE COFF timestamps. A timestamp difference does not explain all native byte differences. Build identity includes the source commit, while the archive digest distinguishes builds of that source. No native differences are normalized by the comparison.
 
@@ -46,3 +46,10 @@ The [current verified registry](ww-preview-03-verified.json) preserves six histo
 [M7 engineering packages](ww-m7-01-verified.json) add opt-in workflow mode and SQLite schema v3. Historical preview candidates do not verify M7 workflow event kinds. Keep baseline package identities and owner authorization separate.
 
 The [verified M8 registry](ww-m8-01-verified.json) adds exact-source Windows and Ubuntu packages and preserves earlier candidate records. Its entries are engineering-only, and the [owner authorization form](authorization.md) remains on HOLD.
+
+## M9 verified engineering archives
+
+The [commit-bound M9 registry](ww-m9-01-verified.json) preserves historical
+identities and records the independently verified Windows and Ubuntu archive
+and manifest digests. Both packages remain engineering-only. The
+[owner authorization](authorization.md) remains HOLD.

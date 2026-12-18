@@ -11,13 +11,13 @@ Writwell is a contract-driven security runtime for autonomous AI agents. The loc
 An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
 
 
-The opt-in [M9 multi-context authority](docs/specifications/multi-context-authority.md) is in engineering acceptance. It adds scoped sessions, shared budgets and targeted revocation under a single SQLite owner.
+The opt-in [M9 multi-context authority](docs/specifications/multi-context-authority.md) provides scoped sessions, shared budgets and targeted revocation under a single SQLite owner.
 
 ## Install a private candidate
 
-Internal candidates target Windows x86_64 and Ubuntu 24.04 x86_64. Obtain the matching archive through authorized private CI access, verify its expected digest before extraction, and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) · [Release assurance](docs/release/review/README.md)
+Internal candidates target Windows x86_64 and Ubuntu 24.04 x86_64. Obtain the matching archive through authorized private CI access, verify its expected digest before extraction, and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) Â· [Release assurance](docs/release/review/README.md)
 
-Writwell mediates the MCP 2026-07-28 stdio tools subset. [Compatibility matrix](docs/compatibility/mcp-matrix.md) · [Security evaluation](docs/security/adversarial-evaluation.md) · [Performance results](docs/benchmarks/results.md)
+Writwell mediates the MCP 2026-07-28 stdio tools subset. [Compatibility matrix](docs/compatibility/mcp-matrix.md) Â· [Security evaluation](docs/security/adversarial-evaluation.md) Â· [Performance results](docs/benchmarks/results.md)
 
 ## Run the real gateway demonstration
 
@@ -163,4 +163,4 @@ Release operators can use the [private candidate registry](docs/release/preview/
 
 The [private preview evaluator guide](docs/release/preview/evaluator-start.md) documents a synthetic-only rehearsal. External delivery is controlled by the [owner decision process](docs/release/preview/launch-decision.md).
 
-[Durable workflows](docs/specifications/workflow-security-model.md) connect configured MCP tools through one authorization context, with durable confidentiality, a shared budget and authenticated lifecycle controls. Private distribution still requires the owner’s approval.
+[Durable workflows](docs/specifications/workflow-security-model.md) connect configured MCP tools through one authorization context, with durable confidentiality, a shared budget and authenticated lifecycle controls. Private distribution still requires the ownerâ€™s approval.

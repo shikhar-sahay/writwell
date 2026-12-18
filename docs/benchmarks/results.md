@@ -19,7 +19,7 @@ The December 15 Windows campaign ran on an Intel Core i5-13420H with 12 logical 
 
 Direct sequential throughput was 145 and 231 operations per second across rounds. Mediated throughput was 42 and 49. Anchored verification processed roughly 2,153 and 2,399 receipts per second including process launch. Baseline replay processed roughly 816 and 684 recorded evaluations per second. Denial left the upstream count unchanged. Signed analysis also left the counters unchanged. The approval-specific CLI review took 53 and 56 ms, with exact resubmission taking 21 and 22 ms. Human review time was outside the measurement.
 
-| Allow-rule count | Median policy, µs | Median signed authorization, ms | Median signed intent, ms | Median signed outcome, ms |
+| Allow-rule count | Median policy, Âµs | Median signed authorization, ms | Median signed intent, ms | Median signed outcome, ms |
 | --- | ---: | ---: | ---: | ---: |
 | 1 | 0.08 | 4.26 | 3.98 | 4.08 |
 | 64 | 0.40 | 4.27 | 3.79 | 3.81 |
@@ -33,9 +33,9 @@ The optimized Serde 1.0.230 rerun measured direct medians of **6.12 and 6.19 ms*
 
 Anchored verification of 174 receipts had medians of 75.75 and 83.87 ms. Baseline replay of 77 decisions had medians of 100.55 and 100.14 ms. Counterfactual replay had medians of 112.95 and 93.60 ms. The depth-two counterexample had medians of 32.02 and 21.82 ms including process launch. Session API medians were 6.25 ms in both rounds. Receipt list medians were 7.04 and 7.55 ms. SSE initial snapshot medians were 5.81 and 9.54 ms.
 
-The 1, 64 and 256 allow-rule groups measured per-evaluation medians of 0.155, 0.731 and 1.022 µs. Median signed authorization commits were 5.11, 5.17 and 4.92 ms. Intent commits were 4.43, 4.44 and 4.26 ms. Outcome commits were 4.42, 4.58 and 4.41 ms. Local test and compilation activity overlapped portions of the wider campaign. The performance figures are descriptive and cannot attribute differences solely to dependency changes.
+The 1, 64 and 256 allow-rule groups measured per-evaluation medians of 0.155, 0.731 and 1.022 Âµs. Median signed authorization commits were 5.11, 5.17 and 4.92 ms. Intent commits were 4.43, 4.44 and 4.26 ms. Outcome commits were 4.42, 4.58 and 4.41 ms. Local test and compilation activity overlapped portions of the wider campaign. The performance figures are descriptive and cannot attribute differences solely to dependency changes.
 
-[Raw candidate benchmark](data/windows-performance.json) · [Raw transaction benchmark](data/windows-stages.json)
+[Raw candidate benchmark](data/windows-performance.json) Â· [Raw transaction benchmark](data/windows-stages.json)
 
 ## M7 workflow measurements on Windows
 
@@ -45,11 +45,11 @@ Optimized binary built from `1a7f8b0e20d035918f3ac2e26811bb9ed18ea466`. The late
 | --- | ---: | ---: | ---: | ---: |
 | Signed MCP success | 20.60 / 27.14 | 23.14 / 29.23 | 22.74 / 26.17 | 22.48 / 24.45 |
 | Cross-tool clearance denial | 8.14 / 10.35 | 7.50 / 9.01 | 6.82 / 9.12 | 7.66 / 9.38 |
-| Signed pause/resume pair | — | 106.60 / 138.79 | — | 96.71 / 113.89 |
+| Signed pause/resume pair | â€” | 106.60 / 138.79 | â€” | 96.71 / 113.89 |
 | Anchored offline verification | 69.04 / 75.70 | 110.76 / 138.06 | 91.26 / 103.93 | 83.91 / 92.97 |
 | Baseline workflow or standalone replay | 84.25 / 91.63 | 144.02 / 167.33 | 115.20 / 153.88 | 98.65 / 121.92 |
 
-Signed MCP calls include IPC, schema validation, reservation, attempt, outcome and SQLite WAL FULL evidence commits. The control pair includes two authenticated CLI invocations. Offline rows include CLI process startup and differ in signed input length because workflow runs include lifecycle records. The paired rounds show host noise and do not isolate a fixed per-operation overhead. [Raw samples and environment](data/windows-workflow.json) · [Methodology](methodology.md)
+Signed MCP calls include IPC, schema validation, reservation, attempt, outcome and SQLite WAL FULL evidence commits. The control pair includes two authenticated CLI invocations. Offline rows include CLI process startup and differ in signed input length because workflow runs include lifecycle records. The paired rounds show host noise and do not isolate a fixed per-operation overhead. [Raw samples and environment](data/windows-workflow.json) Â· [Methodology](methodology.md)
 
 ## M8 managed configuration on Windows
 
@@ -58,14 +58,54 @@ The extracted optimized archive at `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45` su
 | Workload | Workflow round 1 | Managed round 1 | Managed round 2 | Workflow round 2 |
 | --- | ---: | ---: | ---: | ---: |
 | Signed governed dispatch | 21.69 / 25.49 | 19.68 / 23.10 | 19.69 / 22.21 | 23.18 / 45.55 |
-| Server lookup | — | 34.65 / 55.43 | 20.26 / 47.32 | — |
-| Policy lookup | — | 36.32 / 48.23 | 21.34 / 45.41 | — |
-| Strict policy compilation | — | 26.88 / 41.85 | 14.95 / 38.09 | — |
-| Snapshot compatibility preview | — | 40.36 / 55.47 | 23.65 / 80.75 | — |
-| Activation with signed record and durable commit | — | 44.93 / 65.76 | 26.91 / 45.63 | — |
+| Server lookup | â€” | 34.65 / 55.43 | 20.26 / 47.32 | â€” |
+| Policy lookup | â€” | 36.32 / 48.23 | 21.34 / 45.41 | â€” |
+| Strict policy compilation | â€” | 26.88 / 41.85 | 14.95 / 38.09 | â€” |
+| Snapshot compatibility preview | â€” | 40.36 / 55.47 | 23.65 / 80.75 | â€” |
+| Activation with signed record and durable commit | â€” | 44.93 / 65.76 | 26.91 / 45.63 | â€” |
 | Anchored evidence verification | 55.48 / 66.09 | 70.43 / 99.45 | 19.94 / 22.59 | 35.63 / 105.26 |
 | Baseline replay | 72.22 / 94.33 | 87.04 / 94.47 | 21.43 / 29.27 | 37.14 / 103.63 |
 
-The timed activation includes CLI and operator transport, validation, SQLite commit and signature creation. Verifier and replay measurements read their own artifacts, and the managed bundle contains extra lifecycle records. The same host showed substantial variation across rounds. These observations characterize the tested workload. [Methodology](methodology.md) · [Raw final samples](data/windows-management.json)
+The timed activation includes CLI and operator transport, validation, SQLite commit and signature creation. Verifier and replay measurements read their own artifacts, and the managed bundle contains extra lifecycle records. The same host showed substantial variation across rounds. These observations characterize the tested workload. [Methodology](methodology.md) Â· [Raw final samples](data/windows-management.json)
 
-The earlier samples represent superseded implementation sources. [First implementation samples](data/windows-management-preliminary-c26b229.json) · [Recovered implementation samples](data/windows-management-preliminary-24c52dd.json)
+The earlier samples represent superseded implementation sources. [First implementation samples](data/windows-management-preliminary-c26b229.json) Â· [Recovered implementation samples](data/windows-management-preliminary-24c52dd.json)
+
+## M9 Windows multi-context authorization
+
+The optimized Windows command used Rust 1.100.1 and Node 24.23.0.
+The source was e5bcd57f47ecc2a4096a10d7467f46af550afab8. The
+[raw CLI samples](ww-m9-01-windows.json) identify the binary digest, host,
+two warmups and ten samples per stage. Legacy managed and multi-context
+runs use the same production build, real counting writer, full SQLite
+durability and signed evidence. Command times include process startup
+where the harness invokes a fresh CLI. With ten samples, nearest-rank
+p95 is the maximum measured result.
+
+| Mode | Operation | Median in ms | p95 in ms |
+| --- | --- | --- | --- |
+| Legacy managed | MCP signed dispatch | 19.58 | 22.46 |
+| Legacy managed | Gateway catalog inspection | 750.69 | 824.72 |
+| Legacy managed | Anchored evidence verification | 18.36 | 32.90 |
+| Legacy managed | Baseline replay | 21.03 | 41.98 |
+| Multi-context | MCP signed dispatch | 20.36 | 26.76 |
+| Multi-context | Scoped approval challenge | 7.55 | 12.55 |
+| Multi-context | Authenticated scope-filtered lookup | 25.80 | 36.82 |
+| Multi-context | Scoped approval transaction | 30.82 | 43.28 |
+| Multi-context | Approved exact resubmission | 18.84 | 26.50 |
+| Multi-context | Signed login revocation | 41.75 | 75.41 |
+| Multi-context | Gateway catalog inspection | 1058.95 | 1311.47 |
+| Multi-context | Anchored evidence verification | 28.64 | 37.16 |
+| Multi-context | Baseline replay | 45.52 | 52.55 |
+
+A separate [isolated release probe](ww-m9-01-isolated-stages.json) measured
+the signed hierarchical reservation at 6.41 ms median and 8.78 ms p95
+over 30 samples. That reservation includes policy evaluation, accounting,
+receipt signing and SQLite commit. It ends with a recorded stop before
+dispatch. Pure binding lookup and scoped permission evaluation measured
+119 ns and 75 ns at the median, using 30 sampled batches of 10,000 checks
+after five warmup batches. Those figures exclude SQLite and IPC.
+The interpreter and declared input validation measured 98.38 ms median
+and 109.45 ms p95 across twenty samples after three warmups. Its 91,011,912
+interpreter bytes were checked on each iteration. Catalog timings include
+child startup and MCP discovery in addition to load checks. These bounded
+workloads characterize this host only.

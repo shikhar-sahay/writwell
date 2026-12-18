@@ -2,7 +2,7 @@
 
 Local verification covers the production-boundary regression suite, a Windows candidate installation, the packaged Chromium workflow, independent Python MCP interoperability and optimized benchmarks. The candidate contains the CLI, workstation assets, examples, an integrity manifest and dependency notices. Independent digest and trusted repository identity remain the inputs for package verification.
 
-Windows and Linux hosted package smoke and browser acceptance passed. The final synchronized main commit must pass its own hosted matrix to clear technical delivery. Public authorization is reserved for the owner. [Acceptance matrix](../engineering/m6-acceptance.md) · [Exact main workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
+Windows and Linux hosted package smoke and browser acceptance passed. The final synchronized main commit must pass its own hosted matrix to clear technical delivery. Public authorization is reserved for the owner. [Acceptance matrix](../engineering/m6-acceptance.md) Â· [Exact main workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Release assurance review
 
@@ -29,3 +29,12 @@ The [WW-PREVIEW-03 decision package](preview/launch-decision.md) recommends the 
 ## M8 engineering candidate
 
 Managed configuration adds a new set of private engineering artifacts. The exact Windows and Ubuntu packages passed acceptance and archive verification. See [WW-M8-01](../engineering/handoffs/WW-M8-01.md). Historical binary identities and the [owner authorization HOLD](preview/authorization.md) are unchanged.
+
+## M9 technical engineering readiness
+
+The final [M9 handoff](../engineering/handoffs/WW-M9-01.md) records exact
+Windows and Ubuntu extracted acceptance, authenticated CI and the two
+verified private engineering archives. The role and evidence model includes
+a local host trust boundary. Signed build attestation and independent native
+reproducibility remain unestablished. Recipient distribution remains under
+the [owner authorization record](preview/authorization.md).

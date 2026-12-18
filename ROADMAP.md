@@ -11,7 +11,7 @@
 | M6 Interoperability, adversarial testing, benchmarks and release preparation | Private candidate delivered | Record exact external versions, verify defensive boundary regression cases, publish reproducible benchmark methodology and prepare a release review for the owner. |
 | M7 Durable multi-tool workflow authorization | Complete, private engineering only | Verify durable lifecycle and cross-tool clearance, evidence and replay, browser and package acceptance on Windows and Ubuntu. |
 | M8 Trusted configuration and policy lifecycle | Complete, private engineering only | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
-| M9 Multi-context authorization and scoped revocation | In acceptance | Verify shared accounting, scope and identity on both private engineering packages and preserve the owner gate. |
+| M9 Multi-context authorization and scoped revocation | Complete, private engineering only | Verify shared accounting, scope and identity on both private engineering packages and preserve the owner gate. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 
@@ -23,4 +23,4 @@ WW-PREVIEW-02 adds [candidate trust and local preview operations](docs/engineeri
 
 WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepared the first cohort decision. Distribution remains owner-controlled.
 
-M9 remains under [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix). Each database still has one exclusive gateway owner.
+M9 passed [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix) on Windows and Ubuntu. Each database still has one exclusive gateway owner.

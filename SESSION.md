@@ -16,30 +16,18 @@ Recovered local main at `2298b29`, three commits ahead of tracking and authentic
 
 Local checkpoints `f050253`, `75a46bc` and `2298b29` contain the authority design, durable owner and executable checks, and the offline analysis. The locked Rust gate passed before the checker addition. Strict Clippy and both new bounded checker tests passed. The recovered Windows subprocess invocation passed with 56 anchored receipts, ten matching baseline decisions, first comparison divergence at receipt 40 and independent counts of 1, 2 and 1. The finite comparison found and reproduced a three-step grant-scope counterexample, expanded the restrictive model to 128 reached states and 693 attempted transitions, and returned inconclusive at a one-state bound. The frontend type check, lint, six tests and build passed. The first scoped Chromium attempt failed before login during vault subprocess shutdown.
 
-| Acceptance area | Recovery status and next evidence |
+| Acceptance area | Final status and evidence |
 | --- | --- |
-| Contexts and isolation | Implemented and verified in the three-context checkpoint. Additional targeted stale, expiry and substitution cases remain. |
-| Hierarchical accounting | Implemented. Shared cap and workflow replacement exercised. Simultaneous ingress contention, exceptional persistence and recovery remain to verify. |
-| Confidentiality | Replacement inheritance and restart verified. Cross-session transfer control needs explicit negative coverage. |
-| Scoped operators and revocation | CLI fixtures verified reviewer and auditor boundaries. Browser test failed during fixture startup. Role revision, browser revocation, and final-attempt interleavings need targeted coverage. |
-| Runtime trust | Admission and launch checks are implemented. Windows script drift suppressed the affected process. Investigate earlier deadline and shutdown observations and repeat with controlled load. |
-| Migration and recovery | Schema v5 installed. Exact historical v4 migration and M9 process loss need focused tests. |
-| Evidence, replay and model | Anchored replay and restrictive/permissive model demonstrated. Verify privacy, historical bytes, checkpoint coverage and missing metadata cases on the delivery commit. |
-| Delivery | No M9 hosted results or engineering artifacts recovered. Finish regression and browser tests, run optimized benchmark and repeats, then push for private Windows and Ubuntu acceptance. |
+| Contexts, budgets and confidentiality | Verified. Three real upstreams and three independently provisioned sessions used one owner. Shared-cap contention, workflow replacement, cross-session clearance and durable termination passed. |
+| Principals, grants and workstation | Verified. Owner, reviewer and auditor Chromium roles, browser identity pin, scoped decisions, stale revisions, exact-approval resubmission and targeted revocation passed. |
+| Runtime trust and compatibility | Verified. Admission and launch pin failures, unaffected route availability, genuine v4 migration and preserved 36-receipt M8 evidence passed. |
+| Recovery and evidence | Verified. Five dispatch cuts, four administrative cuts and two receipt failure injections preserved committed state, charges, observed outcomes and checkpoint coverage. |
+| Replay and bounded analysis | Verified. 56 anchored receipts, ten original evaluations and divergence at 40. The two-policy follow-up matched twelve decisions. The model reproduced a three-step counterexample and reported resource exhaustion explicitly. |
+| Reliability and benchmarks | Verified. Three optimized Windows M9 runs with six passing cases. Exact-source raw CLI and isolated stage measurements are archived. |
+| Delivery | Verified. The [exact implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50377155991) passed 12 jobs on e5bcd57f47ecc2a4096a10d7467f46af550afab8. Both private archives were independently verified. The documentation-only successor records those identities with skip CI. |
+| Owner boundary | HOLD. Engineering artifacts only. No recipient contact or distribution. |
 
-### Continuation verification
-
-The local real Windows MCP and browser exercises passed. The original three-session demonstration verified 56 anchored receipts with ten matching baseline decisions. A later integration phase verified twelve evaluations across two exact signed policy digests, detected shared clearance in a fresh session, rejected a truncated signed prefix against its trusted checkpoint, and carried hypothetical owner usage of three alongside the observed four. Process loss after a real writer effect preserved the charge and recovered unknown. Explicitly terminated context state survived restart. The authenticated M8 Windows package populated the v4 migration fixture. M9 kept four request records, four consumed units, all 36 signed receipts, the signing identity and the registry byte-for-byte where applicable.
-
-The first M9 implementation at 2d93662 passed hosted Ubuntu MCP and Chromium, Windows Rust and Chromium, documentation, frontend, dependency and tooling checks as of the recovery poll. The [first run](https://github.com/shikhar-sahay/writwell/actions/runs/50373924087) detected a Linux-only Clippy warning in path validation. The following implementation separates local volume validation per platform and reruns the complete hosted matrix. The benchmark's first attempt failed on a relative output path for a private credential. The harness now selects an explicit bounded fixture path.
-
-The pre-closeout security review found that a running scoped workstation
-reloaded its credential on each operation. The workstation now pins the
-verified scoped login at launch while the gateway rechecks its current
-authority. The real Chromium regression kept an existing cookie bound to
-the original principal across synthetic credential-file replacement, then
-confirmed durable revocation. The optimized stage benchmark passed at
-b6768ac. Use the exact successor for final benchmark and artifact evidence.
+[Engineering handoff](docs/engineering/handoffs/WW-M9-01.md) · [Verified registry](docs/release/preview/ww-m9-01-verified.json) · [Benchmarks](docs/benchmarks/results.md#m9-windows-multi-context-authorization)
 
 [Authority and threat model](docs/specifications/multi-context-authority.md)
 
@@ -56,7 +44,7 @@ M8 started from the clean private baseline `410452872c32a89b72d4577b8747b39636b7
 | Performance and private packages | Raw optimized Windows samples preserved. Both exact hosted packages verified and all twelve required CI jobs passed. |
 | Owner boundary | HOLD. Engineering artifacts only. No recipients contacted and no distribution. |
 
-Final implementation `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45` passed the [exact hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50315502074). The separately validated documentation successor preserves candidate identities. [Engineering handoff](docs/engineering/handoffs/WW-M8-01.md) · [Verified registry](docs/release/preview/ww-m8-01-verified.json) · [Benchmark results](docs/benchmarks/results.md#m8-managed-configuration-on-windows)
+Final implementation `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45` passed the [exact hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50315502074). The separately validated documentation successor preserves candidate identities. [Engineering handoff](docs/engineering/handoffs/WW-M8-01.md) Â· [Verified registry](docs/release/preview/ww-m8-01-verified.json) Â· [Benchmark results](docs/benchmarks/results.md#m8-managed-configuration-on-windows)
 
 ## WW-M7-01 acceptance matrix
 
@@ -85,7 +73,7 @@ Windows local checkpoint: 36 anchored workflow receipts, 11 baseline decisions, 
 | Materials and decisions | Start, session, results, support, feedback, decision, runbook and friction register are linked from the preview index. |
 | Distribution | HOLD, with exact authorization fields unchanged. |
 
-[Rehearsal handoff](docs/engineering/handoffs/WW-PREVIEW-03.md) · [Owner decision](docs/release/preview/launch-decision.md)
+[Rehearsal handoff](docs/engineering/handoffs/WW-PREVIEW-03.md) Â· [Owner decision](docs/release/preview/launch-decision.md)
 
 ## WW-PREVIEW-02 acceptance matrix
 
@@ -121,11 +109,11 @@ Two Windows engineering-package iterations passed, including retained offline re
 
 ## WW-RC-02 documentation closeout
 
-The reviewed binary source is frozen at "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9" using private CI run 49557027452. The documentation preparation commit and closeout successor carry the preview materials. The closeout uses GitHub's skip directive because the push workflow also builds and uploads new candidates. Local documentation validation and archive verification cover this delivery. The owner form defaults to Not authorized. No evaluator contact or distribution occurred, and the synthetic-only cohort is on hold. [Closeout handoff](docs/engineering/handoffs/WW-RC-02.md#ww-rc-02-documentation-closeout) · [Owner decision](docs/release/preview/authorization.md)
+The reviewed binary source is frozen at "40cd623695e8f3a7c3bb2cbad84549a7134fa4a9" using private CI run 49557027452. The documentation preparation commit and closeout successor carry the preview materials. The closeout uses GitHub's skip directive because the push workflow also builds and uploads new candidates. Local documentation validation and archive verification cover this delivery. The owner form defaults to Not authorized. No evaluator contact or distribution occurred, and the synthetic-only cohort is on hold. [Closeout handoff](docs/engineering/handoffs/WW-RC-02.md#ww-rc-02-documentation-closeout) Â· [Owner decision](docs/release/preview/authorization.md)
 
 ## WW-RC-02 private preview preparation
 
-Authenticated main matched the reviewed candidate, the exact CI run passed 11 jobs, and both Windows and Ubuntu archives verified. Fresh Windows smoke, synthetic setup and discovery, the targeted packaged Chromium scenario, and the guided bundled-fixture check passed. Linux runtime results came from the exact artifact's hosted job. The documentation is ready for the owner's recipient, terms, trust and support decisions. The preview is at the authorization gate. [Readiness assessment](docs/release/preview/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-02.md)
+Authenticated main matched the reviewed candidate, the exact CI run passed 11 jobs, and both Windows and Ubuntu archives verified. Fresh Windows smoke, synthetic setup and discovery, the targeted packaged Chromium scenario, and the guided bundled-fixture check passed. Linux runtime results came from the exact artifact's hosted job. The documentation is ready for the owner's recipient, terms, trust and support decisions. The preview is at the authorization gate. [Readiness assessment](docs/release/preview/README.md) Â· [Handoff](docs/engineering/handoffs/WW-RC-02.md)
 
 ## WW-RC-01 verification and delivery
 
@@ -135,7 +123,7 @@ The five missing dependency notices were corrected in 5f192634cbc2c4fbc8db249db0
 
 Local verification includes 77 Rust tests, 24 final real MCP cases, 20 defensive entries, six Vitest cases, two original packaged Chromium cases and three packaging regressions. Fresh RustSec, pnpm and Python version metadata had no listed findings. The two clean Windows builds matched assets and differed in native binary digest. The two original archives reproduced from their original compiled inputs. The optimized 12-sample rounds measured 14.06 and 16.86 ms added p50. Failed benchmark and MCP attempts are recorded in the handoff.
 
-The closure commit contains local and checkpoint evidence. Verify the private Quality gates run and package identities against the selected reviewed binary commit whenever selecting distribution artifacts. A documentation revision may be newer than the binary source. The review provides an owner decision register. The next action requiring authorization is a decision about whether to use a private preview and which artifact trust policy and redistribution terms to apply. Public distribution remains pending. [Review index](docs/release/review/README.md) · [Handoff](docs/engineering/handoffs/WW-RC-01.md) · [Private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
+The closure commit contains local and checkpoint evidence. Verify the private Quality gates run and package identities against the selected reviewed binary commit whenever selecting distribution artifacts. A documentation revision may be newer than the binary source. The review provides an owner decision register. The next action requiring authorization is a decision about whether to use a private preview and which artifact trust policy and redistribution terms to apply. Public distribution remains pending. [Review index](docs/release/review/README.md) Â· [Handoff](docs/engineering/handoffs/WW-RC-01.md) Â· [Private workflow history](https://github.com/shikhar-sahay/writwell/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Archived M6 state
 
@@ -147,7 +135,7 @@ The M4 starting point was `a4e642cbe82c3fa2f89cdde5a7e61332eb6de7c1`. The authen
 
 Local checks passed with 74 Rust tests, including six API cases, 24 real MCP subprocess tests, six Vitest cases and two Chromium scenarios. The browser workflow verified 18 signed receipts, matched seven baseline evaluations, found the first alternative divergence at receipt 3, reproduced a two-step violation and separately showed an inconclusive result at the state limit. The independent upstream count stayed at three during analysis.
 
-The reviewed implementation `bb0fe4b3147e1752ae389ad249404466368b0814` passed all eight hosted jobs. Linux browser setup required pinning the hosted runner to Ubuntu 24.04 to keep the locked Chromium build. [Hosted acceptance](https://github.com/shikhar-sahay/writwell/actions/runs/47906025109) · [M5 handoff](docs/engineering/handoffs/WW-M5-01.md)
+The reviewed implementation `bb0fe4b3147e1752ae389ad249404466368b0814` passed all eight hosted jobs. Linux browser setup required pinning the hosted runner to Ubuntu 24.04 to keep the locked Chromium build. [Hosted acceptance](https://github.com/shikhar-sahay/writwell/actions/runs/47906025109) Â· [M5 handoff](docs/engineering/handoffs/WW-M5-01.md)
 
 ## M6 starting checkpoint
 
