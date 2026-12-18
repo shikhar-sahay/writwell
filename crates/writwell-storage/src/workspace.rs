@@ -18,6 +18,7 @@ pub enum EventKind {
     WorkflowDeniedV1,
     ManagementV1,
     ManagementDeniedV1,
+    ContextV1,
 }
 
 impl EventKind {
@@ -32,6 +33,7 @@ impl EventKind {
             Self::WorkflowDeniedV1 => "workflow_denied_v1",
             Self::ManagementV1 => "management_v1",
             Self::ManagementDeniedV1 => "management_denied_v1",
+            Self::ContextV1 => "context_v1",
         }
     }
 }

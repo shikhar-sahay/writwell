@@ -161,7 +161,15 @@ impl Config {
             Database::open_m3(path).and_then(|db| Authority::migrate_m3(db, context, capture, at))
         } else {
             Database::initialize(path).and_then(|db| {
-                Authority::initialize_managed(db, context, at, capture, workflow, profile.as_ref())
+                Authority::initialize_owner(
+                    db,
+                    context,
+                    at,
+                    capture,
+                    workflow,
+                    profile.as_ref(),
+                    self.settings.context_budget,
+                )
             })
         }
         .map_err(|error| error.to_string())?;
@@ -191,7 +199,10 @@ impl Config {
         registry
             .compatible(snapshot, true)
             .map_err(|error| error.to_string())?;
-        if !self.settings.managed || &self.management_profile()? != snapshot {
+        if !self.settings.managed
+            || self.settings.context_budget.is_some()
+            || &self.management_profile()? != snapshot
+        {
             return Err("target configuration does not match the active snapshot".into());
         }
         let mut events = Vec::new();
@@ -265,13 +276,19 @@ impl Config {
             .managed
             .then(|| self.management_profile())
             .transpose()?;
-        Authority::open_managed(
+        let authority = Authority::open_managed(
             db,
             context,
             self.settings.workflow.as_ref(),
             profile.as_ref(),
         )
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+        if authority.context_authority().ok().map(|state| state.budget)
+            != self.settings.context_budget
+        {
+            return Err("context authority does not match configured owner mode".into());
+        }
+        Ok(authority)
     }
 }
 

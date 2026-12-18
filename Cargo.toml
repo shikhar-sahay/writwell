@@ -15,3 +15,7 @@ writwell-core = { path = "crates/writwell-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Verify large interpreter pins within the same bounded startup window in development.
+[profile.dev.package.sha2]
+opt-level = 3

@@ -177,6 +177,7 @@ pub struct Chain {
     workflow: Option<WorkflowHistory>,
     managed: bool,
     registry: Option<Registry>,
+    contexts: Option<crate::contexts::State>,
     reservation_servers: BTreeMap<RequestId, (ServerId, u64)>,
     approval_invalidation: bool,
 }
@@ -199,6 +200,7 @@ impl Chain {
             workflow: None,
             managed: false,
             registry: None,
+            contexts: None,
             reservation_servers: BTreeMap::new(),
             approval_invalidation: false,
         })
@@ -210,6 +212,10 @@ impl Chain {
 
     pub fn management(&self) -> Option<&Registry> {
         self.registry.as_ref()
+    }
+
+    pub fn contexts(&self) -> Option<&crate::contexts::State> {
+        self.contexts.as_ref()
     }
 
     pub fn is_managed(&self) -> bool {
@@ -342,6 +348,10 @@ impl Chain {
         verify_signature(&self.key, SIGNATURE, body, receipt.signature)?;
         let request = match &receipt.event {
             Event::Authorization(event) => Some(&event.request),
+            Event::ContextV1 { change } => match change.as_ref() {
+                crate::contexts::Transition::Evaluation { request, .. } => Some(request.as_ref()),
+                _ => None,
+            },
             Event::WorkflowDeniedV1 { request, .. } | Event::ManagementDeniedV1 { request, .. } => {
                 Some(request.as_ref())
             }
@@ -389,7 +399,39 @@ impl Chain {
             ) {
                 return Err(Error::Context);
             }
-            self.check_management(receipt)?;
+            if let Event::ContextV1 { change } = &receipt.event {
+                use crate::contexts::{State, Transition};
+                let registry = self.registry.as_ref().ok_or(Error::Context)?;
+                if self.workflow.is_some() {
+                    return Err(Error::Context);
+                }
+                if let Some(current) = self.contexts.as_ref() {
+                    let mut next = current.clone();
+                    next.apply(change, registry, body.at)?;
+                    self.contexts = Some(next);
+                } else if let Transition::Initialize { budget } = change.as_ref()
+                    && body.sequence == 3
+                {
+                    self.contexts = Some(State::new(*budget)?);
+                } else {
+                    return Err(Error::Context);
+                }
+            } else {
+                if self.contexts.is_some()
+                    && matches!(
+                        receipt.event,
+                        Event::Authorization(_)
+                            | Event::ManagementDeniedV1 { .. }
+                            | Event::Approval { .. }
+                            | Event::Execution { .. }
+                            | Event::WorkflowV1 { .. }
+                            | Event::WorkflowDeniedV1 { .. }
+                    )
+                {
+                    return Err(Error::Context);
+                }
+                self.check_management(receipt)?;
+            }
         }
         self.head = Head {
             sequence: body.sequence,

@@ -1,5 +1,6 @@
 //! Portable evidence formats and offline verification. This crate cannot dispatch tools.
 mod chain;
+pub mod contexts;
 mod encoding;
 mod event;
 pub mod management;

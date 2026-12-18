@@ -65,6 +65,16 @@ impl Config {
         Ok(record)
     }
 
+    pub fn verify_server_identity(&self, id: &ServerId) -> Result<(), String> {
+        self.settings
+            .upstreams
+            .iter()
+            .find(|server| &server.id == id)
+            .ok_or("server is not configured")?
+            .verify_identity()
+            .map_err(|error| error.to_string())
+    }
+
     pub fn management_profile(&self) -> Result<Snapshot, String> {
         let servers = self
             .configured_upstreams()
@@ -203,6 +213,8 @@ impl CatalogSource {
                     UpstreamError::Timeout => "timeout",
                     UpstreamError::Protocol | UpstreamError::RemoteError => "protocol_incompatible",
                     UpstreamError::Startup => "startup_failure",
+                    UpstreamError::ExecutableIdentity => "executable_identity_mismatch",
+                    UpstreamError::ExecutableInput => "executable_input_unavailable",
                     _ => "unavailable",
                 };
                 return report;

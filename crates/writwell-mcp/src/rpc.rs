@@ -5,6 +5,7 @@ pub const VERSION: &str = "2026-07-28";
 pub const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 pub const CLIENT_INFO: &str = "io.modelcontextprotocol/clientInfo";
 pub const CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+pub const CONTEXT_CREDENTIAL: &str = "io.writwell/contextCredential";
 const SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 
 pub type Object = Map<String, Value>;
@@ -20,7 +21,40 @@ pub enum Incoming {
 pub enum Method {
     Discover,
     List,
-    Call { name: String, arguments: Object },
+    Call {
+        name: String,
+        arguments: Object,
+    },
+    ScopedCall {
+        name: String,
+        arguments: Object,
+        credential: ContextCredential,
+    },
+}
+
+#[derive(PartialEq)]
+pub struct ContextCredential(pub [u8; 32]);
+
+impl std::fmt::Debug for ContextCredential {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("[context credential]")
+    }
+}
+
+fn context_credential(value: &Value) -> Option<ContextCredential> {
+    let text = value.as_str()?;
+    if text.len() != 64
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+    {
+        return None;
+    }
+    let mut secret = [0; 32];
+    for (index, byte) in secret.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(ContextCredential(secret))
 }
 
 #[derive(Debug)]
@@ -151,6 +185,9 @@ pub fn parse_client(frame: &[u8]) -> Result<Incoming, RpcError> {
         return Err(bad_params());
     }
 
+    if method != "tools/call" && meta.contains_key(CONTEXT_CREDENTIAL) {
+        return Err(bad_params());
+    }
     let method = match method.as_str() {
         "server/discover" if params.is_empty() => Method::Discover,
         "tools/list" if params.is_empty() => Method::List,
@@ -170,7 +207,15 @@ pub fn parse_client(frame: &[u8]) -> Result<Incoming, RpcError> {
             if !params.is_empty() {
                 return Err(bad_params());
             }
-            Method::Call { name, arguments }
+            if let Some(value) = meta.get(CONTEXT_CREDENTIAL) {
+                Method::ScopedCall {
+                    name,
+                    arguments,
+                    credential: context_credential(value).ok_or_else(bad_params)?,
+                }
+            } else {
+                Method::Call { name, arguments }
+            }
         }
         _ => return Err(bad_params()),
     };

@@ -18,7 +18,9 @@ const APP_ID: i64 = 0x5752_4954;
 const BASE_VERSION: i64 = 1;
 const EVIDENCE_VERSION: i64 = 2;
 const WORKFLOW_VERSION: i64 = 3;
-const VERSION: i64 = 4;
+const MANAGEMENT_VERSION: i64 = 4;
+const VERSION: i64 = 5;
+const CONTEXTS: &str = include_str!("contexts.sql");
 const MANAGEMENT: &str = include_str!("management.sql");
 const WORKFLOW: &str = include_str!("workflow.sql");
 const EVIDENCE: &str = include_str!("evidence.sql");
@@ -104,6 +106,7 @@ impl Database {
         db.upgrade(|_| Ok(()))?;
         db.upgrade_workflow(|_| Ok(()))?;
         db.upgrade_management(|_| Ok(()))?;
+        db.upgrade_contexts(|_| Ok(()))?;
         db.verify_schema(VERSION)?;
         Ok(db)
     }
@@ -118,6 +121,10 @@ impl Database {
         if pragma(&db.conn, "user_version")? == WORKFLOW_VERSION {
             db.verify_schema(WORKFLOW_VERSION)?;
             db.upgrade_management(|_| Ok(()))?;
+        }
+        if pragma(&db.conn, "user_version")? == MANAGEMENT_VERSION {
+            db.verify_schema(MANAGEMENT_VERSION)?;
+            db.upgrade_contexts(|_| Ok(()))?;
         }
         db.verify_schema(VERSION)?;
         Ok(db)
@@ -174,7 +181,24 @@ impl Database {
         if pragma(&tx, "user_version")? != WORKFLOW_VERSION {
             return Err(StorageError::Incompatible);
         }
-        install_migration(&tx, VERSION, MANAGEMENT)?;
+        install_migration(&tx, MANAGEMENT_VERSION, MANAGEMENT)?;
+        tx.pragma_update(None, "user_version", MANAGEMENT_VERSION)?;
+        before_commit(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn upgrade_contexts(
+        &mut self,
+        before_commit: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<(), StorageError>,
+    ) -> Result<(), StorageError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if pragma(&tx, "user_version")? != MANAGEMENT_VERSION {
+            return Err(StorageError::Incompatible);
+        }
+        install_migration(&tx, VERSION, CONTEXTS)?;
         tx.pragma_update(None, "user_version", VERSION)?;
         before_commit(&tx)?;
         tx.commit()?;
@@ -253,7 +277,8 @@ impl Database {
             (BASE_VERSION, SCHEMA),
             (EVIDENCE_VERSION, EVIDENCE),
             (WORKFLOW_VERSION, WORKFLOW),
-            (VERSION, MANAGEMENT),
+            (MANAGEMENT_VERSION, MANAGEMENT),
+            (VERSION, CONTEXTS),
         ];
         if stored.len() != usize::try_from(version).map_err(|_| StorageError::Incompatible)? {
             return Err(StorageError::Incompatible);
@@ -418,7 +443,7 @@ mod tests {
         drop(authority);
         let mut db = Database::acquire(&path).unwrap();
         db.configure().unwrap();
-        db.conn.execute_batch("DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions; DROP TABLE management_head; DROP TABLE workflows; DELETE FROM migrations WHERE version>=3; PRAGMA user_version=2;").unwrap();
+        db.conn.execute_batch("DROP TABLE context_login_keys; DROP TABLE context_head; DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions; DROP TABLE management_head; DROP TABLE workflows; DELETE FROM migrations WHERE version>=3; PRAGMA user_version=2;").unwrap();
         db.verify_schema(EVIDENCE_VERSION).unwrap();
         assert!(db.upgrade_workflow(|_| Err(StorageError::State)).is_err());
         db.verify_schema(EVIDENCE_VERSION).unwrap();
@@ -468,8 +493,8 @@ mod tests {
         drop(authority);
         let mut db = Database::acquire(&path).unwrap();
         db.configure().unwrap();
-        db.conn.execute_batch("DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions;
-            DROP TABLE management_head; DELETE FROM migrations WHERE version=4; PRAGMA user_version=3;").unwrap();
+        db.conn.execute_batch("DROP TABLE context_login_keys; DROP TABLE context_head; DROP TABLE configuration_snapshots; DROP TABLE policy_revisions; DROP TABLE server_revisions;
+            DROP TABLE management_head; DELETE FROM migrations WHERE version>=4; PRAGMA user_version=3;").unwrap();
         db.verify_schema(WORKFLOW_VERSION).unwrap();
         assert!(db.upgrade_management(|_| Err(StorageError::State)).is_err());
         db.verify_schema(WORKFLOW_VERSION).unwrap();
@@ -491,9 +516,9 @@ mod tests {
             let mut db = Database::initialize(&path).unwrap();
             db.conn
                 .execute_batch(
-                    "DROP TABLE configuration_snapshots; DROP TABLE policy_revisions;
+                    "DROP TABLE context_login_keys; DROP TABLE context_head; DROP TABLE configuration_snapshots; DROP TABLE policy_revisions;
                 DROP TABLE server_revisions; DROP TABLE management_head; DROP TABLE workflows;
-                DELETE FROM migrations WHERE version=4; PRAGMA user_version=3;",
+                DELETE FROM migrations WHERE version>=4; PRAGMA user_version=3;",
                 )
                 .unwrap();
             let normalized = normalized_sql(WORKFLOW);
@@ -527,6 +552,7 @@ mod tests {
             );
             db.verify_schema(WORKFLOW_VERSION).unwrap();
             db.upgrade_management(|_| Ok(())).unwrap();
+            db.upgrade_contexts(|_| Ok(())).unwrap();
             db.verify_schema(VERSION).unwrap();
             db.conn
                 .execute(

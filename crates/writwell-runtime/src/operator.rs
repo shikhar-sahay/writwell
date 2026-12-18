@@ -26,7 +26,11 @@ use tokio::{
     task::{JoinHandle, JoinSet},
     time::timeout,
 };
-use writwell_core::{RequestId, ServerId, Timestamp};
+use writwell_core::{PrincipalId, RequestId, ServerId, Timestamp};
+use writwell_evidence::{
+    Bytes,
+    contexts::{Actor, Change as ContextChange, credential_digest},
+};
 use writwell_mcp::{FrameReader, strict_json, write_frame};
 use writwell_storage::{Authority, Entries, ReviewAction, create_private_file, read_private_file};
 
@@ -86,6 +90,18 @@ pub enum OperatorCommand {
         revision: i64,
         action: writwell_contract::WorkflowAction,
     },
+    ContextView,
+    ContextChange {
+        revision: u64,
+        change: Box<ContextChange>,
+    },
+    ContextLogin {
+        revision: u64,
+        id: Digest,
+        principal: PrincipalId,
+        expires_at: Timestamp,
+        key: Digest,
+    },
     ManagementState,
     ManagementServer {
         digest: Digest,
@@ -136,6 +152,8 @@ pub enum OperatorCommand {
 #[serde(deny_unknown_fields)]
 struct Hello {
     nonce: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    login: Option<Digest>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -351,6 +369,16 @@ async fn handle(
     let mut rx = FrameReader::new(BufReader::new(rx), FRAME);
     let hello: Hello = receive(&mut rx).await?;
     let client = unhex(&hello.nonce)?;
+    let key = if let Some(login) = hello.login {
+        let now = clock.now().ok_or("trusted clock unavailable")?;
+        authority
+            .lock()
+            .map_err(|_| "durable state unavailable")?
+            .context_login_key(login, now)
+            .map_err(|_| "operator authentication failed")?
+    } else {
+        key
+    };
     let server = random()?;
     let proof = hex(&mac(&key, b"hello", &client, &server, b"")
         .finalize()
@@ -370,7 +398,15 @@ async fn handle(
     let time = clock.now().ok_or("trusted clock unavailable")?;
     let result = {
         let mut db = authority.lock().map_err(|_| "durable state unavailable")?;
-        execute(&mut db, command, time, endpoint, &health, &reports)
+        let actor = if let Some(login) = hello.login {
+            db.context_authority()
+                .ok()
+                .and_then(|state| state.actor(login, time))
+                .ok_or("operator session revoked or expired")?
+        } else {
+            Actor::Owner
+        };
+        execute(&mut db, command, time, endpoint, &health, &reports, actor)
     };
     let body = match result {
         Ok(value) => json!({"ok":true,"result":value}),
@@ -386,9 +422,33 @@ fn execute(
     endpoint: String,
     health: &RuntimeHealth,
     reports: &BTreeMap<ServerId, CatalogReport>,
+    actor: Actor,
 ) -> Result<Value, writwell_storage::StorageError> {
     use writwell_storage::StorageError;
+    if actor != Actor::Owner
+        && !matches!(
+            command,
+            OperatorCommand::ContextView | OperatorCommand::ContextChange { .. }
+        )
+    {
+        return Err(StorageError::State);
+    }
     match command {
+        OperatorCommand::ContextView => authority.context_view(&actor, now),
+        OperatorCommand::ContextChange { revision, change } => {
+            authority.context_manage(revision, actor.clone(), *change, now)?;
+            authority.context_view(&actor, now)
+        }
+        OperatorCommand::ContextLogin {
+            revision,
+            id,
+            principal,
+            expires_at,
+            key,
+        } => {
+            authority.context_login(revision, id, principal, expires_at, key.0, now)?;
+            Ok(json!({"login":id}))
+        }
         OperatorCommand::ManagementState => {
             let registry = authority.registry()?;
             let health = health.lock().map_err(|_| StorageError::State)?;
@@ -554,7 +614,19 @@ pub async fn operator_call(
     command: OperatorCommand,
 ) -> Result<Value, String> {
     let security = config.durable()?;
-    let key = key_from_file(credential.unwrap_or(&security.credential))?;
+    let file = credential.unwrap_or(&security.credential);
+    let data = read_private_file(file, 64).map_err(|error| error.to_string())?;
+    let (login, secret): (Option<Digest>, Key) = match data.as_slice() {
+        raw if raw.len() == 32 => (None, raw.try_into().map_err(|_| "invalid credential")?),
+        raw if raw.len() == 64 => (
+            Some(Bytes(
+                raw[..32].try_into().map_err(|_| "invalid credential")?,
+            )),
+            raw[32..].try_into().map_err(|_| "invalid credential")?,
+        ),
+        _ => return Err("invalid operator credential file".into()),
+    };
+    let key = verifier(&secret);
     let endpoint = if security.endpoint.port() != 0 {
         security.endpoint
     } else {
@@ -568,12 +640,86 @@ pub async fn operator_call(
         }
         endpoint
     };
-    timeout(TIME, call(endpoint, key, command))
+    timeout(TIME, call(endpoint, key, login, command))
         .await
         .map_err(|_| "operator connection timed out".to_owned())?
 }
 
-async fn call(endpoint: SocketAddrV4, key: Key, command: OperatorCommand) -> Result<Value, String> {
+pub struct ContextEnrollment {
+    pub id: writwell_core::SessionId,
+    pub snapshot: Digest,
+    pub budget: u32,
+    pub expires_at: Timestamp,
+}
+
+pub async fn provision_context_credential(
+    config: &Config,
+    operator: Option<&Path>,
+    output: &Path,
+    expected: u64,
+    enrollment: ContextEnrollment,
+) -> Result<Value, String> {
+    let ContextEnrollment {
+        id,
+        snapshot,
+        budget,
+        expires_at,
+    } = enrollment;
+    let secret = random()?;
+    let result = operator_call(
+        config,
+        operator,
+        OperatorCommand::ContextChange {
+            revision: expected,
+            change: Box::new(ContextChange::CreateSession {
+                id,
+                snapshot,
+                budget,
+                expires_at,
+                verifier: credential_digest(Bytes(secret)),
+            }),
+        },
+    )
+    .await?;
+    create_private_file(output, &secret).map_err(|error| error.to_string())?;
+    Ok(result)
+}
+
+pub async fn provision_scoped_login(
+    config: &Config,
+    operator: Option<&Path>,
+    output: &Path,
+    expected: u64,
+    principal: PrincipalId,
+    expires_at: Timestamp,
+) -> Result<Value, String> {
+    let id = random()?;
+    let secret = random()?;
+    let result = operator_call(
+        config,
+        operator,
+        OperatorCommand::ContextLogin {
+            revision: expected,
+            id: Bytes(id),
+            principal,
+            expires_at,
+            key: Bytes(verifier(&secret)),
+        },
+    )
+    .await?;
+    let mut data = [0; 64];
+    data[..32].copy_from_slice(&id);
+    data[32..].copy_from_slice(&secret);
+    create_private_file(output, &data).map_err(|error| error.to_string())?;
+    Ok(result)
+}
+
+async fn call(
+    endpoint: SocketAddrV4,
+    key: Key,
+    login: Option<Digest>,
+    command: OperatorCommand,
+) -> Result<Value, String> {
     let socket = TcpStream::connect(endpoint)
         .await
         .map_err(|_| "operator endpoint unavailable")?;
@@ -584,6 +730,7 @@ async fn call(endpoint: SocketAddrV4, key: Key, command: OperatorCommand) -> Res
         &mut tx,
         &Hello {
             nonce: hex(&client),
+            login,
         },
     )
     .await?;

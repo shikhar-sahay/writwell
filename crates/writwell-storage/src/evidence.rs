@@ -114,6 +114,9 @@ impl Journal {
         if chain.is_managed() != registry.is_some() || chain.management() != registry.as_ref() {
             return Err(StorageError::Corrupt);
         }
+        if chain.contexts() != crate::contexts::load(connection)?.as_ref() {
+            return Err(StorageError::Corrupt);
+        }
         let workflow = Workflow::load(connection)?;
         if chain.is_workflow() != workflow.is_some()
             || chain.workflow() != workflow.as_ref().map(Workflow::witness).transpose()?

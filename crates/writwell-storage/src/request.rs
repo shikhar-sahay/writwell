@@ -22,7 +22,7 @@ pub struct Input<'a> {
 }
 
 impl Input<'_> {
-    fn digest(&self) -> Result<[u8; 32], StorageError> {
+    pub(crate) fn digest(&self) -> Result<[u8; 32], StorageError> {
         let mut canonical = json!({
             "selector": self.request.selector, "flow":self.request.flow, "name":self.exposed_tool,
             "schema":self.fingerprint, "arguments":self.arguments,
@@ -54,9 +54,21 @@ pub struct Reservation {
     workflow_revision: Option<i64>,
     server_epoch: Option<(writwell_core::ServerId, u64)>,
     consumed: u32,
+    pub(crate) scoped: bool,
 }
 
 impl Reservation {
+    pub(crate) fn scoped(id: String, consumed: u32) -> Self {
+        Self {
+            id,
+            revision: 0,
+            workflow_revision: None,
+            server_epoch: None,
+            consumed,
+            scoped: true,
+        }
+    }
+
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -77,7 +89,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    fn evidence(self) -> Execution {
+    pub(crate) fn evidence(self) -> Execution {
         match self {
             Self::Success => Execution::Success,
             Self::ToolError => Execution::ToolError,
@@ -115,6 +127,9 @@ impl Authority {
         input: Input<'_>,
         at: Timestamp,
     ) -> Result<Authorization, StorageError> {
+        if self.contexts.is_some() {
+            return Err(StorageError::Incompatible);
+        }
         let digest = input.digest()?;
         let now = sql_at(at)?;
         let tx = self
@@ -333,6 +348,9 @@ impl Authority {
         reservation: &Reservation,
         at: Timestamp,
     ) -> Result<(), StorageError> {
+        if reservation.scoped {
+            return self.context_execution(reservation.id(), Execution::Attempted, at);
+        }
         let tx = self
             .db
             .conn
@@ -380,6 +398,9 @@ impl Authority {
         outcome: Outcome,
         at: Timestamp,
     ) -> Result<(), StorageError> {
+        if self.contexts.is_some() {
+            return self.context_execution(id, outcome.evidence(), at);
+        }
         let tx = self
             .db
             .conn
@@ -400,6 +421,9 @@ impl Authority {
     }
 
     pub fn recover(&mut self, at: Timestamp) -> Result<usize, StorageError> {
+        if self.contexts.is_some() {
+            return self.recover_contexts(at);
+        }
         let tx = self
             .db
             .conn
@@ -561,6 +585,7 @@ fn reserve(
         workflow_revision: record.workflow_revision,
         server_epoch: record.server_epoch.clone(),
         consumed,
+        scoped: false,
     })
 }
 

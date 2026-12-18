@@ -16,6 +16,8 @@ use writwell_mcp::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UpstreamError {
     Startup,
+    ExecutableIdentity,
+    ExecutableInput,
     Exited,
     Transport,
     Timeout,
@@ -53,6 +55,7 @@ impl Upstream {
         generation: u64,
         limits: Limits,
     ) -> Result<Self, UpstreamError> {
+        config.verify_identity()?;
         let mut command = Command::new(&config.executable);
         command
             .args(&config.args)

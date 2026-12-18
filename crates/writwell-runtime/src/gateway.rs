@@ -96,6 +96,7 @@ struct Gateway {
     digest: ContractDigest,
     clock: Clock,
     sequence: u64,
+    scoped: bool,
     upstreams: BTreeMap<ServerId, Upstream>,
     bindings: BTreeMap<String, BoundTool>,
     limits: Limits,
@@ -217,6 +218,7 @@ async fn establish(
         digest,
         clock,
         sequence: 0,
+        scoped: settings.context_budget.is_some(),
         upstreams: BTreeMap::new(),
         bindings: BTreeMap::new(),
         limits: settings.limits,
@@ -390,8 +392,21 @@ impl Gateway {
             let response = match method {
                 Method::Discover => server_result(id, discovery()),
                 Method::List => server_result(id, self.list()),
-                Method::Call { name, arguments } => {
-                    let active = self.call(&name, arguments);
+                call @ (Method::Call { .. } | Method::ScopedCall { .. }) => {
+                    let (name, arguments, credential) = match call {
+                        Method::Call { name, arguments } => (name, arguments, None),
+                        Method::ScopedCall {
+                            name,
+                            arguments,
+                            credential,
+                        } => (
+                            name,
+                            arguments,
+                            Some(writwell_evidence::Bytes(credential.0)),
+                        ),
+                        _ => unreachable!("match restricts tool calls"),
+                    };
+                    let active = self.call(&name, arguments, credential);
                     tokio::pin!(active);
                     let mut overlapping = 0;
                     loop {
@@ -435,7 +450,18 @@ impl Gateway {
         Ok(())
     }
 
-    async fn call(&mut self, name: &str, arguments: Object) -> Result<Object, Fault> {
+    async fn call(
+        &mut self,
+        name: &str,
+        arguments: Object,
+        credential: Option<writwell_evidence::Bytes<32>>,
+    ) -> Result<Object, Fault> {
+        if self.scoped != credential.is_some() {
+            return Err(Fault::new(
+                -32032,
+                "Context authentication is required or unsupported",
+            ));
+        }
         self.sequence = self
             .sequence
             .checked_add(1)
@@ -484,20 +510,20 @@ impl Gateway {
         };
         let at = self.clock.now().ok_or_else(session_fault)?;
         (self.checkpoint)(Checkpoint::BeforeReservation);
-        let decision = self
-            .authority
-            .lock()
+        let decision = {
+            let mut authority = self.authority.lock().map_err(|_| session_fault())?;
+            let input = Input {
+                request: &call.request,
+                exposed_tool: name,
+                fingerprint: &call.fingerprint,
+                arguments: &call.arguments,
+            };
+            match credential {
+                Some(secret) => authority.context_authorize(secret, call.generation, input, at),
+                None => authority.authorize(input, at),
+            }
             .map_err(|_| session_fault())?
-            .authorize(
-                Input {
-                    request: &call.request,
-                    exposed_tool: name,
-                    fingerprint: &call.fingerprint,
-                    arguments: &call.arguments,
-                },
-                at,
-            )
-            .map_err(|_| session_fault())?;
+        };
         let reservation = match decision {
             Authorization::Reserved(reservation) => reservation,
             Authorization::Pending { id, expires } => {

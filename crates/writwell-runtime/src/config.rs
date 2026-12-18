@@ -44,6 +44,8 @@ pub(crate) struct Settings {
     pub(crate) workflow: Option<WorkflowId>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) managed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) context_budget: Option<u32>,
     pub(crate) upstreams: Vec<UpstreamConfig>,
     pub(crate) bindings: Vec<BindingConfig>,
     pub(crate) limits: Limits,
@@ -65,6 +67,8 @@ pub struct UpstreamConfig {
     pub(crate) args: Vec<String>,
     pub(crate) working_directory: PathBuf,
     pub(crate) inherit_environment: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) integrity: Option<crate::identity::Integrity>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -157,6 +161,18 @@ impl Config {
         let mut settings: Settings =
             serde_json::from_value(tree).map_err(|error| ConfigError(error.to_string()))?;
         settings.validate()?;
+        if let Some(budget) = settings.context_budget
+            && (!settings.managed
+                || settings.workflow.is_some()
+                || settings.security.is_none()
+                || !(1..=writwell_evidence::contexts::MAX_BUDGET).contains(&budget)
+                || settings
+                    .upstreams
+                    .iter()
+                    .any(|server| server.integrity.is_none()))
+        {
+            return Err(ConfigError("multi-context mode requires managed profiles, pinned upstreams and a valid owner budget".into()));
+        }
         if let Some(security) = settings.security.as_mut() {
             security
                 .resolve(directory)
@@ -262,6 +278,9 @@ fn validate_process(upstream: &mut UpstreamConfig) -> Result<(), ConfigError> {
         return Err(ConfigError(
             "upstream executable and working directory must be absolute".into(),
         ));
+    }
+    if let Some(integrity) = &upstream.integrity {
+        integrity.validate(upstream).map_err(ConfigError)?;
     }
     upstream.executable = upstream
         .executable

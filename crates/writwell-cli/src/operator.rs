@@ -25,6 +25,10 @@ const HELP: &str = "Writwell local operator commands
   writwell operator --config <path> registry snapshot preview <trusted-config>
   writwell operator --config <path> registry snapshot create <trusted-config> <revision>
   writwell operator --config <path> registry snapshot activate|rollback|bind <digest> <revision>
+  writwell operator --config <path> contexts list
+  writwell operator --config <path> contexts create-session <id> <snapshot> <budget> <expires-unix> <revision> <credential-file>
+  writwell operator --config <path> contexts open-login <principal> <expires-unix> <revision> <credential-file>
+  writwell operator --config <path> contexts apply <revision> <change.json> --confirm
   writwell operator --config <path> init|rotate|status
   writwell operator --config <path> sessions inspect|terminate
   writwell operator --config <path> workflows inspect
@@ -125,6 +129,9 @@ pub(crate) fn operator(args: Vec<OsString>) -> io::Result<ExitCode> {
             1,
         );
     }
+    if let ["contexts", command @ ..] = text.as_slice() {
+        return report(runtime.block_on(contexts(&config, credential, command)), 1);
+    }
     let result = match parse(&text) {
         Ok(Invocation::Command(command)) => {
             runtime.block_on(operator_call(&config, credential, command))
@@ -133,6 +140,66 @@ pub(crate) fn operator(args: Vec<OsString>) -> io::Result<ExitCode> {
         Err(error) => return report(Err(error), 2),
     };
     report(result, 1)
+}
+
+async fn contexts(
+    config: &Config,
+    credential: Option<&Path>,
+    args: &[&str],
+) -> Result<serde_json::Value, String> {
+    let invalid = || "invalid context command; see operator --help".to_owned();
+    let revision = |value: &str| value.parse::<u64>().map_err(|_| invalid());
+    let time = |value: &str| revision(value).map(writwell_core::Timestamp);
+    let command = match args {
+        ["list"] => OperatorCommand::ContextView,
+        ["apply", expected, path, "--confirm"] => {
+            let bytes = crate::artifacts::read(Path::new(path), 16_384)?;
+            let change = serde_json::from_value(
+                writwell_runtime::strict_operator_json(&bytes).map_err(|_| invalid())?,
+            )
+            .map_err(|_| invalid())?;
+            OperatorCommand::ContextChange {
+                revision: revision(expected)?,
+                change: Box::new(change),
+            }
+        }
+        [
+            "create-session",
+            id,
+            snapshot,
+            budget,
+            expires,
+            expected,
+            output,
+        ] => {
+            return writwell_runtime::provision_context_credential(
+                config,
+                credential,
+                Path::new(output),
+                revision(expected)?,
+                writwell_runtime::ContextEnrollment {
+                    id: id.parse().map_err(|_| invalid())?,
+                    snapshot: snapshot.parse().map_err(|_| invalid())?,
+                    budget: budget.parse().map_err(|_| invalid())?,
+                    expires_at: time(expires)?,
+                },
+            )
+            .await;
+        }
+        ["open-login", id, expires, expected, output] => {
+            return writwell_runtime::provision_scoped_login(
+                config,
+                credential,
+                Path::new(output),
+                revision(expected)?,
+                id.parse().map_err(|_| invalid())?,
+                time(expires)?,
+            )
+            .await;
+        }
+        _ => return Err(invalid()),
+    };
+    operator_call(config, credential, command).await
 }
 
 enum Invocation {

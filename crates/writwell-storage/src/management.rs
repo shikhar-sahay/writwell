@@ -72,7 +72,7 @@ pub(crate) fn load(connection: &Connection) -> Result<Option<Registry>, StorageE
     .transpose()
 }
 
-fn policy_source(
+pub(crate) fn policy_source(
     connection: &Connection,
     registry: &Registry,
     digest: Digest,
@@ -94,7 +94,7 @@ fn policy_source(
     Ok(source)
 }
 
-fn validate_snapshot_inventory(
+pub(crate) fn validate_snapshot_inventory(
     connection: &Connection,
     registry: &Registry,
     snapshot: &Snapshot,

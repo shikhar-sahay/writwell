@@ -128,6 +128,9 @@ pub enum Event {
         state: PolicyState,
     },
     Authorization(Box<Authorization>),
+    ContextV1 {
+        change: Box<crate::contexts::Transition>,
+    },
     ManagementV1 {
         revision: u64,
         change: Box<crate::management::Change>,

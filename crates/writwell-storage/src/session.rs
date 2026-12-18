@@ -24,6 +24,7 @@ pub struct Authority {
     pub(crate) context: Context,
     pub(crate) journal: Journal,
     pub(crate) registry: Option<writwell_evidence::management::Registry>,
+    pub(crate) contexts: Option<writwell_evidence::contexts::State>,
 }
 
 #[derive(Serialize)]
@@ -63,13 +64,28 @@ impl Authority {
     }
 
     pub fn initialize_managed(
-        mut db: Database,
+        db: Database,
         context: Context,
         at: Timestamp,
         capture: Capture,
         workflow: Option<&WorkflowId>,
         profile: Option<&writwell_evidence::management::Snapshot>,
     ) -> Result<Self, StorageError> {
+        Self::initialize_owner(db, context, at, capture, workflow, profile, None)
+    }
+
+    pub fn initialize_owner(
+        mut db: Database,
+        context: Context,
+        at: Timestamp,
+        capture: Capture,
+        workflow: Option<&WorkflowId>,
+        profile: Option<&writwell_evidence::management::Snapshot>,
+        context_budget: Option<u32>,
+    ) -> Result<Self, StorageError> {
+        if context_budget.is_some() && (workflow.is_some() || profile.is_none()) {
+            return Err(StorageError::Incompatible);
+        }
         let journal = Journal::initialize(&db.path, &context, capture, false)?;
         let start = SessionSnapshot::initial(&context.contract, context.session.clone(), at)
             .map_err(|_| StorageError::Limits)?;
@@ -96,6 +112,9 @@ impl Authority {
         if let Some(profile) = profile {
             crate::management::initialize(&transaction, &journal, profile, at)?;
         }
+        if let Some(budget) = context_budget {
+            crate::contexts::initialize(&transaction, &journal, budget, at)?;
+        }
         transaction.commit()?;
         Self::open_managed(db, context, workflow, profile)
     }
@@ -118,6 +137,7 @@ impl Authority {
         })?;
         db.upgrade_workflow(|_| Ok(()))?;
         db.upgrade_management(|_| Ok(()))?;
+        db.upgrade_contexts(|_| Ok(()))?;
         Self::open(db, context)
     }
 
@@ -148,11 +168,13 @@ impl Authority {
         if registry.as_ref().map(|state| &state.profile) != profile {
             return Err(StorageError::Incompatible);
         }
+        let contexts = crate::contexts::load(&db.conn)?;
         Ok(Self {
             db,
             context,
             journal,
             registry,
+            contexts,
         })
     }
 

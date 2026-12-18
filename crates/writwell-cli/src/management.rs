@@ -64,6 +64,7 @@ pub(crate) async fn run(
             let selected = record.digest().map_err(|error| error.to_string())?;
             let expected = revision(expected)?;
             if *action == "admit" {
+                candidate.verify_server_identity(&id)?;
                 return call(OperatorCommand::ManagementMutation {
                     revision: expected,
                     change: Box::new(Change::AdmitServer { record }),
