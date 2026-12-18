@@ -72,9 +72,12 @@ bundles and checkpoints private and retain the checkpoint through a separate
 trusted channel.
 
 Offline context replay requires opted-in authorization metadata and a matching
-policy per analyzed baseline. Independent comparison holds observed state
-fixed. Sequential comparison stops with an explicit unsupported continuation
-at a divergence. The finite checker exercises two synthetic sessions against
+policy for each session. Supply a single original policy or an explicit
+contract set containing two to eight YAML source strings whose compiled
+digests match the signed session policies. Independent comparison holds
+observed state fixed. Sequential comparison carries hypothetical reservations
+and confidentiality in signed order without transferring incompatible grants
+or inventing execution outcomes. The finite checker exercises two synthetic sessions against
 the production reducer at fixed time using supplied trusted verdicts.
 `verify context-check` and `verify context-reproduce` return stable JSON.
 A model with relaxed grant matching exists solely to demonstrate a bounded

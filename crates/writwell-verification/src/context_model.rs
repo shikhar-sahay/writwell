@@ -544,6 +544,57 @@ mod tests {
     }
 
     #[test]
+    fn revoking_the_issuer_blocks_a_reserved_grant_without_refunding() {
+        let (registry, mut state) = fixture(2).unwrap();
+        for step in [
+            Step::ChallengeA,
+            Step::ReviewA,
+            Step::ReserveA,
+            Step::RevokeReviewer,
+        ] {
+            assert_eq!(
+                transition(&registry, &mut state, step, GrantScope::RequestContext),
+                None
+            );
+        }
+        let id = "reserve-a".parse().unwrap();
+        assert!(matches!(
+            state.requests[&id].phase,
+            writwell_evidence::contexts::Phase::Reserved { .. }
+        ));
+        assert!(
+            state
+                .apply(
+                    &Transition::Execution {
+                        id: id.clone(),
+                        outcome: Execution::Attempted,
+                    },
+                    &registry,
+                    NOW
+                )
+                .is_err()
+        );
+        state
+            .apply(
+                &Transition::Execution {
+                    id: id.clone(),
+                    outcome: Execution::StoppedBeforeSend,
+                },
+                &registry,
+                NOW,
+            )
+            .unwrap();
+        assert_eq!(state.used, 1);
+        assert_eq!(state.sessions.values().map(|row| row.used).sum::<u32>(), 1);
+        assert!(matches!(
+            state.requests[&id].phase,
+            writwell_evidence::contexts::Phase::Finished {
+                outcome: Execution::StoppedBeforeSend,
+            }
+        ));
+    }
+
+    #[test]
     fn bounds_and_tampered_counterexamples_fail_closed() {
         let mut input = scenario(GrantScope::RequestContext);
         input.max_states = 1;

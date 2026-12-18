@@ -304,6 +304,33 @@ pub fn analyze(
     contract: &CompiledContract,
     mode: Mode,
 ) -> Result<Report, writwell_evidence::Error> {
+    analyze_with_policies(bundle, trusted, anchor, contract, &[], mode)
+}
+
+/// Recompute each signed context against the supplied policy with the same digest.
+pub fn analyze_context_baseline(
+    bundle: &Bundle,
+    trusted: &TrustedKey,
+    anchor: Option<&Checkpoint>,
+    policies: &[CompiledContract],
+) -> Result<Report, writwell_evidence::Error> {
+    let [first, rest @ ..] = policies else {
+        return Err(writwell_evidence::Error::Limit);
+    };
+    if policies.len() > writwell_evidence::contexts::MAX_SESSIONS {
+        return Err(writwell_evidence::Error::Limit);
+    }
+    analyze_with_policies(bundle, trusted, anchor, first, rest, Mode::Baseline)
+}
+
+fn analyze_with_policies(
+    bundle: &Bundle,
+    trusted: &TrustedKey,
+    anchor: Option<&Checkpoint>,
+    contract: &CompiledContract,
+    other_policies: &[CompiledContract],
+    mode: Mode,
+) -> Result<Report, writwell_evidence::Error> {
     let verification = verify(bundle, trusted, anchor)?;
     let incompatible = verification.management.as_ref().is_some_and(|context| {
         context.bound.is_some()
@@ -354,7 +381,11 @@ pub fn analyze(
         .iter()
         .any(|receipt| matches!(receipt.event, Event::ContextV1 { .. }))
     {
-        return crate::context_replay::analyze(report, bundle, trusted, contract);
+        return crate::context_replay::analyze(report, bundle, trusted, contract, other_policies);
+    }
+    if !other_policies.is_empty() {
+        report.finding = Some(Finding::UnsupportedSemantics);
+        return Ok(report);
     }
     if incompatible {
         report.finding = Some(Finding::IncompatibleSnapshot);

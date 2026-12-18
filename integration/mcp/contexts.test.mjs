@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { initialize, operator, raw, request, waitFor } from "./harness.mjs";
-import { checked, enroll } from "./management.mjs";
+import { checked, enroll, manage } from "./management.mjs";
 import { contextFixture } from "./contexts.mjs";
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+  }
+  return value;
+}
+
+const commitment = (domain,value) => createHash("sha256")
+  .update(domain).update(Buffer.from([0])).update(JSON.stringify(canonical(value))).digest("hex");
 
 test("one gateway isolates three contexts, scoped grants and shared budget", { timeout: 210_000 }, async t => {
   const {fixture,allCounts,wrappers} = contextFixture(t);
@@ -13,7 +25,7 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   let peer=raw(t,fixture);
   peer.send(request("ready","tools/list"));
   assert.ok((await peer.next()).result.tools.length>=4);
-  const {digest:snapshot}=enroll(fixture);
+  const {digest:snapshot,revision:initialRegistryRevision}=enroll(fixture);
   let revision=0;
   const expires=Math.floor(Date.now()/1000)+180;
   const credential=name=>local(name+".credential");
@@ -132,12 +144,22 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   const baseline=checked(fixture,["replay","baseline",...analysis,"--contract",local("contract.yaml")]);
   assert.equal(baseline.status,"matched");
   assert.equal(baseline.contexts.final_owner_usage,4);
-  const alternative=readFileSync(local("contract.yaml"),"utf8").replace("denials:\n",
+  const original=readFileSync(local("contract.yaml"),"utf8");
+  const alternative=original.replace("revision: 1","revision: 2").replace("denials:\n",
     "denials:\n  - {server: mirror, tool: write_file, action: write, resource: mirrored.txt}\n");
   writeFileSync(local("counterfactual.yaml"),alternative);
   const counterfactual=checked(fixture,["replay","compare",...analysis,"--contract",local("counterfactual.yaml")]);
   assert.equal(counterfactual.status,"compared");
   assert.ok(counterfactual.first_divergence);
+  const sequential=checked(fixture,["replay","compare",...analysis,"--contract",local("counterfactual.yaml"),"--mode","sequential"]);
+  assert.equal(sequential.status,"compared");
+  assert.equal(sequential.first_divergence,counterfactual.first_divergence);
+  assert.equal(sequential.contexts.evaluations.length,baseline.contexts.evaluations.length);
+  assert.equal(sequential.contexts.final_owner_usage,4);
+  assert.equal(sequential.contexts.hypothetical_final_owner_usage,3);
+  assert.ok(sequential.contexts.evaluations.some(row=>row.prior_hypothetical_owner_usage!==row.prior_owner_usage));
+  assert.deepEqual(sequential.contexts.evaluations.map(row=>row.recorded_execution),
+    baseline.contexts.evaluations.map(row=>row.recorded_execution));
   const exported=readFileSync(local("bundle.json"),"utf8");
   for (const id of ["session-a","session-b","session-c","auditor","reviewer"]) {
     assert.ok(!exported.includes(readFileSync(credential(id)).subarray(-32).toString("hex")));
@@ -147,6 +169,15 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   damaged.receipts.find(row=>row.event.kind==="context_v1").event.change.budget=5;
   writeFileSync(local("tampered.json"),JSON.stringify(damaged));
   checked(fixture,["evidence","verify","--bundle",local("tampered.json"),"--trusted-key",local("key.json"),"--json"],3);
+  const prefix=JSON.parse(exported);
+  prefix.receipts.pop();
+  const last=prefix.receipts.at(-1);
+  prefix.manifest.head={sequence:last.body.sequence,commitment:commitment("writwell.evidence.link.v1",last)};
+  prefix.manifest_commitment=commitment("writwell.evidence.manifest.v1",prefix.manifest);
+  writeFileSync(local("prefix.json"),JSON.stringify(prefix));
+  const incomplete=checked(fixture,["evidence","verify","--bundle",local("prefix.json"),"--trusted-key",local("key.json"),
+    "--checkpoint",local("checkpoint.json"),"--json"],4);
+  assert.equal(incomplete.coverage,"valid_prefix_incomplete_checkpoint");
   const scenario = local("context-scenario.json");
   const counterexample = local("context-counterexample.json");
   const model = {version:1, grant_scope:"request_context", owner_budget:2,
@@ -162,6 +193,53 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   const limited = checked(fixture,["verify","context-check","--scenario",scenario,"--json"],4);
   assert.equal(limited.status,"inconclusive_resource_limit");
   assert.deepEqual(allCounts(),[1,2,1]);
+
+  // A later context can select a distinct compatible policy without changing
+  // the history or its original three contexts.
+  peer=raw(t,fixture);
+  peer.send(request("mixed-ready","server/discover"));
+  assert.ok((await peer.next()).result);
+  const crossTransfer=await call("cross-context-transfer","export_note",{path:"export.txt",value:"blocked shared clearance"},"session-c");
+  assert.equal(crossTransfer.error.code,-32030);
+  assert.equal(fixture.exists("export.txt"),false);
+  const ownerView=control(["list"]);
+  assert.equal(ownerView.sessions.find(row=>row.id==="session-c").confidentiality,"public");
+  assert.equal(ownerView.owner.confidentiality,"confidential");
+  assert.equal(ownerView.recent_decisions[0].session,"session-c");
+  assert.equal(ownerView.recent_decisions[0].reason,"insufficient_clearance");
+  let registryRevision=initialRegistryRevision;
+  const alternativeSettings=local("counterfactual.json");
+  writeFileSync(alternativeSettings,JSON.stringify({...fixture.config,contract:"counterfactual.yaml"}));
+  manage(fixture,["policy","add",local("counterfactual.yaml"),registryRevision++]);
+  const policyState=manage(fixture,["inspect"]).registry.policies;
+  const secondPolicy=Object.keys(policyState).find(digest=>policyState[digest].record.version===2);
+  assert.ok(secondPolicy);
+  manage(fixture,["policy","validate",secondPolicy,registryRevision++]);
+  const proposal=manage(fixture,["snapshot","preview",alternativeSettings]);
+  assert.equal(proposal.compatible,true);
+  manage(fixture,["snapshot","create",alternativeSettings,registryRevision++]);
+  manage(fixture,["snapshot","activate",proposal.proposed,registryRevision++]);
+  const context="session-counterfactual";
+  assert.equal(control(["create-session",context,proposal.proposed,4,expires,revision,credential(context)]).revision,++revision);
+  amend({action:"set_session",id:context,status:"active"});
+  assert.equal((await call("different-policy","mirror_note",{path:"mirrored.txt",value:"blocked"},context)).error.code,-32030);
+  peer.child.stdin.end();
+  assert.deepEqual(await peer.exited,[0,null]);
+  checked(fixture,["evidence","export","--config",fixture.configPath,"--out",local("mixed-bundle.json")]);
+  checked(fixture,["evidence","checkpoint","--config",fixture.configPath,"--out",local("mixed-checkpoint.json")]);
+  const mixedFlags=["--bundle",local("mixed-bundle.json"),"--trusted-key",local("key.json"),"--checkpoint",local("mixed-checkpoint.json"),"--json"];
+  const set=local("contract-set.json");
+  writeFileSync(set,JSON.stringify([original,alternative]));
+  const missing=checked(fixture,["replay","baseline",...mixedFlags,"--contract",local("contract.yaml")],4);
+  assert.equal(missing.finding,"original_contract_mismatch");
+  const mixed=checked(fixture,["replay","baseline",...mixedFlags,"--contract-set",set]);
+  assert.equal(mixed.status,"matched");
+  assert.equal(mixed.contexts.evaluated_policies.length,2);
+  assert.equal(mixed.contexts.evaluations.at(-1).evaluated_policy,secondPolicy);
+  assert.equal(mixed.contexts.evaluations.length,baseline.contexts.evaluations.length+2);
+  assert.deepEqual(allCounts(),[1,2,1]);
+  t.diagnostic(JSON.stringify({mixed_policies:2,mixed_evaluations:mixed.contexts.evaluations.length,
+    observed_usage:sequential.contexts.final_owner_usage,hypothetical_usage:sequential.contexts.hypothetical_final_owner_usage}));
   t.diagnostic(JSON.stringify({contexts:3,workflows:3,shared:durable.owner.used,anchored:verified.receipt_count,upstreams:allCounts(),baseline:baseline.contexts.evaluations.length,divergence:counterfactual.first_divergence,model:{states:safe.reached_states,transitions:safe.attempted_transitions,counterexample:unsafe.counterexample.steps,status:limited.status}}));
 });
 

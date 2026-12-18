@@ -75,7 +75,7 @@ test("measure equivalent durable dispatch and scoped authorization stages", {tim
         amend({action:"set_workflow",id:flow,status:"active"});
       }
       amend({action:"set_principal",id:"reviewer",role:"security_operator",sessions:["session-a","session-b"]});
-      control(["open-login","reviewer",expires,revision++,"reviewer"]);
+      control(["open-login","reviewer",expires,revision++,local("reviewer")]);
     } else {
       lifecycle(fixture,"create",0);
       lifecycle(fixture,"activate",1);
@@ -109,7 +109,7 @@ test("measure equivalent durable dispatch and scoped authorization stages", {tim
     if (scoped) {
       for (let i=0;i<total;i++) {
         const name="login-"+i;
-        const {login}=control(["open-login","reviewer",expires,revision++,name]);
+        const {login}=control(["open-login","reviewer",expires,revision++,local(name)]);
         await measure("signed_login_revocation",i,()=>amend({action:"revoke_login",id:login}));
       }
     }

@@ -28,5 +28,8 @@ Managed evidence reports the immutable bound snapshot, historical administrative
 
 M9 replay reports recorded and hypothetical decisions with each session,
 workflow and pinned snapshot. Independent comparison uses the signed
-pre-state. After a material divergence, sequential comparison reports an
-unsupported continuation. See the [context authority specification](multi-context-authority.md).
+pre-state. Sequential comparison carries tentative reservations and
+confidentiality forward in signed order. Actual execution outcomes remain
+historical. Missing policy bodies or metadata yield an inconclusive result.
+For a baseline spanning multiple policies, use the contract-set option with
+a bounded JSON array of the original YAML source strings. See the [context authority specification](multi-context-authority.md).

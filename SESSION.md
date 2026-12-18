@@ -27,6 +27,12 @@ Local checkpoints `f050253`, `75a46bc` and `2298b29` contain the authority desig
 | Evidence, replay and model | Anchored replay and restrictive/permissive model demonstrated. Verify privacy, historical bytes, checkpoint coverage and missing metadata cases on the delivery commit. |
 | Delivery | No M9 hosted results or engineering artifacts recovered. Finish regression and browser tests, run optimized benchmark and repeats, then push for private Windows and Ubuntu acceptance. |
 
+### Continuation verification
+
+The local real Windows MCP and browser exercises passed. The original three-session demonstration verified 56 anchored receipts with ten matching baseline decisions. A later integration phase verified twelve evaluations across two exact signed policy digests, detected shared clearance in a fresh session, rejected a truncated signed prefix against its trusted checkpoint, and carried hypothetical owner usage of three alongside the observed four. Process loss after a real writer effect preserved the charge and recovered unknown. Explicitly terminated context state survived restart. The authenticated M8 Windows package populated the v4 migration fixture. M9 kept four request records, four consumed units, all 36 signed receipts, the signing identity and the registry byte-for-byte where applicable.
+
+The first M9 implementation at 2d93662 passed hosted Ubuntu MCP and Chromium, Windows Rust and Chromium, documentation, frontend, dependency and tooling checks as of the recovery poll. The [first run](https://github.com/shikhar-sahay/writwell/actions/runs/50373924087) detected a Linux-only Clippy warning in path validation. The following implementation separates local volume validation per platform and reruns the complete hosted matrix. The benchmark's first attempt failed on a relative output path for a private credential. The harness now selects an explicit bounded fixture path.
+
 [Authority and threat model](docs/specifications/multi-context-authority.md)
 
 ## WW-M8-01 acceptance matrix
