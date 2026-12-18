@@ -82,6 +82,8 @@ pub struct Report {
     pub workflow: Option<WorkflowReplay>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub management: Option<ManagementReplay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contexts: Option<crate::context_replay::Analysis>,
 
     pub assumptions: &'static str,
 }
@@ -329,6 +331,7 @@ pub fn analyze(
         finding_sequence: None,
         comparisons: Vec::new(),
         workflow: None,
+        contexts: None,
         management: verification.management.map(|context| ManagementReplay {
             bound: context.bound,
             final_default: context.default,
@@ -345,6 +348,13 @@ pub fn analyze(
     if verification.coverage == Coverage::ValidPrefixIncompleteCheckpoint {
         report.finding = Some(Finding::InsufficientCheckpointCoverage);
         return Ok(report);
+    }
+    if bundle
+        .receipts
+        .iter()
+        .any(|receipt| matches!(receipt.event, Event::ContextV1 { .. }))
+    {
+        return crate::context_replay::analyze(report, bundle, trusted, contract);
     }
     if incompatible {
         report.finding = Some(Finding::IncompatibleSnapshot);
@@ -551,6 +561,7 @@ pub fn analyze(
                     administrative_expiry = change.invalidates_approvals();
                     trace.presigned_approval_event.is_none()
                 }
+                Event::ContextV1 { .. } => false,
                 Event::ManagementDeniedV1 { .. } => {
                     report.management.as_mut().is_some_and(|context| {
                         context.fixed_administrative_denials.push(sequence);

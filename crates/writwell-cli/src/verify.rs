@@ -1,6 +1,7 @@
 use crate::artifacts::{self, Flags};
 use std::{ffi::OsString, io, process::ExitCode, str::FromStr};
 use writwell_verification::{
+    context_model,
     model::{Bounds, MAX_COUNTEREXAMPLE_BYTES, MAX_SCENARIO_BYTES, Model},
     search::{Status, check, reproduce},
 };
@@ -10,6 +11,8 @@ const HELP: &str = "Writwell bounded authorization verification
   writwell verify scenario --scenario <path> [--json]
   writwell verify check --scenario <path> [--max-depth n] [--max-states n] [--max-transitions n] [--out <counterexample>] [--json]
   writwell verify reproduce --counterexample <path> [--json]
+  writwell verify context-check --scenario <path> [--out <counterexample>] [--json]
+  writwell verify context-reproduce --counterexample <path> [--json]
 
 All searches use a finite declarative scenario and never dispatch tools.";
 
@@ -32,6 +35,8 @@ pub(crate) fn run(arguments: Vec<OsString>) -> io::Result<ExitCode> {
             "--max-transitions",
             "--out",
         ],
+        Some("context-check") => &["--scenario", "--out"],
+        Some("context-reproduce") => &["--counterexample"],
         Some("reproduce") => &["--counterexample"],
         _ => return artifacts::failure(json, 2, "usage_error", HELP),
     };
@@ -39,6 +44,9 @@ pub(crate) fn run(arguments: Vec<OsString>) -> io::Result<ExitCode> {
         Ok(flags) => flags,
         Err(error) => return artifacts::failure(json, 2, "usage_error", &error),
     };
+    if command == "context-check" || command == "context-reproduce" {
+        return contexts(command == "context-reproduce", &flags, json);
+    }
     if command == "reproduce" {
         let result = flags
             .path("--counterexample")
@@ -126,4 +134,43 @@ fn bound<T: FromStr>(flags: &Flags<'_>, name: &str, default: T) -> Result<T, Str
             .and_then(|value| value.parse().ok())
             .ok_or_else(|| format!("invalid {name}")),
     }
+}
+
+fn contexts(reproduce: bool, flags: &Flags<'_>, json: bool) -> io::Result<ExitCode> {
+    let input = |flag| {
+        flags
+            .path(flag)
+            .and_then(|path| artifacts::read(path, context_model::MAX_SCENARIO_BYTES))
+    };
+    if reproduce {
+        return match input("--counterexample").and_then(|bytes| context_model::reproduce(&bytes)) {
+            Ok(counterexample) => {
+                artifacts::print(&counterexample)?;
+                Ok(ExitCode::SUCCESS)
+            }
+            Err(error) => artifacts::failure(json, 3, "invalid_context_counterexample", &error),
+        };
+    }
+    let report = match input("--scenario").and_then(|bytes| context_model::check(&bytes)) {
+        Ok(report) => report,
+        Err(error) => return artifacts::failure(json, 3, "invalid_context_scenario", &error),
+    };
+    if let (Some(path), Some(example)) = (flags.optional_path("--out"), &report.counterexample)
+        && let Err(error) = artifacts::write(path, example)
+    {
+        return artifacts::failure(json, 3, "counterexample_write_failed", &error);
+    }
+    if json {
+        artifacts::print(&report)?;
+    } else {
+        println!(
+            "{:?}, {} reached states and {} action attempts",
+            report.status, report.reached_states, report.attempted_transitions
+        );
+    }
+    Ok(match report.status {
+        Status::CounterexampleFound => ExitCode::from(5),
+        Status::InconclusiveResourceLimit => ExitCode::from(4),
+        _ => ExitCode::SUCCESS,
+    })
 }
