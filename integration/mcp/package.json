@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@10.12.4",
   "scripts": {
-    "test": "node --test --test-concurrency=1 demo.test.mjs workflow.test.mjs workflow-crash.test.mjs management.test.mjs",
+    "test": "node --test --test-concurrency=1 demo.test.mjs workflow.test.mjs workflow-crash.test.mjs management.test.mjs contexts.test.mjs",
     "test:browser": "playwright test --config playwright.config.mjs"
   },
   "dependencies": {

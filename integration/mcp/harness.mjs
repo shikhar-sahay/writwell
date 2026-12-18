@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -54,7 +55,7 @@ function setup(t, edits = {}) {
   const cleanup = [];
   t.after(async () => {
     try { for (const close of cleanup.reverse()) await close(); }
-    finally { rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }); }
+    finally { await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); }
   });
   const config = JSON.parse(readFileSync(template, "utf8"));
   // The independent SDK's cold catalog RPC shares the request deadline.
@@ -168,10 +169,12 @@ function raw(_t, fixture, checkpoint) {
   let stderr = "";
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   const exited = once(child, "exit");
+  const closed = once(child, "close");
   fixture.cleanup.push(async () => {
     child.stdin.end();
     if (!(await Promise.race([exited.then(() => true), delay(2_500, false, { ref: false })]))) child.kill();
     await exited;
+    await closed;
   });
   const frames = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   return {

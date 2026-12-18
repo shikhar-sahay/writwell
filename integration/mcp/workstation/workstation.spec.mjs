@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,16 +10,17 @@ import { binary, connect, contract, initialize, operator, raw, request, setup, t
 
 import { lifecycle, readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
 
-import { manage, managedFixture } from "../management.mjs";
+import { contextFixture } from "../contexts.mjs";
+import { enroll, manage, managedFixture } from "../management.mjs";
 
 const packaged = process.env.WRITWELL_PACKAGED_ACCEPTANCE === "1";
 const assets = fileURLToPath(new URL("../../../frontend/dist", import.meta.url));
 if (packaged) assert.ok(process.env.WRITWELL_BINARY, "packaged acceptance requires an extracted binary");
 
-async function workstation(fixture) {
+async function workstation(fixture, credential) {
   initialize(fixture);
   const child = spawn(binary, ["workstation", "serve", "--config", fixture.configPath,
-    ...(packaged ? [] : ["--assets", assets]), "--port", "0"], { cwd: fixture.root, stdio: ["ignore","pipe","pipe"] });
+    ...(packaged ? [] : ["--assets", assets]), ...(credential ? ["--scoped-credential", credential] : []), "--port", "0"], { cwd: fixture.root, stdio: ["ignore","pipe","pipe"] });
   let stdout = "";
   let stderr = "";
   child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
@@ -563,5 +564,119 @@ test("authenticated management workstation uses the committed registry and signe
     expect(allCounts()).toEqual([0,1,0]);
   } finally {
     for(const dispose of cleanup.reverse()) await dispose();
+  }
+});
+
+test("scoped browser approval is real, revision-bound and revoked with its login", async ({ browser, page, context }) => {
+  const cleanup = [];
+  const { fixture, allCounts } = contextFixture({ after: action => cleanup.push(action) });
+  try {
+    const peer = raw(null, fixture);
+    peer.send(request("start", "server/discover"));
+    expect((await peer.next()).result).toBeTruthy();
+    const { digest } = enroll(fixture);
+    const local = name => join(fixture.root, name);
+    let revision = 0;
+    const expiry = Math.floor(Date.now() / 1000) + 220;
+    function control(args) {
+      const result = operator(fixture, ["contexts", ...args.map(String)]);
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    }
+    function amend(change) {
+      const file = local("browser-change.json");
+      writeFileSync(file, JSON.stringify(change));
+      expect(control(["apply", revision, file, "--confirm"]).revision).toBe(++revision);
+    }
+    for (const id of ["browser-visible", "browser-hidden"]) {
+      expect(control(["create-session", id, digest, 4, expiry, revision, local(id)]).revision).toBe(++revision);
+      amend({ action:"set_session", id, status:"active" });
+    }
+    amend({ action:"set_principal", id:"browser-reviewer", role:"security_operator", sessions:["browser-visible"] });
+    const credential = local("browser-login");
+    const login = control(["open-login", "browser-reviewer", expiry, revision++, credential]).login;
+    amend({ action:"set_principal", id:"browser-auditor", role:"auditor", sessions:["browser-hidden"] });
+    const auditCredential=local("browser-audit-login");
+    control(["open-login","browser-auditor",expiry,revision++,auditCredential]);
+    const ownerWeb=await workstation(fixture);
+    const auditWeb=await workstation(fixture,auditCredential);
+    for (const [web, visible, hidden, owner] of [
+      [ownerWeb, "browser-visible", null, true],
+      [auditWeb, "browser-hidden", "browser-visible", false],
+    ]) {
+      const isolated=await browser.newContext();
+      try {
+        const operatorPage=await isolated.newPage();
+        await operatorPage.goto(web.origin+"/contexts");
+        await operatorPage.getByLabel("Workstation code").fill(web.code);
+        await operatorPage.getByRole("button",{name:"Connect workstation"}).click();
+        await expect(operatorPage.locator("summary").filter({hasText:visible})).toBeVisible();
+        if (hidden) await expect(operatorPage.getByText(hidden,{exact:true})).toHaveCount(0);
+        await expect(operatorPage.getByRole("button",{name:"Assign authority"})).toHaveCount(owner?1:0);
+        const endpoint=web.origin+"/api/v1/contexts";
+        const output=await (await isolated.request.get(endpoint)).json();
+        expect(output.evidence_head===null).toBe(!owner);
+        if(owner) expect(output.sessions).toHaveLength(2);
+        else {
+          expect(output.sessions.map(row=>row.id)).toEqual(["browser-hidden"]);
+          const auth=await (await isolated.request.get(web.origin+"/api/v1/auth")).json();
+          expect((await isolated.request.post(endpoint,{
+            headers:{Origin:web.origin,"X-Writwell-CSRF":auth.csrf},
+            data:{revision,change:{action:"set_session",id:"browser-hidden",status:"revoked"},confirmation:"SESSION browser-hidden"},
+          })).status()).toBe(409);
+        }
+        await operatorPage.getByRole("button",{name:"Sign out"}).click();
+        await expect(operatorPage.getByRole("heading",{name:"Connect as operator"})).toBeVisible();
+      } finally { await isolated.close(); }
+    }
+    const web = await workstation(fixture, credential);
+    const endpoint = web.origin + "/api/v1/contexts";
+    await page.goto(web.origin + "/contexts");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button", { name:"Connect workstation" }).click();
+    await expect(page.getByRole("heading", { name:"Authorization contexts" })).toBeVisible();
+    await expect(page.locator("summary").filter({hasText:/browser-visible.*active/i})).toBeVisible();
+    await expect(page.getByText("browser-hidden")).toHaveCount(0);
+    await expect(page.getByText("No approvals or executions are visible.")).toBeVisible();
+    const auth = await (await context.request.get(web.origin + "/api/v1/auth")).json();
+    const headers = { Origin:web.origin, "X-Writwell-CSRF":auth.csrf };
+    expect((await context.request.get(web.origin + "/api/v1/management")).status()).toBe(403);
+    const invoke = async id => {
+      const message = request(id,"tools/call",{name:"write_note",arguments:{path:"approval.txt",value:"synthetic browser M9"}});
+      message.params._meta["io.writwell/contextCredential"] = readFileSync(local("browser-visible")).toString("hex");
+      peer.send(message);
+      return peer.next();
+    };
+    const pending = (await invoke("pending")).error;
+    expect(pending.code).toBe(-32031);
+    const visible = await (await context.request.get(endpoint)).json();
+    const row = visible.requests.find(item => item.id === pending.data.challenge);
+    expect(row).toBeTruthy();
+    const change = {action:"review",id:row.id,commitment:row.commitment,approve:true};
+    const data = {revision:visible.revision,change,confirmation:"APPROVE "+row.id};
+    expect((await context.request.post(endpoint,{headers:{Origin:web.origin},data})).status()).toBe(403);
+    expect((await context.request.post(endpoint,{headers,data:{...data,role:"owner"}})).status()).toBe(400);
+    expect((await context.request.post(endpoint,{headers,data:{...data,revision:0}})).status()).toBe(409);
+    expect(allCounts()).toEqual([0,0,0]);
+    await page.reload();
+    await page.locator("summary").filter({hasText:/write_file.*browser-visible.*pending/i}).click();
+    await page.getByRole("button",{name:"Approve",exact:true}).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button",{name:"Confirm decision"})).toBeDisabled();
+    await dialog.getByLabel("Confirmation phrase").fill(data.confirmation);
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    revision++;
+    expect(allCounts()).toEqual([0,0,0]);
+    expect((await invoke("resubmit")).result.structuredContent.written).toBe("approval.txt");
+    expect(allCounts()).toEqual([0,1,0]);
+    await fits(page, 412, 840);
+    amend({action:"revoke_login",id:login});
+    expect((await context.request.get(endpoint)).status()).toBe(401);
+    expect((await context.request.post(endpoint,{headers,data})).status()).toBe(401);
+    await page.reload();
+    await expect(page.getByRole("heading",{name:"Connect as operator"})).toBeVisible();
+  } finally {
+    for (const close of cleanup.reverse()) await close();
   }
 });
