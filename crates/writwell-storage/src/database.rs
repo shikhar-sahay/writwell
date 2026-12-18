@@ -509,6 +509,107 @@ mod tests {
     }
 
     #[test]
+    fn v4_migration_keeps_signed_managed_state_and_rolls_back_on_failure() {
+        use crate::{Authority, Capture, Context};
+        use std::sync::Arc;
+        use writwell_core::Timestamp;
+        use writwell_evidence::{
+            Bytes, canonical,
+            management::{Change, ServerRevision, Snapshot},
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("state").join("m8.sqlite");
+        let contract = writwell_contract::compile(include_bytes!(
+            "../../../contracts/examples/local-read.yaml"
+        ))
+        .unwrap();
+        let policy = contract.digest().to_string().parse().unwrap();
+        let context = Context {
+            contract: Arc::new(contract),
+            session: "m8-session".parse().unwrap(),
+            configuration: [8; 32],
+            approval_seconds: 30,
+            max_records: 64,
+        };
+        let server = ServerRevision {
+            server: "files".parse().unwrap(),
+            launch: Bytes([27; 32]),
+            pins: vec![writwell_evidence::management::Pin {
+                alias: "read".into(),
+                tool: "read_file".parse().unwrap(),
+                action: "read".parse().unwrap(),
+                resource_argument: "path".into(),
+                schema: Bytes([28; 32]),
+                flow: writwell_core::DataFlow::Local {
+                    classification: writwell_core::Classification::Public,
+                },
+            }],
+        };
+        let profile = Snapshot {
+            policy,
+            servers: [(server.server.clone(), server.digest().unwrap())].into(),
+            constraints: Bytes([29; 32]),
+        };
+        let workflow = "m8-workflow".parse().unwrap();
+        let mut owner = Authority::initialize_managed(
+            Database::initialize(&path).unwrap(),
+            context.clone(),
+            Timestamp(1),
+            Capture::AuthorizationMetadata,
+            Some(&workflow),
+            Some(&profile),
+        )
+        .unwrap();
+        owner
+            .manage(
+                0,
+                Change::AdmitServer { record: server },
+                None,
+                Timestamp(2),
+            )
+            .unwrap();
+        let key = owner.public_key();
+        let bundle = canonical(&owner.evidence_bundle().unwrap()).unwrap();
+        let checkpoint = owner.evidence_checkpoint(Timestamp(2)).unwrap();
+        let registry = owner.registry().unwrap().clone();
+        drop(owner);
+        let mut historical = Database::acquire(&path).unwrap();
+        historical.configure().unwrap();
+        historical
+            .conn
+            .execute_batch(
+                "DROP TABLE context_login_keys; DROP TABLE context_head;
+             DELETE FROM migrations WHERE version=5; PRAGMA user_version=4;",
+            )
+            .unwrap();
+        historical.verify_schema(MANAGEMENT_VERSION).unwrap();
+        assert!(matches!(
+            historical.upgrade_contexts(|_| Err(StorageError::State)),
+            Err(StorageError::State)
+        ));
+        historical.verify_schema(MANAGEMENT_VERSION).unwrap();
+        drop(historical);
+        let owner = Authority::open_managed(
+            Database::open(&path).unwrap(),
+            context,
+            Some(&workflow),
+            Some(&profile),
+        )
+        .unwrap();
+        assert_eq!(owner.public_key(), key);
+        assert_eq!(
+            canonical(&owner.evidence_bundle().unwrap()).unwrap(),
+            bundle
+        );
+        assert_eq!(owner.evidence_checkpoint(Timestamp(2)).unwrap(), checkpoint);
+        assert_eq!(owner.registry().unwrap(), &registry);
+        assert!(matches!(
+            owner.context_authority(),
+            Err(StorageError::Incompatible)
+        ));
+    }
+
+    #[test]
     fn historical_checkout_line_endings_do_not_change_schema_identity() {
         for windows in [false, true] {
             let temp = tempfile::tempdir().unwrap();

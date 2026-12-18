@@ -39,7 +39,14 @@ pub enum Lifecycle {
     Created,
     Active,
     Suspended,
+    Terminated,
     Revoked,
+}
+
+impl Lifecycle {
+    pub fn terminal(self) -> bool {
+        matches!(self, Self::Terminated | Self::Revoked)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -624,7 +631,7 @@ impl State {
                     || row.workflow.as_ref().is_some_and(|id| {
                         self.workflows
                             .get(id)
-                            .is_none_or(|old| old.status != Lifecycle::Revoked)
+                            .is_none_or(|old| !old.status.terminal())
                     })
                 {
                     return Err(Error::Context);
@@ -763,7 +770,7 @@ fn transitions(previous: Lifecycle, next: Lifecycle) -> bool {
             | (Lifecycle::Active, Lifecycle::Suspended)
             | (
                 Lifecycle::Created | Lifecycle::Active | Lifecycle::Suspended,
-                Lifecycle::Revoked
+                Lifecycle::Terminated | Lifecycle::Revoked
             )
     )
 }

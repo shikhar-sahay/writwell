@@ -1,6 +1,6 @@
 use crate::{
     Authority, Authorization, Input, Reservation, StorageError,
-    evidence::Journal,
+    evidence::{Journal, read_head},
     management::{policy_source, validate_snapshot_inventory},
     session::touch,
 };
@@ -11,8 +11,8 @@ use writwell_contract::{
 };
 use writwell_core::{DataFlow, Timestamp};
 use writwell_evidence::{
-    Bytes, Capture, Event, Execution, RequestEvidence, canonical,
-    contexts::{Actor, Change, Decision, Lifecycle, Phase, State, Transition, credential_digest},
+    Bytes, Capture, Event, Execution, MAX_RECEIPT_BYTES, Receipt, RequestEvidence, canonical,
+    contexts::{Actor, Change, Decision, Phase, State, Transition, credential_digest},
     decode, hash,
 };
 
@@ -114,7 +114,7 @@ impl Authority {
             return Err(StorageError::State);
         }
         let sessions: Vec<_> = state.sessions.iter().filter(|(id, _)| state.permits(actor, id, false, at)).map(|(id, row)| {
-            let status = if at >= row.expires_at && row.status != Lifecycle::Revoked { json!("expired") } else { json!(row.status) };
+            let status = if at >= row.expires_at && !row.status.terminal() { json!("expired") } else { json!(row.status) };
             json!({"id":id,"snapshot":row.snapshot,"policy":row.policy,"status":status,"revision":row.revision,
                 "budget":row.budget,"used":row.used,"confidentiality":row.confidentiality,"expires_at":row.expires_at,"workflow":row.workflow,"can_operate":state.permits(actor,id,true,at)})
         }).collect();
@@ -145,10 +145,46 @@ impl Authority {
             json!({"budget":state.budget,"used":state.used,
             "confidentiality":state.confidentiality})
         });
-        Ok(
-            json!({"actor":actor,"revision":state.revision,"owner":visible_owner,"sessions":sessions,
-            "workflows":workflows,"requests":requests,"principals":principals,"logins":logins}),
-        )
+        let head = if *actor == Actor::Owner {
+            Some(read_head(&self.db.conn)?)
+        } else {
+            None
+        };
+        let mut query = self
+            .db
+            .conn
+            .prepare("SELECT receipt FROM evidence_receipts ORDER BY sequence DESC LIMIT 24")?;
+        let mut receipts = query.query([])?;
+        let mut decisions = Vec::new();
+        while let Some(row) = receipts.next()? {
+            let bytes: Vec<u8> = row.get(0)?;
+            let receipt: Receipt = decode(&bytes, MAX_RECEIPT_BYTES, 150)?;
+            if let Event::ContextV1 { change } = receipt.event
+                && let Transition::Evaluation {
+                    binding,
+                    request,
+                    reason,
+                    decision,
+                    ..
+                } = *change
+                && state.permits(actor, &binding.session, false, at)
+            {
+                decisions.push(json!({
+                    "sequence": receipt.body.sequence,
+                    "session": binding.session,
+                    "workflow": binding.workflow,
+                    "server": request.server,
+                    "tool": request.tool,
+                    "decision": decision,
+                    "reason": reason,
+                }));
+            }
+        }
+        Ok(json!({
+            "actor":actor,"revision":state.revision,"owner":visible_owner,"sessions":sessions,
+            "workflows":workflows,"requests":requests,"principals":principals,"logins":logins,
+            "evidence_head":head,"recent_decisions":decisions,
+        }))
     }
 
     pub fn context_manage(
@@ -408,5 +444,147 @@ impl Authority {
             self.context_execution(id, Execution::RecoveredUnknown, at)?;
         }
         Ok(remaining.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Context, Database};
+    use std::sync::{Arc, Barrier, Mutex};
+    use writwell_evidence::management::Snapshot;
+
+    fn fixture() -> (tempfile::TempDir, Authority) {
+        let root = tempfile::tempdir().unwrap();
+        let contract = Arc::new(
+            compile(include_bytes!(
+                "../../../contracts/examples/local-read.yaml"
+            ))
+            .unwrap(),
+        );
+        let profile = Snapshot {
+            policy: contract.digest().to_string().parse().unwrap(),
+            servers: [("files".parse().unwrap(), Bytes([8; 32]))].into(),
+            constraints: Bytes([9; 32]),
+        };
+        let context = Context {
+            contract,
+            session: "owner-legacy-row".parse().unwrap(),
+            configuration: [2; 32],
+            approval_seconds: 30,
+            max_records: 64,
+        };
+        let owner = Authority::initialize_owner(
+            Database::initialize(&root.path().join("state").join("owner.sqlite")).unwrap(),
+            context,
+            Timestamp(1),
+            Capture::EvidenceOnly,
+            None,
+            Some(&profile),
+            Some(4),
+        )
+        .unwrap();
+        (root, owner)
+    }
+
+    fn role(id: &str, role: writwell_evidence::contexts::Role) -> Change {
+        Change::SetPrincipal {
+            id: id.parse().unwrap(),
+            role,
+            sessions: Default::default(),
+        }
+    }
+
+    #[test]
+    fn receipt_failure_rolls_back_principal_creation_and_scoped_login_key() {
+        use writwell_evidence::contexts::Role;
+        let (_root, mut owner) = fixture();
+        let fail = "CREATE TEMP TRIGGER fail_context_receipt BEFORE INSERT ON evidence_receipts
+                    BEGIN SELECT RAISE(ABORT, 'synthetic persistence failure'); END;";
+        owner.db.conn.execute_batch(fail).unwrap();
+        let before = owner.context_authority().unwrap().clone();
+        let head = read_head(&owner.db.conn).unwrap();
+        assert!(
+            owner
+                .context_manage(
+                    0,
+                    Actor::Owner,
+                    role("reviewer", Role::Auditor),
+                    Timestamp(2)
+                )
+                .is_err()
+        );
+        assert_eq!(owner.context_authority().unwrap(), &before);
+        assert_eq!(load(&owner.db.conn).unwrap(), Some(before));
+        assert_eq!(read_head(&owner.db.conn).unwrap(), head);
+        owner
+            .db
+            .conn
+            .execute_batch("DROP TRIGGER fail_context_receipt")
+            .unwrap();
+        owner
+            .context_manage(
+                0,
+                Actor::Owner,
+                role("reviewer", Role::Auditor),
+                Timestamp(2),
+            )
+            .unwrap();
+        owner.db.conn.execute_batch(fail).unwrap();
+        let before = owner.context_authority().unwrap().clone();
+        let head = read_head(&owner.db.conn).unwrap();
+        let login = Bytes([33; 32]);
+        assert!(
+            owner
+                .context_login(
+                    1,
+                    login,
+                    "reviewer".parse().unwrap(),
+                    Timestamp(42),
+                    [34; 32],
+                    Timestamp(2)
+                )
+                .is_err()
+        );
+        assert_eq!(owner.context_authority().unwrap(), &before);
+        assert_eq!(load(&owner.db.conn).unwrap(), Some(before));
+        assert_eq!(read_head(&owner.db.conn).unwrap(), head);
+        let rows: u32 = owner
+            .db
+            .conn
+            .query_row("SELECT count(*) FROM context_login_keys", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn competing_owner_transitions_commit_one_revision() {
+        use writwell_evidence::contexts::Role;
+        let (_root, owner) = fixture();
+        let owner = Mutex::new(owner);
+        let ready = Barrier::new(2);
+        std::thread::scope(|scope| {
+            let mutation = |id| {
+                ready.wait();
+                owner.lock().unwrap().context_manage(
+                    0,
+                    Actor::Owner,
+                    role(id, Role::Auditor),
+                    Timestamp(2),
+                )
+            };
+            let first = scope.spawn(move || mutation("first"));
+            let second = scope.spawn(move || mutation("second"));
+            let results = [first.join().unwrap(), second.join().unwrap()];
+            assert_eq!(results.iter().filter(|outcome| outcome.is_ok()).count(), 1);
+        });
+        let authority = owner.into_inner().unwrap();
+        let state = authority.context_authority().unwrap();
+        assert_eq!(state.revision, 1);
+        assert_eq!(state.principals.len(), 1);
+        assert_eq!(load(&authority.db.conn).unwrap().as_ref(), Some(state));
+        assert_eq!(authority.evidence_bundle().unwrap().receipts.len(), 4);
     }
 }
