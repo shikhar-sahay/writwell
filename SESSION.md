@@ -2,9 +2,24 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-M8-01 trusted server and policy management |
+| Task | WW-M9-01 multi-context authorization |
 | Updated | 2026-12-18 IST |
 | Branch | main |
+
+## WW-M9-01 acceptance matrix
+
+Local HEAD, tracking ref and authenticated private main were clean and aligned at `53d201c5c3c929995649280237971c2d4e9d75bc`. The [baseline run](https://github.com/shikhar-sahay/writwell/actions/runs/50315502074) passed twelve jobs on `2b9ee338e41d2407b3e531d9d6ab0002c8b04c45`. Rust 1.100.1, Node 22.17.0 and pnpm 10.12.4 are available. M8 demonstrates one session and one optional workflow beneath SQLite schema version 4. Historical artifacts and the HOLD record are unchanged.
+
+| Acceptance area | Required evidence | State |
+| --- | --- | --- |
+| Contexts and persistence | Independent sessions and workflows, atomic creation, v4 preservation, owner-bound invocation | Planned |
+| Accounting and confidentiality | Atomic hierarchical reservations, cross-session contention, replacement workflow propagation | Planned |
+| Principal authority and revocation | CLI, browser, scoped authentication, exact grants, races and durable revocation | Planned |
+| Runtime trust | Immutable executable and script pins, launch validation and supervised generation | Planned |
+| Evidence and analysis | Signed context continuity, historical compatibility, replay and finite checking | Planned |
+| Delivery | Real three-server acceptance, repeat campaign, raw benchmarks, exact hosted gates and engineering archives | Planned |
+
+[Authority and threat model](docs/specifications/multi-context-authority.md)
 
 ## WW-M8-01 acceptance matrix
 

@@ -30,6 +30,7 @@
 - [CLI reference](specifications/cli.md) lists current commands, input requirements and exit codes.
 - [Operator API](specifications/operator-api.md) defines the authenticated loopback routes, bounds and errors. [OpenAPI document](specifications/operator-api.openapi.json)
 - [MCP integration](specifications/mcp-integration.md) defines the implemented stdio subset and interoperability tests.
+- [Multi-context authority](specifications/multi-context-authority.md) records the M9 authority model and bounds.
 - [Managed configuration](specifications/managed-configuration.md) defines registry, activation, administrative restrictions and the three-server demonstration.
 - [Gateway configuration](specifications/gateway-configuration.md) defines operator inputs, limits and fingerprint enrollment.
 - [Durable authorization](specifications/durable-authorization.md) defines SQLite state, ownership and reservation transactions.
