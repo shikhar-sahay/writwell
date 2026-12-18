@@ -4,6 +4,7 @@ use crate::files::{
 use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 use std::{
+    borrow::Cow,
     error::Error,
     fmt,
     fs::File,
@@ -139,11 +140,7 @@ impl Database {
         if pragma(&tx, "user_version")? != BASE_VERSION {
             return Err(StorageError::Incompatible);
         }
-        tx.execute_batch(EVIDENCE)?;
-        tx.execute(
-            "INSERT INTO migrations VALUES(?1,?2)",
-            params![EVIDENCE_VERSION, checksum(EVIDENCE).as_slice()],
-        )?;
+        install_migration(&tx, EVIDENCE_VERSION, EVIDENCE)?;
         tx.pragma_update(None, "user_version", EVIDENCE_VERSION)?;
         activate(&tx)?;
         tx.commit()?;
@@ -160,11 +157,7 @@ impl Database {
         if pragma(&tx, "user_version")? != EVIDENCE_VERSION {
             return Err(StorageError::Incompatible);
         }
-        tx.execute_batch(WORKFLOW)?;
-        tx.execute(
-            "INSERT INTO migrations VALUES(?1,?2)",
-            params![WORKFLOW_VERSION, checksum(WORKFLOW).as_slice()],
-        )?;
+        install_migration(&tx, WORKFLOW_VERSION, WORKFLOW)?;
         tx.pragma_update(None, "user_version", WORKFLOW_VERSION)?;
         before_commit(&tx)?;
         tx.commit()?;
@@ -181,11 +174,7 @@ impl Database {
         if pragma(&tx, "user_version")? != WORKFLOW_VERSION {
             return Err(StorageError::Incompatible);
         }
-        tx.execute_batch(MANAGEMENT)?;
-        tx.execute(
-            "INSERT INTO migrations VALUES(?1,?2)",
-            params![VERSION, checksum(MANAGEMENT).as_slice()],
-        )?;
+        install_migration(&tx, VERSION, MANAGEMENT)?;
         tx.pragma_update(None, "user_version", VERSION)?;
         before_commit(&tx)?;
         tx.commit()?;
@@ -260,21 +249,28 @@ impl Database {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         let expected = Connection::open_in_memory()?;
-        expected.execute_batch(SCHEMA)?;
-        let mut migrations = vec![(BASE_VERSION, checksum(SCHEMA).to_vec())];
-        if version >= EVIDENCE_VERSION {
-            expected.execute_batch(EVIDENCE)?;
-            migrations.push((EVIDENCE_VERSION, checksum(EVIDENCE).to_vec()));
+        let steps = [
+            (BASE_VERSION, SCHEMA),
+            (EVIDENCE_VERSION, EVIDENCE),
+            (WORKFLOW_VERSION, WORKFLOW),
+            (VERSION, MANAGEMENT),
+        ];
+        if stored.len() != usize::try_from(version).map_err(|_| StorageError::Incompatible)? {
+            return Err(StorageError::Incompatible);
         }
-        if version >= WORKFLOW_VERSION {
-            expected.execute_batch(WORKFLOW)?;
-            migrations.push((WORKFLOW_VERSION, checksum(WORKFLOW).to_vec()));
+        for ((recorded_version, recorded_digest), (step, sql)) in stored.iter().zip(steps) {
+            let normalized = normalized_sql(sql);
+            // Released Windows builds could embed either checkout line ending.
+            // Accept only the two exact digests of this migration's declared SQL.
+            if *recorded_version != step
+                || (recorded_digest.as_slice() != checksum(&normalized)
+                    && recorded_digest.as_slice() != checksum(&normalized.replace('\n', "\r\n")))
+            {
+                return Err(StorageError::Incompatible);
+            }
+            expected.execute_batch(&normalized)?;
         }
-        if version == VERSION {
-            expected.execute_batch(MANAGEMENT)?;
-            migrations.push((VERSION, checksum(MANAGEMENT).to_vec()));
-        }
-        if stored != migrations || schema(&self.conn)? != schema(&expected)? {
+        if schema(&self.conn)? != schema(&expected)? {
             return Err(StorageError::Incompatible);
         }
         let integrity: String = self
@@ -326,11 +322,7 @@ fn apply_migration(
     if pragma(&transaction, "user_version")? != 0 || !schema(&transaction)?.is_empty() {
         return Err(StorageError::Incompatible);
     }
-    transaction.execute_batch(SCHEMA)?;
-    transaction.execute(
-        "INSERT INTO migrations VALUES (?1,?2)",
-        params![BASE_VERSION, checksum(SCHEMA).as_slice()],
-    )?;
+    install_migration(&transaction, BASE_VERSION, SCHEMA)?;
     transaction.pragma_update(None, "application_id", APP_ID)?;
     transaction.pragma_update(None, "user_version", BASE_VERSION)?;
     before_commit(&transaction)?;
@@ -342,6 +334,24 @@ fn pragma(connection: &Connection, static_pragma: &str) -> Result<i64, StorageEr
     Ok(connection.query_row(&format!("PRAGMA {static_pragma}"), [], |row| row.get(0))?)
 }
 
+fn install_migration(conn: &Connection, version: i64, source: &str) -> Result<(), StorageError> {
+    let sql = normalized_sql(source);
+    conn.execute_batch(&sql)?;
+    conn.execute(
+        "INSERT INTO migrations VALUES(?1,?2)",
+        params![version, checksum(&sql).as_slice()],
+    )?;
+    Ok(())
+}
+
+fn normalized_sql(sql: &str) -> Cow<'_, str> {
+    if sql.contains("\r\n") {
+        Cow::Owned(sql.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(sql)
+    }
+}
+
 fn checksum(schema: &str) -> [u8; 32] {
     Sha256::digest(schema.as_bytes()).into()
 }
@@ -351,7 +361,10 @@ fn schema(connection: &Connection) -> Result<Vec<(String, String, String)>, Stor
         "SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name",
     )?;
     Ok(statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .query_map([], |row| {
+            let sql: String = row.get(2)?;
+            Ok((row.get(0)?, row.get(1)?, normalized_sql(&sql).into_owned()))
+        })?
         .collect::<Result<_, _>>()?)
 }
 
@@ -468,6 +481,64 @@ mod tests {
             bundle
         );
         assert!(owner.registry().is_err());
+    }
+
+    #[test]
+    fn historical_checkout_line_endings_do_not_change_schema_identity() {
+        for windows in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("state").join("legacy.sqlite");
+            let mut db = Database::initialize(&path).unwrap();
+            db.conn
+                .execute_batch(
+                    "DROP TABLE configuration_snapshots; DROP TABLE policy_revisions;
+                DROP TABLE server_revisions; DROP TABLE management_head; DROP TABLE workflows;
+                DELETE FROM migrations WHERE version=4; PRAGMA user_version=3;",
+                )
+                .unwrap();
+            let normalized = normalized_sql(WORKFLOW);
+            let historical_sql = if windows {
+                normalized.replace('\n', "\r\n")
+            } else {
+                normalized.into_owned()
+            };
+            db.conn.execute_batch(&historical_sql).unwrap();
+            db.conn
+                .execute(
+                    "UPDATE migrations SET checksum=?1 WHERE version=3",
+                    [checksum(&historical_sql).as_slice()],
+                )
+                .unwrap();
+            let recorded: String = db
+                .conn
+                .query_row(
+                    "SELECT lower(hex(checksum)) FROM migrations WHERE version=3",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                recorded,
+                if windows {
+                    "1861d640725b6a89a41e392b919f9cd38ac56b78532e0ff4d38bcb7e4747d2c4"
+                } else {
+                    "1cc35334552886662275426f36ec39ed8aa026f8ff8eeddedef572ba5d8b5e90"
+                }
+            );
+            db.verify_schema(WORKFLOW_VERSION).unwrap();
+            db.upgrade_management(|_| Ok(())).unwrap();
+            db.verify_schema(VERSION).unwrap();
+            db.conn
+                .execute(
+                    "UPDATE migrations SET checksum=zeroblob(32) WHERE version=3",
+                    [],
+                )
+                .unwrap();
+            assert!(matches!(
+                db.verify_schema(VERSION),
+                Err(StorageError::Incompatible)
+            ));
+        }
     }
 
     #[test]
