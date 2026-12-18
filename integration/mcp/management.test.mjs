@@ -15,7 +15,10 @@ test("three managed MCP processes retain pinned policy through activation, disab
   lifecycle(fixture,"create",0,1);
   const enrolled=enroll(fixture);
   let revision=enrolled.revision;
-  assert.equal(manage(fixture,["inspect"]).registry.bound,enrolled.digest);
+  const initial = manage(fixture,["inspect"]);
+  assert.equal(initial.registry.bound,enrolled.digest);
+  assert.ok(Number.isSafeInteger(initial.catalogs.fixture.generation));
+  assert.ok(initial.catalogs.fixture.observed_at !== null);
   assert.deepEqual(allCounts(),[0,0,0]);
   lifecycle(fixture,"create",0);
   lifecycle(fixture,"activate",1);
@@ -25,6 +28,12 @@ test("three managed MCP processes retain pinned policy through activation, disab
   manage(fixture,["server","admit","fixture",revision],1);
   manage(fixture,["server","admit","bad/id",revision],1);
 
+  let pending;
+  await assert.rejects(tool(client,"write_note","approval.txt","revoked by change"), error=>{
+    pending=error.data?.challenge;
+    return error.code===-32031 && Boolean(pending);
+  });
+  assert.equal(operator(fixture,["approvals","approve",pending],{input:`APPROVE ${pending}\n`}).status,0);
   const candidate=JSON.parse(command(fixture,["operator","--config",second,"registry","profile"]).stdout);
   manage(fixture,["policy","add",secondContract,revision++]);
   manage(fixture,["snapshot","create",second,revision],1);
@@ -43,6 +52,7 @@ test("three managed MCP processes retain pinned policy through activation, disab
   manage(fixture,["snapshot","activate",next,revision-1],1);
   manage(fixture,["snapshot","activate",next,revision++]);
   manage(fixture,["snapshot","bind",next,revision],1);
+  assert.equal(JSON.parse(operator(fixture,["approvals","show",pending]).stdout).approval,"approved");
   const mirrored=await tool(client,"mirror_note","mirrored.txt","snapshot A permits");
   assert.equal(mirrored.structuredContent.written,"mirrored.txt");
   assert.deepEqual(allCounts(),[1,1,1]);
@@ -62,23 +72,24 @@ test("three managed MCP processes retain pinned policy through activation, disab
   lifecycle(b,"create",0,0,"synthetic-b");
   lifecycle(b,"activate",1,0,"synthetic-b");
   await assert.rejects(tool(other,"mirror_note","mirrored.txt","B denies"),error=>error.code===-32030);
+  await assert.rejects(tool(other,"write_note","approval.txt","revoked by change"), error=>
+    error.code===-32031 && Boolean(error.data?.challenge) && error.data.challenge!==pending);
+  assert.equal(operator(b,["approvals","show",pending]).status,1);
+  assert.equal(fixture.exists("approval.txt"),false);
   assert.deepEqual(allCounts(),[1,1,1]);
   await closeAndConfirm(other);
 
   ({client}=await connectTracked());
-  let pending;
-  await assert.rejects(tool(client,"write_note","approval.txt","revoked by change"), error=>{
-    pending=error.data?.challenge;
-    return error.code===-32031 && Boolean(pending);
-  });
-  assert.equal(operator(fixture,["approvals","approve",pending],{input:`APPROVE ${pending}\n`}).status,0);
+  assert.equal(JSON.parse(operator(fixture,["approvals","show",pending]).stdout).approval,"approved");
   manage(fixture,["server","state","fixture","disabled",revision++]);
   await assert.rejects(tool(client,"write_note","approval.txt","revoked by change"),error=>error.code===-32032);
   assert.equal(fixture.exists("approval.txt"),false);
   assert.deepEqual(allCounts(),[1,1,1]);
   await closeAndConfirm(client);
   ({client}=await connectTracked());
-  assert.equal(manage(fixture,["inspect"]).registry.servers.fixture.status,"disabled");
+  const restarted = manage(fixture,["inspect"]);
+  assert.equal(restarted.registry.servers.fixture.status,"disabled");
+  assert.notEqual(restarted.catalogs.fixture.generation,initial.catalogs.fixture.generation);
   assert.equal(JSON.parse(operator(fixture,["approvals","show",pending]).stdout).approval,"expired");
   manage(fixture,["server","validate","fixture",revision++]);
   manage(fixture,["server","state","fixture","enabled",revision++]);
@@ -148,7 +159,9 @@ test("three managed MCP processes retain pinned policy through activation, disab
     discovered.counterexample.identity);
   assert.deepEqual(allCounts(),[1,1,1]);
   t.diagnostic(JSON.stringify({management_counts:allCounts(),receipts:verification.receipt_count,
-    decisions:baseline.comparisons.length,divergence:comparison.first_divergence,registry_revision:preserved.management.revision, bounded:{safe:[safe.explored_states,safe.explored_transitions],counterexample:discovered.counterexample.trace.steps.length}}));
+    decisions:baseline.comparisons.length,divergence:comparison.first_divergence,registry_revision:preserved.management.revision,
+    bounded:{safe:[safe.explored_states,safe.explored_transitions],counterexample:discovered.counterexample.trace.steps.length,
+    unsafe:[discovered.explored_states,discovered.explored_transitions],depth:scenario.bounds.depth,limit:scenario.bounds.states}}));
 });
 
 test("schema mismatch is observable and never replaces the managed pin", {timeout:150_000}, async (t)=>{

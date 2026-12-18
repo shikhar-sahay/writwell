@@ -200,6 +200,12 @@ async fn establish(
     } else {
         BTreeMap::new()
     };
+    // A process generation is meaningful within this launch and distinct after restart.
+    // Keep observations exactly representable as JavaScript integers.
+    let entropy = operator::random().map_err(GatewayError)?;
+    let mut prefix = [0; 8];
+    prefix[2..].copy_from_slice(&entropy[..6]);
+    let generation_base = u64::from_be_bytes(prefix) << 4;
     let settings = config.settings;
     let mut gateway = Gateway {
         authority,
@@ -220,7 +226,7 @@ async fn establish(
         let mut catalogs = BTreeMap::new();
         let mut observations = BTreeMap::<ServerId, CatalogReport>::new();
         for (index, server) in settings.upstreams.iter().enumerate() {
-            let generation = index as u64 + 1;
+            let generation = generation_base + index as u64 + 1;
             operator::observe(&gateway.health, &server.id, "starting", clock);
             let spawned = Upstream::start(server, generation, settings.limits);
             let catalog = match spawned {

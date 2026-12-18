@@ -9,6 +9,7 @@ export function managedFixture(t) {
   const mirror = join(fixture.root, "mirror");
   mkdirSync(mirror);
   fixture.config.managed = true;
+  fixture.config.security.approval_seconds = 120;
   fixture.config.upstreams[0].args[1] = 'management';
   fixture.config.upstreams.push({ ...fixture.config.upstreams[0], id: "mirror", working_directory: mirror });
   fixture.write();
@@ -46,7 +47,7 @@ export function managedFixture(t) {
     return true;
   };
   const connectTracked = async (target = fixture, unavailable = []) => {
-    const { client } = await connect(t, target);
+    const { client, close } = await connect(t, target);
     const pids = fixture.config.upstreams.map(server => {
       const pid = Number(readFileSync(join(server.working_directory, "upstream.pid"), "utf8"));
       assert.ok(Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid);
@@ -54,13 +55,14 @@ export function managedFixture(t) {
       return pid;
     });
     assert.equal(new Set(pids).size, 3);
-    processes.set(client, pids);
+    processes.set(client, { pids, close });
     return { client };
   };
   const closeAndConfirm = async (client) => {
-    const pids = processes.get(client);
-    assert.ok(pids);
-    await client.close();
+    const owned = processes.get(client);
+    assert.ok(owned);
+    const { pids, close } = owned;
+    await close();
     for (const pid of pids) await waitFor(() => !isLive(pid));
   };
   return { fixture, allCounts, second, secondContract, enlarged, connectTracked, closeAndConfirm };

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { binary, connect, contract, initialize, raw, request, setup, tool, waitFor } from "../harness.mjs";
+import { binary, connect, contract, initialize, operator, raw, request, setup, tool, waitFor } from "../harness.mjs";
 
 import { lifecycle, readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
 
@@ -501,6 +501,42 @@ test("authenticated management workstation uses the committed registry and signe
     lifecycle(fixture,"create",0);
     lifecycle(fixture,"activate",1);
     await tool(client,"write_note","allowed.txt");
+
+    await page.getByLabel("Effective policy").selectOption(alternate);
+    const proposal = await (await context.request.post(endpoint+"/preview",{
+      headers,data:{...profile,policy:alternate},
+    })).json();
+    expect(proposal.compatible).toBe(true);
+    expect(proposal.bound_unchanged).toBe(digest);
+    await page.getByRole("button",{name:"Record snapshot"}).click();
+    await selectCommitted(++revision);
+    const activateAlternative = page.locator("details").filter({
+      has:page.locator("summary").filter({hasText:proposal.proposed.slice(0,12)}),
+    });
+    await activateAlternative.locator("summary").click();
+    await activateAlternative.getByRole("button",{name:"Activate snapshot"}).click();
+    dialog=page.getByRole("dialog");
+    await dialog.getByLabel("Confirmation phrase").fill("ACTIVATE "+proposal.proposed);
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    await selectCommitted(++revision);
+    const changed = (await (await context.request.get(endpoint)).json()).registry;
+    expect(changed.default).toBe(proposal.proposed);
+    expect(changed.bound).toBe(digest);
+
+    const original = page.locator("details").filter({
+      has:page.locator("summary").filter({hasText:digest.slice(0,12)}),
+    });
+    if (!(await original.evaluate(details=>details.open))) await original.locator("summary").click();
+    await original.getByRole("button",{name:"Rollback snapshot"}).click();
+    dialog=page.getByRole("dialog");
+    await dialog.getByLabel("Confirmation phrase").fill("ROLLBACK "+digest);
+    await dialog.getByRole("button",{name:"Confirm decision"}).click();
+    await expect(dialog).not.toBeVisible();
+    await selectCommitted(++revision);
+    expect((await (await context.request.get(endpoint)).json()).registry.default).toBe(digest);
+    expect(JSON.parse(operator(fixture,["workflows","inspect"]).stdout).consumed).toBe(1);
+
     await page.getByRole("button",{name:"Disable fixture"}).click();
     dialog=page.getByRole("dialog");
     await expect(dialog.getByRole("button",{name:"Confirm decision"})).toBeDisabled();

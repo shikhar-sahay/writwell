@@ -23,11 +23,11 @@ after(() => {
   console.log(JSON.stringify(report));
 });
 
-function record(t, id, category, scenario, expected, run) {
+function record(t, id, category, scenario, expected, run, timeout = 8_000) {
   const result = { id, category, scenario, input_fixture: "isolated instrumented SDK server",
     expected, reproduction, regression: t.name, pass: false };
   results.push(result);
-  return t.test(id, { timeout: 8_000 }, async () => {
+  return t.test(id, { timeout }, async () => {
     try {
       Object.assign(result, await run());
       result.pass = true;
@@ -87,10 +87,10 @@ test("production stdio rejects invalid envelopes and preserves real request auth
   });
 });
 
-test("durable restart campaign preserves allowed effects and denies reused authority", { timeout: 65_000 }, async (t) => {
+test("durable restart campaign preserves allowed effects and denies reused authority", { timeout: 240_000 }, async (t) => {
   const fixture = setup(t, { captureReplay: true, contract: contract.replace("max_dispatches: 1", "max_dispatches: 2") });
   const recordRepeated = (name, decision, code) => async () => {
-    const { client } = await connect(t, fixture);
+    const { client, close } = await connect(t, fixture);
     const before = fixture.invocations().length;
     try {
       const listed = await client.listTools({}, { timeout: 8000 });
@@ -108,14 +108,14 @@ test("durable restart campaign preserves allowed effects and denies reused autho
       assert.equal(JSON.parse(status.stdout).consumed, after);
       return { before, after, filesystem_mutation: decision === "allow" };
     } finally {
-      await client.close();
+      await close();
     }
   };
   const started = performance.now();
   for (const [index, name, decision, code] of [[1, "allowed.txt", "allow"], [2, "allowed.txt", "deny", -32030],
     [3, "denied.txt", "deny", -32030], [4, "second.txt", "allow"], [5, "second.txt", "deny", -32033]]) {
     await record(t, "STATE-0" + index, "durability", "restart and submit " + name,
-      { decision, code }, recordRepeated(name, decision, code));
+      { decision, code }, recordRepeated(name, decision, code), 40_000);
   }
   await record(t, "EVID-01", "evidence", "verify signed receipts after five gateway restarts", { anchored: true }, async () => {
     const run = (args) => {
@@ -133,5 +133,5 @@ test("durable restart campaign preserves allowed effects and denies reused autho
     assert.equal(fixture.invocations().length, before);
     assert.equal(fixture.exists("denied.txt"), false);
     return { coverage: report.coverage, receipt_count: report.receipt_count, before, after: before, duration_ms: Math.round(performance.now() - started) };
-  });
+  }, 40_000);
 });

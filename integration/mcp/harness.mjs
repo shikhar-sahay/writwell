@@ -116,11 +116,31 @@ async function connect(_t, fixture) {
   });
   let stderr = "";
   transport.stderr.on("data", (chunk) => { stderr += chunk; });
-  fixture.cleanup.push(() => client.close());
-  await client.connect(transport, { timeout: 10_000 });
-  // A pinned SDK connection can return before discovery and operator startup finish.
-  await client.listTools({}, { timeout: fixture.config.limits.startup_ms + 2_000 });
-  return { client, diagnostics: () => stderr };
+  let shutdown;
+  const close = () => shutdown ??= (async () => {
+    const pid = transport.pid;
+    await client.close();
+    if (pid !== null) {
+      await waitFor(() => {
+        try { process.kill(pid, 0); }
+        catch (error) {
+          if (error.code === "ESRCH") return true;
+          throw error;
+        }
+        return false;
+      }, 8_000, "gateway process did not exit after SDK close");
+    }
+  })();
+  fixture.cleanup.push(close);
+  try {
+    await client.connect(transport, { timeout: 10_000 });
+    // A pinned SDK connection can return before discovery and operator startup finish.
+    await client.listTools({}, { timeout: fixture.config.limits.startup_ms + 2_000 });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  return { client, close, diagnostics: () => stderr };
 }
 
 function request(id, method, params = {}) {
@@ -169,12 +189,13 @@ function tool(client, name, path, value = "deterministic fixture\n") {
   return client.callTool({ name, arguments: { path, value } }, { timeout: 8_000 });
 }
 
-async function waitFor(check) {
-  for (let attempt = 0; attempt < 200; attempt++) {
+async function waitFor(check, timeout = 2_000, message = "timed out waiting for observed event") {
+  const deadline = performance.now() + timeout;
+  while (performance.now() < deadline) {
     if (check()) return;
     await delay(10);
   }
-  assert.ok(check(), "timed out waiting for observed event");
+  assert.ok(check(), message);
 }
 
 export { binary, contract, entry, revision, cli, command, connect, initialize, operator, raw, request, setup, tool, waitFor };

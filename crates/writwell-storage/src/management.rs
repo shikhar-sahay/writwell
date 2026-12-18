@@ -145,6 +145,24 @@ impl Authority {
         source: Option<&str>,
         at: Timestamp,
     ) -> Result<u64, StorageError> {
+        self.manage_transaction(
+            revision,
+            change,
+            source,
+            at,
+            #[cfg(test)]
+            || {},
+        )
+    }
+
+    fn manage_transaction(
+        &mut self,
+        revision: u64,
+        change: Change,
+        source: Option<&str>,
+        at: Timestamp,
+        #[cfg(test)] before_commit: impl FnOnce(),
+    ) -> Result<u64, StorageError> {
         let mut next = self.registry()?.clone();
         next.apply(revision, &change)
             .map_err(|_| StorageError::State)?;
@@ -237,6 +255,8 @@ impl Authority {
         if invalidate {
             expire(&tx, &self.journal, state.last_seen, true)?;
         }
+        #[cfg(test)]
+        before_commit();
         tx.commit()?;
         self.registry = Some(next);
         Ok(revision + 1)
@@ -270,9 +290,13 @@ mod tests {
 
     impl Fixture {
         fn setup() -> (Self, Authority) {
+            Self::with_source(SOURCE)
+        }
+
+        fn with_source(source: &str) -> (Self, Authority) {
             let temp = tempfile::tempdir().unwrap();
             let path = temp.path().join("state").join("owner.sqlite");
-            let contract = compile(SOURCE.as_bytes()).unwrap();
+            let contract = compile(source.as_bytes()).unwrap();
             let policy = policy_record(&contract).unwrap();
             let server = ServerRevision {
                 server: "project-fs".parse().unwrap(),
@@ -329,7 +353,7 @@ mod tests {
                     Change::AddPolicy {
                         record: policy.clone(),
                     },
-                    Some(SOURCE),
+                    Some(source),
                 ),
                 (
                     Change::ValidatePolicy {
@@ -518,6 +542,233 @@ mod tests {
         assert!(
             matches!(owner.registry().unwrap().default,Some(current) if current==left||current==right)
         );
+    }
+
+    #[test]
+    fn process_loss_around_activation_commit_preserves_the_authoritative_selection() {
+        const CHILD_PATH: &str = "WRITWELL_TEST_MANAGEMENT_OWNER_PATH";
+        const CHILD_ROW: &str = "WRITWELL_TEST_MANAGEMENT_OWNER_SNAPSHOT";
+        const CHILD_PHASE: &str = "WRITWELL_TEST_MANAGEMENT_OWNER_PHASE";
+        if let Some(path) = std::env::var_os(CHILD_PATH) {
+            let path = PathBuf::from(path);
+            let db = Database::open(&path).unwrap();
+            let profile = load(&db.conn).unwrap().unwrap().profile;
+            let context = Context {
+                contract: Arc::new(compile(SOURCE.as_bytes()).unwrap()),
+                session: "registry".parse().unwrap(),
+                configuration: [19; 32],
+                approval_seconds: 10,
+                max_records: 128,
+            };
+            let mut owner = Authority::open_managed(db, context, None, Some(&profile)).unwrap();
+            let revision = owner.registry().unwrap().revision;
+            let digest = std::env::var(CHILD_ROW).unwrap().parse().unwrap();
+            let before = std::env::var(CHILD_PHASE).unwrap() == "before";
+            let await_termination = || {
+                std::fs::write(path.with_extension("ready"), b"ready").unwrap();
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                panic!("parent did not terminate the synthetic owner");
+            };
+            owner
+                .manage_transaction(
+                    revision,
+                    Change::Activate {
+                        digest,
+                        rollback: false,
+                    },
+                    None,
+                    Timestamp(4),
+                    || {
+                        if before {
+                            await_termination();
+                        }
+                    },
+                )
+                .unwrap();
+            await_termination();
+            return;
+        }
+
+        let (fixture, mut owner) = Fixture::setup();
+        let candidate = fixture.candidate(&mut owner, "crash");
+        let revision = owner.registry().unwrap().revision;
+        let previous = owner.registry().unwrap().default;
+        let head = owner.evidence_bundle().unwrap().manifest.head;
+        drop(owner);
+
+        for before in [true, false] {
+            let ready = fixture.path.with_extension("ready");
+            let mut worker = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "management::tests::process_loss_around_activation_commit_preserves_the_authoritative_selection"])
+                .env(CHILD_PATH, &fixture.path)
+                .env(CHILD_ROW, candidate.to_string())
+                .env(CHILD_PHASE, if before { "before" } else { "after" })
+                .spawn().unwrap();
+            let start = std::time::Instant::now();
+            let reached = loop {
+                if ready.is_file() {
+                    break true;
+                }
+                if worker.try_wait().unwrap().is_some() || start.elapsed().as_secs() >= 15 {
+                    break false;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            };
+            let owned =
+                reached && matches!(Database::open(&fixture.path), Err(StorageError::Owned));
+            if worker.try_wait().unwrap().is_none() {
+                worker.kill().unwrap();
+            }
+            let exit = worker.wait().unwrap();
+            assert!(reached && owned && !exit.success());
+            std::fs::remove_file(ready).unwrap();
+            let reopened = fixture.reopen();
+            let registry = reopened.registry().unwrap();
+            assert_eq!(registry.revision, revision + u64::from(!before));
+            assert_eq!(
+                registry.default,
+                if before { previous } else { Some(candidate) }
+            );
+            assert_eq!(
+                reopened.evidence_bundle().unwrap().manifest.head.sequence,
+                head.sequence + u64::from(!before)
+            );
+            assert_eq!(registry.bound, Some(fixture.snapshot.digest().unwrap()));
+        }
+    }
+
+    #[test]
+    fn preview_and_activation_reject_the_same_undeclared_destination() {
+        let (fixture, mut owner) = Fixture::setup();
+        let mut revised = fixture.server.clone();
+        revised.pins[0].flow = DataFlow::Transfer {
+            classification: Classification::Confidential,
+            destination: "undeclared".parse().unwrap(),
+        };
+        let digest = revised.digest().unwrap();
+        let mut candidate = fixture.snapshot.clone();
+        candidate.servers.insert(revised.server.clone(), digest);
+        let initial = owner.registry().unwrap().revision;
+        for (offset, operation) in [
+            Change::AdmitServer { record: revised },
+            Change::ValidateServer { digest },
+            Change::CreateSnapshot {
+                snapshot: candidate.clone(),
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            owner
+                .manage(initial + offset as u64, operation, None, Timestamp(3))
+                .unwrap();
+        }
+        let revision = owner.registry().unwrap().revision;
+        let head = owner.evidence_bundle().unwrap().manifest.head;
+        assert!(matches!(
+            owner.preview_management(&candidate),
+            Err(StorageError::Incompatible)
+        ));
+        assert!(matches!(
+            owner.manage(
+                revision,
+                Change::Activate {
+                    digest: candidate.digest().unwrap(),
+                    rollback: false
+                },
+                None,
+                Timestamp(3)
+            ),
+            Err(StorageError::Incompatible)
+        ));
+        drop(owner);
+        let reopened = fixture.reopen();
+        assert_eq!(reopened.registry().unwrap().revision, revision);
+        assert_eq!(
+            reopened.registry().unwrap().default,
+            Some(fixture.snapshot.digest().unwrap())
+        );
+        assert_eq!(reopened.evidence_bundle().unwrap().manifest.head, head);
+    }
+
+    #[test]
+    fn failed_approval_expiry_rolls_back_the_entire_disable() {
+        let source = SOURCE.replace("approvals: []", "approvals:\n  - {server: project-fs, tool: read_text_file, action: read, resource: notes/overview.txt}");
+        let (fixture, mut owner) = Fixture::with_source(&source);
+        let request = Request {
+            id: "pending-grant".parse().unwrap(),
+            selector: Selector {
+                server: fixture.server.server.clone(),
+                tool: "read_text_file".parse().unwrap(),
+                action: "read".parse().unwrap(),
+                resource: "notes/overview.txt".parse().unwrap(),
+            },
+            flow: DataFlow::Local {
+                classification: Classification::Confidential,
+            },
+        };
+        let fingerprint = Bytes([7; 32]).to_string();
+        let arguments = json!({"path":"notes/overview.txt"});
+        let Authorization::Pending { id, .. } = owner
+            .authorize(
+                Input {
+                    request: &request,
+                    exposed_tool: "read",
+                    fingerprint: &fingerprint,
+                    arguments: &arguments,
+                },
+                Timestamp(4),
+            )
+            .unwrap()
+        else {
+            panic!("expected a pending grant");
+        };
+        let id = id.parse().unwrap();
+        let revision = owner.registry().unwrap().revision;
+        let disable = Change::SetServer {
+            server: fixture.server.server.clone(),
+            status: ServerStatus::Disabled,
+        };
+        let head = owner.evidence_bundle().unwrap().manifest.head;
+        owner
+            .db
+            .conn
+            .execute_batch(
+                "CREATE TEMP TRIGGER stop_expiry BEFORE UPDATE OF approval ON main.requests
+            WHEN NEW.approval='expired' BEGIN SELECT RAISE(ABORT,'synthetic expiry failure'); END;",
+            )
+            .unwrap();
+        assert!(
+            owner
+                .manage(revision, disable.clone(), None, Timestamp(5))
+                .is_err()
+        );
+        drop(owner);
+        let mut reopened = fixture.reopen();
+        assert_eq!(reopened.registry().unwrap().revision, revision);
+        assert_eq!(
+            reopened.registry().unwrap().servers[&fixture.server.server].status,
+            ServerStatus::Enabled
+        );
+        assert_eq!(reopened.evidence_bundle().unwrap().manifest.head, head);
+        assert_eq!(
+            reopened
+                .show(crate::Entries::Approvals, &id, Timestamp(5))
+                .unwrap()["approval"],
+            "pending"
+        );
+        reopened
+            .manage(revision, disable, None, Timestamp(5))
+            .unwrap();
+        drop(reopened);
+        let mut reopened = fixture.reopen();
+        assert_eq!(
+            reopened
+                .show(crate::Entries::Approvals, &id, Timestamp(5))
+                .unwrap()["approval"],
+            "expired"
+        );
+        assert_eq!(reopened.registry().unwrap().revision, revision + 1);
     }
 
     #[test]

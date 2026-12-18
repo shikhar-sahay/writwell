@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Task | WW-M8-01 trusted server and policy management |
-| Updated | 2026-12-17 IST |
+| Updated | 2026-12-18 IST |
 | Branch | main |
 
 ## WW-M8-01 acceptance matrix
@@ -21,7 +21,7 @@ Baseline `410452872c32a89b72d4577b8747b39636b7aca5` verified clean and synchroni
 | Performance and platform delivery | Repeated real tests, measured benchmarks, exact hosted and verified Windows and Ubuntu packages | Hosted and measured acceptance in progress |
 | Owner boundary | Private engineering only, authorization remains HOLD | Preserved |
 
-Implementation pushed at `c26b2293e4f86b5712e3e2172e41a9326e00619d`. Local focused three-process and Chromium acceptance passed. Continue by running the optimized benchmark, inspecting the exact private run and verifying both produced archives. [Architecture](docs/specifications/managed-configuration.md) · [M8 handoff](docs/engineering/handoffs/WW-M8-01.md)
+Recovered clean, private main at `24c52dd599fc434865381476575a4eba89d033f5`, with local, tracking and authenticated refs aligned. The [first implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50115337810) passed, the intervening run was cancelled, and the [recovered run](https://github.com/shikhar-sahay/writwell/actions/runs/50116718697) passed 11 of 12. The Windows package passed M8 and Chromium before the defensive restart timeout and lock contention. The Ubuntu candidate passed. Preliminary and recovered optimized raw samples exist locally. Next verify process shutdown and compatibility, rerun exact hosted and local package acceptance, retain final measurements, and independently verify final archives. [Architecture](docs/specifications/managed-configuration.md) · [M8 handoff](docs/engineering/handoffs/WW-M8-01.md)
 
 ## WW-M7-01 acceptance matrix
 
