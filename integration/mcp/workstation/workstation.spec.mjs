@@ -6,11 +6,12 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { binary, connect, contract, initialize, operator, raw, request, setup, tool, waitFor } from "../harness.mjs";
+import { binary, cli, connect, contract, initialize, operator, raw, request, setup, tool, waitFor } from "../harness.mjs";
 
 import { lifecycle, readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
 
 import { contextFixture } from "../contexts.mjs";
+import { remote } from "../http-fixture.mjs";
 import { enroll, manage, managedFixture } from "../management.mjs";
 
 const packaged = process.env.WRITWELL_PACKAGED_ACCEPTANCE === "1";
@@ -681,6 +682,60 @@ test("scoped browser approval is real, revision-bound and revoked with its login
     expect((await context.request.post(endpoint,{headers,data})).status()).toBe(401);
     await page.reload();
     await expect(page.getByRole("heading",{name:"Connect as operator"})).toBeVisible();
+  } finally {
+    for (const close of cleanup.reverse()) await close();
+  }
+});
+
+test("workstation presents an admitted HTTP route and its real lifecycle", async ({ page }) => {
+  const cleanup = [];
+  const { fixture } = contextFixture({ after: action => cleanup.push(action) });
+  try {
+    const server = await remote(fixture, "browser-http", "json");
+    fixture.config.mcp_http = "127.0.0.1:0";
+    const index = fixture.config.upstreams.findIndex(item => item.id === "mirror");
+    fixture.config.upstreams[index] = {
+      id:"mirror", transport:"streamable_http", endpoint:server.endpoint, address:"127.0.0.1",
+      allow_loopback_cleartext:true,
+    };
+    const tool = fixture.config.bindings.find(item => item.name === "mirror_note");
+    tool.flow = { kind:"transfer", destination:"public-drop", classification:"public" };
+    fixture.write();
+    const observed = cli(fixture, "inspect");
+    expect(observed.status, observed.stderr).toBe(0);
+    tool.fingerprint = JSON.parse(observed.stdout).tools.find(item => item.server === "mirror").fingerprint;
+    fixture.write();
+    const owner = raw(null, fixture);
+    await waitFor(() => owner.diagnostics().includes("MCP HTTP listening"), 45_000);
+    const endpoint = owner.diagnostics().match(/MCP HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)/)[1];
+    const { digest } = enroll(fixture);
+    const credential = join(fixture.root,"browser-context.credential");
+    const expiration = Math.floor(Date.now()/1000)+120;
+    expect(operator(fixture, ["contexts","create-session","browser-session",digest,"3",String(expiration),"0",credential]).status).toBe(0);
+    const update = join(fixture.root,"active.json");
+    writeFileSync(update,JSON.stringify({action:"set_session",id:"browser-session",status:"active"}));
+    expect(operator(fixture, ["contexts","apply","1",update,"--confirm"]).status).toBe(0);
+    const response = await fetch(endpoint, {
+      method:"POST",
+      headers: {
+        authorization:"Bearer " + readFileSync(credential).toString("hex"),
+        "content-type":"application/json", accept:"application/json, text/event-stream",
+        "mcp-method":"tools/call", "mcp-name":"mirror_note", "mcp-protocol-version":"2026-07-28",
+      },
+      body:JSON.stringify(request(1,"tools/call",{name:"mirror_note",arguments:{path:"mirrored.txt",value:"browser fixture"}})),
+      signal:AbortSignal.timeout(12_000),
+    });
+    expect((await response.json()).result.structuredContent.written).toBe("mirrored.txt");
+    const web = await workstation(fixture);
+    await page.goto(web.origin + "/overview");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button", {name:"Connect workstation"}).click();
+    await expect(page.getByText("Gateway ingress", {exact:true})).toBeVisible();
+    await expect(page.getByText("stdio and http", {exact:true})).toBeVisible();
+    const table = page.getByRole("table",{name:"Last observed upstream state"});
+    await expect(table.getByRole("row").filter({hasText:"mirror"})).toContainText("streamable http");
+    await fits(page, 390, 844);
+    expect(server.count()).toBe(1);
   } finally {
     for (const close of cleanup.reverse()) await close();
   }

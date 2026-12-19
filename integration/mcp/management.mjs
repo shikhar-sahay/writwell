@@ -80,9 +80,9 @@ export function checked(fixture,args,expected=0) {
   return JSON.parse(result.stdout);
 }
 
-export function enroll(fixture) {
+export function enroll(fixture, servers = ["fixture","mirror","vault"]) {
   let revision=0;
-  for (const server of ["fixture","mirror","vault"]) {
+  for (const server of servers) {
     manage(fixture,["server","admit",server,revision++]);
     const validation=manage(fixture,["server","validate",server,revision++]);
     assert.equal(validation.catalog.status,"ready");

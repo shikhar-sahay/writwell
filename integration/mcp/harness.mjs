@@ -22,7 +22,7 @@ const template = new URL("fixtures/gateway.json", import.meta.url);
 const contract = readFileSync(new URL("fixtures/contract.yaml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
 function command(fixture, args, options = {}) {
-  return spawnSync(binary, args, { encoding: "utf8", timeout: 12_000, cwd: fixture.root, ...options });
+  return spawnSync(fixture.binary ?? binary, args, { encoding: "utf8", timeout: 12_000, cwd: fixture.root, ...options });
 }
 
 function operator(fixture, args, options = {}) {
@@ -158,7 +158,7 @@ function raw(_t, fixture, checkpoint) {
   initialize(fixture);
   const harness = fileURLToPath(new URL("../../target/debug/examples/m3_checkpoint" +
     (process.platform === "win32" ? ".exe" : ""), import.meta.url));
-  const executable = checkpoint ? harness : binary;
+  const executable = checkpoint ? harness : (fixture.binary ?? binary);
   const args = checkpoint
     ? [fixture.configPath, checkpoint, join(fixture.root, "checkpoint")]
     : ["gateway", "serve", "--config", fixture.configPath];
