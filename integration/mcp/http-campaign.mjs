@@ -11,7 +11,9 @@ assert.ok(Number.isInteger(runs) && runs >= 3 && runs <= 10 && output,
 const executable = realpathSync(process.env.WRITWELL_BINARY);
 const testFile = fileURLToPath(new URL("./http.test.mjs", import.meta.url));
 const samples = [];
+const campaignStarted = performance.now();
 for (let i = 0; i < runs; i++) {
+  const started = performance.now();
   const result = spawnSync(process.execPath, ["--test", "--test-reporter=tap", testFile], {
     env: { ...process.env, WRITWELL_BINARY: executable },
     encoding: "utf8",
@@ -25,7 +27,10 @@ for (let i = 0; i < runs; i++) {
   assert.deepEqual(sample.beforeOffline, sample.afterOffline);
   assert.equal(sample.matrix.length, 4);
   assert.equal(sample.releasedListener, true);
-  samples.push(sample);
+  const maintenance = result.stdout.split(/\r?\n/).find(line => line.startsWith("# M11 "));
+  assert.ok(maintenance, "expected observed HTTPS maintenance data");
+  samples.push({...sample, maintenance:JSON.parse(maintenance.slice("# M11 ".length)),
+    duration_ms:performance.now()-started});
 }
 const statistics = {};
 for (const key of Object.keys(samples[0].timingsMs)) {
@@ -39,10 +44,10 @@ for (const key of Object.keys(samples[0].timingsMs)) {
   };
 }
 const report = {
-  format: "writwell.m10-campaign/v1",
+  format: "writwell.m11-reliability-campaign/v1",
   environment: { os: platform(), architecture: arch(), kernel: release(), node: process.version },
   build: process.env.WRITWELL_BENCHMARK_SOURCE ?? "unrecorded",
-  completed: samples.length, statistics, samples,
+  completed: samples.length, duration_ms:performance.now()-campaignStarted, statistics, samples,
 };
 writeFileSync(output, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
 console.log(JSON.stringify({ completed: report.completed, statistics }, null, 2));

@@ -60,12 +60,14 @@ test("one owner mediates all four stdio and HTTP paths with durable response los
   fixture.write();
   const invalidIdentity = cli(fixture, "inspect");
   assert.equal(invalidIdentity.status, 1, invalidIdentity.stderr);
+  assert.match(invalidIdentity.stderr, /TlsTrust/);
   assert.equal(first.count(), 0);
   tlsServer.endpoint = first.endpoint;
   delete tlsServer.tls_ca_pem;
   fixture.write();
   const untrusted = cli(fixture, "inspect");
   assert.equal(untrusted.status, 1, untrusted.stderr);
+  assert.match(untrusted.stderr, /TlsTrust/);
   tlsServer.tls_ca_pem = tls.ca;
   fixture.write();
   const inspection = cli(fixture, "inspect");
@@ -249,12 +251,27 @@ test("offline HTTPS maintenance preserves evidence and retires affected context 
   const local = name => join(fixture.root, name);
   const before = tlsMaterial(fixture, "before");
   const after = tlsMaterial(fixture, "after");
+  const expired = tlsMaterial(fixture, "expired", true);
   const oldRef = "WRITWELL_UPSTREAM_MAINTENANCE_OLD";
   const newRef = "WRITWELL_UPSTREAM_MAINTENANCE_NEW";
   process.env[oldRef] = before.token;
   process.env[newRef] = after.token;
   t.after(() => { delete process.env[oldRef]; delete process.env[newRef]; });
-  let upstream = await remote(fixture, "maintenance", "json", before);
+  let upstream = await remote(fixture, "maintenance", "json", expired);
+  const expiredConfig = local("expired-tls.json");
+  const expiredSetup = structuredClone(fixture.config);
+  const original = expiredSetup.upstreams.findIndex(server => server.id === "mirror");
+  expiredSetup.upstreams[original] = {
+    id: "mirror", transport: "streamable_http", endpoint: upstream.endpoint, address: "127.0.0.1",
+    tls_ca_pem: expired.ca,
+  };
+  expiredSetup.bindings.find(row => row.name === "mirror_note").flow =
+    {kind:"transfer", classification:"public", destination:"public-drop"};
+  writeFileSync(expiredConfig, JSON.stringify(expiredSetup));
+  assert.match(cli({...fixture, configPath: expiredConfig}, "inspect").stderr, /TlsTrust/);
+  assert.equal(upstream.count(), 0);
+  await upstream.stop();
+  upstream = await remote(fixture, "maintenance", "json", before);
   const port = upstream.port;
   fixture.config.mcp_http = "127.0.0.1:0";
   fixture.config.upstreams = fixture.config.upstreams.filter(server => server.id !== "mirror");
@@ -345,6 +362,15 @@ test("offline HTTPS maintenance preserves evidence and retires affected context 
   manage(fixture, ["snapshot", "create", candidate, registryRevision++]);
   assert.match(expect(maintenance("preview", fixture.configPath, candidate), 3).stderr, /another gateway owns/);
   await stopOwner();
+  const operatorCredential = local(fixture.config.security.credential);
+  const ownerKey = readFileSync(operatorCredential);
+  try {
+    writeFileSync(operatorCredential, Buffer.alloc(ownerKey.length));
+    assert.match(expect(maintenance("preview", fixture.configPath, candidate), 3).stderr,
+      /operator credential does not authenticate/);
+  } finally {
+    writeFileSync(operatorCredential, ownerKey);
+  }
   let preview = JSON.parse(expect(maintenance("preview", fixture.configPath, candidate)).stdout);
   assert.deepEqual(preview.blocking_contexts, ["old-context"]);
   assert.equal(preview.commit_possible, false);

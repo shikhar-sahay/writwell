@@ -34,7 +34,7 @@ export async function remote(fixture, name, mode, tls, port = 0) {
   };
 }
 
-export function tlsMaterial(fixture, label = "m10") {
+export function tlsMaterial(fixture, label = "m10", expired = false) {
   const local = name => join(fixture.root, label + name);
   const rootPem = local("m10-ca.pem");
   const rootKey = local("m10-ca-key.pem");
@@ -43,15 +43,30 @@ export function tlsMaterial(fixture, label = "m10") {
   const key = local("m10-server-key.pem");
   const extensions = local("m10-server.ext");
   writeFileSync(extensions, "basicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:m10.test\n");
-  for (const args of [
+  const runs = [
     ["req", "-x509", "-newkey", "rsa:2048", "-noenc", "-days", "1", "-keyout", rootKey,
       "-out", rootPem, "-subj", "/CN=Writwell synthetic root", "-addext", "basicConstraints=critical,CA:TRUE",
       "-addext", "keyUsage=critical,keyCertSign,cRLSign"],
     ["req", "-new", "-newkey", "rsa:2048", "-noenc", "-keyout", key, "-out", request, "-subj", "/CN=m10.test"],
-    ["x509", "-req", "-in", request, "-CA", rootPem, "-CAkey", rootKey, "-set_serial", "1", "-days", "1",
-      "-extfile", extensions, "-out", certificate],
-  ]) {
-    const run = spawnSync("openssl", args, { timeout: 12_000, encoding: "utf8" });
+  ];
+  if (expired) {
+    const configuration = local("expired.cnf");
+    const lines = "[ca]\n" + "default_ca=synthetic\n" + "[synthetic]\n"
+      + "database=" + label + "index\n" + "serial=" + label + "serial\n"
+      + "new_certs_dir=.\n" + "default_md=sha256\n" + "policy=required_name\n"
+      + "[required_name]\n" + "commonName=supplied\n";
+    writeFileSync(configuration, lines);
+    writeFileSync(local("index"), "");
+    writeFileSync(local("serial"), "01\n");
+    runs.push(["ca", "-batch", "-config", configuration, "-cert", rootPem, "-keyfile", rootKey,
+      "-startdate", "20000101000000Z", "-enddate", "20000102000000Z",
+      "-extfile", extensions, "-in", request, "-out", certificate, "-notext"]);
+  } else {
+    runs.push(["x509", "-req", "-in", request, "-CA", rootPem, "-CAkey", rootKey, "-set_serial", "1", "-days", "1",
+      "-extfile", extensions, "-out", certificate]);
+  }
+  for (const args of runs) {
+    const run = spawnSync("openssl", args, { cwd: fixture.root, timeout: 12_000, encoding: "utf8" });
     assert.equal(run.status, 0, run.error?.message ?? run.stderr);
   }
   return { certificate, key, ca: readFileSync(rootPem, "utf8"), token: randomBytes(32).toString("hex") };

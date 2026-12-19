@@ -323,7 +323,9 @@ mod tests {
     use writwell_core::{Classification, Request, Selector};
     use writwell_evidence::{
         Bytes,
-        management::{Pin, ServerRevision, ServerStatus},
+        management::{
+            EndpointTrust, HttpProtocol, Pin, RemoteTransport, ServerRevision, ServerStatus,
+        },
     };
 
     const SOURCE: &str = include_str!("../../../contracts/examples/local-read.yaml");
@@ -342,12 +344,21 @@ mod tests {
         }
 
         fn with_source(source: &str) -> (Self, Authority) {
+            Self::with_profile(source, false)
+        }
+
+        fn with_profile(source: &str, tls: bool) -> (Self, Authority) {
             let temp = tempfile::tempdir().unwrap();
             let path = temp.path().join("state").join("owner.sqlite");
             let contract = compile(source.as_bytes()).unwrap();
             let policy = policy_record(&contract).unwrap();
             let server = ServerRevision {
-                remote: None,
+                remote: tls.then_some(RemoteTransport::StreamableHttp {
+                    protocol: HttpProtocol::Modern,
+                    endpoint: Bytes([20; 32]),
+                    trust: EndpointTrust::ConfiguredCaTls,
+                    credential_configured: true,
+                }),
                 server: "project-fs".parse().unwrap(),
                 launch: Bytes([11; 32]),
                 pins: vec![Pin {
@@ -356,8 +367,15 @@ mod tests {
                     action: "read".parse().unwrap(),
                     resource_argument: "path".into(),
                     schema: Bytes([7; 32]),
-                    flow: DataFlow::Local {
-                        classification: Classification::Confidential,
+                    flow: if tls {
+                        DataFlow::Transfer {
+                            classification: Classification::Public,
+                            destination: "synthetic".parse().unwrap(),
+                        }
+                    } else {
+                        DataFlow::Local {
+                            classification: Classification::Confidential,
+                        }
                     },
                 }],
             };
@@ -374,13 +392,14 @@ mod tests {
                 approval_seconds: 10,
                 max_records: 128,
             };
-            let mut owner = Authority::initialize_managed(
+            let mut owner = Authority::initialize_owner(
                 Database::initialize(&path).unwrap(),
                 context.clone(),
                 Timestamp(1),
                 Capture::AuthorizationMetadata,
                 None,
                 Some(&snapshot),
+                tls.then_some(4),
             )
             .unwrap();
             for (change, source) in [
@@ -523,6 +542,85 @@ mod tests {
             };
             reservation
         }
+    }
+
+    #[test]
+    fn deployment_selection_commits_with_evidence_and_reopens_as_one_transition() {
+        let source =
+            format!("{SOURCE}\ninformation_flow:\n  destinations:\n    synthetic: public\n");
+        let (fixture, mut owner) = Fixture::with_profile(&source, true);
+        let mut replacement = fixture.server;
+        replacement.launch = Bytes([21; 32]);
+        let server_digest = replacement.digest().unwrap();
+        let mut snapshot = fixture.snapshot.clone();
+        snapshot
+            .servers
+            .insert(replacement.server.clone(), server_digest);
+        let target = snapshot.digest().unwrap();
+        for change in [
+            Change::AdmitServer {
+                record: replacement,
+            },
+            Change::ValidateServer {
+                digest: server_digest,
+            },
+            Change::CreateSnapshot { snapshot },
+        ] {
+            let revision = owner.registry().unwrap().revision;
+            owner.manage(revision, change, None, Timestamp(3)).unwrap();
+        }
+        let revision = owner.registry().unwrap().revision;
+        let change = Change::SelectDeployment {
+            digest: target,
+            rollback: false,
+        };
+        assert!(
+            owner
+                .manage(revision, change.clone(), None, Timestamp(4))
+                .is_err()
+        );
+        let before = owner.evidence_bundle().unwrap().receipts;
+        let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            owner.manage_transaction(revision, change, None, Timestamp(4), || {
+                panic!("synthetic interruption before deployment commit");
+            })
+        }));
+        assert!(interrupted.is_err());
+        assert_eq!(owner.registry().unwrap().deployment, None);
+        assert_eq!(owner.evidence_bundle().unwrap().receipts, before);
+        drop(owner);
+
+        let mut owner = Authority::open_managed(
+            Database::open(&fixture.path).unwrap(),
+            fixture.context.clone(),
+            None,
+            Some(&fixture.snapshot),
+        )
+        .unwrap();
+        assert_eq!(owner.registry().unwrap().revision, revision);
+        assert_eq!(
+            owner
+                .select_deployment(revision, target, false, Timestamp(4))
+                .unwrap(),
+            revision + 1
+        );
+        drop(owner);
+
+        let owner = Authority::open_managed(
+            Database::open(&fixture.path).unwrap(),
+            fixture.context,
+            None,
+            Some(&fixture.snapshot),
+        )
+        .unwrap();
+        assert_eq!(owner.registry().unwrap().deployment, Some(target));
+        let receipts = owner.evidence_bundle().unwrap().receipts;
+        assert_eq!(receipts.len(), before.len() + 1);
+        assert_eq!(&receipts[..before.len()], before);
+        assert!(
+            matches!(&receipts.last().unwrap().event, Event::ManagementV1 { change, .. }
+            if matches!(change.as_ref(), Change::SelectDeployment { digest, rollback: false } if *digest == target))
+        );
     }
 
     #[test]
