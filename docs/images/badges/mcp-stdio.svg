@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="22" viewBox="0 0 180 22" role="img" aria-label="MCP stdio tools: 2026-07-28">
+  <rect width="180" height="22" rx="4" fill="#161D19"/>
+  <path d="M101 4v14" stroke="#607166"/>
+  <g font-family="system-ui, sans-serif" font-size="11" text-anchor="middle">
+    <text x="50.5" y="15" fill="#E6E5D9">MCP stdio tools</text>
+    <text x="140.5" y="15" fill="#B9D6BF">2026-07-28</text>
+  </g>
+</svg>

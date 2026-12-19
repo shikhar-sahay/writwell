@@ -36,7 +36,11 @@ pnpm --dir integration/mcp install --frozen-lockfile
 pnpm --dir integration/mcp test
 ```
 
-The [README](README.md#run-the-real-gateway-demonstration) includes the PowerShell command for running the pinned Node 24 test with Node 22 installed.
+To run the focused [README demonstration](README.md#run-the-real-gateway-demonstration) with Node 22 still on your Windows PATH, use the pinned Node 24 package after the frozen integration install.
+
+```powershell
+npm.cmd exec --yes --package=node@24.23.0 -- node --test --test-name-pattern "real signed evidence verifies offline" integration/mcp/demo.test.mjs
+```
 
 Run the real workstation acceptance after building the frontend and the crash-checkpoint binary above. Install Chromium with `--with-deps` on Linux when its system dependencies are absent.
 
@@ -45,6 +49,16 @@ pnpm --dir integration/mcp exec playwright install chromium
 pnpm --dir integration/mcp test:browser
 ```
 
-For M6, run `node --test integration/mcp/adversarial.test.mjs` and the [Python interoperability fixture](docs/compatibility/mcp-matrix.md). The [benchmark methodology](docs/benchmarks/methodology.md) and [candidate guide](docs/release/packaging.md) contain the release checks.
+For defensive regression coverage, run `node --test integration/mcp/adversarial.test.mjs` and the [Python interoperability fixture](docs/compatibility/mcp-matrix.md). The [benchmark methodology](docs/benchmarks/methodology.md) and [candidate guide](docs/release/packaging.md) contain the release checks.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| [crates](crates/) | Rust CLI, runtime, contract, storage, evidence, analysis, and operator API |
+| [frontend](frontend/) and [assets](assets/) | React workstation and shared brand assets |
+| [contracts](contracts/), [verification](verification/), and [integration](integration/) | Synthetic policies, finite scenarios, and real MCP and browser fixtures |
+| [scripts](scripts/) | Documentation validation, preview tooling, and candidate packaging |
+| [docs](docs/) | Guides, specifications, security evidence, and engineering history |
 
 Submit coherent, reviewable commits with the relevant tests and documentation. State actual checks and blockers in the handoff. Use `git diff --check` before committing, and keep secrets, generated output, databases and private evidence out of Git. Keep dependency lockfiles under version control.

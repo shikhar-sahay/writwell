@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="22" viewBox="0 0 154 22" role="img" aria-label="M9 acceptance: verified">
+  <rect width="154" height="22" rx="4" fill="#161D19"/>
+  <path d="M103 4v14" stroke="#607166"/>
+  <g font-family="system-ui, sans-serif" font-size="11" text-anchor="middle">
+    <text x="51.5" y="15" fill="#E6E5D9">M9 acceptance</text>
+    <text x="128.5" y="15" fill="#B9D6BF">verified</text>
+  </g>
+</svg>

@@ -48,11 +48,11 @@ A live configuration includes a `security` object. Offline validation and upstre
 | `durability` | `wal_full`. |
 | `recovery` | `mark_unknown`. |
 
-Initialize the database with `writwell storage init --config <path>`, which creates a new dedicated private directory. Initialize the operator with `writwell operator --config <path> init` before launching the gateway. The configured contract lifetime begins at storage initialization. Use distinct directories for separate security contexts. See [durable authorization](durable-authorization.md) and [approval authority](approval-authority.md).
+Initialize the database with `writwell storage init --config <path>`, which creates a new dedicated private directory. Initialize the operator with `writwell operator --config <path> init` before launching the gateway. The configured contract lifetime begins at storage initialization. Use distinct directories for separate SQLite owners. Opt-in multi-context sessions share one owner's directory. See [durable authorization](durable-authorization.md) and [approval authority](approval-authority.md).
 
 ## Enrollment and fingerprinting
 
-`validate` checks configuration, local paths and the contract with no subprocess launch. `inspect` launches configured executables and performs discovery and listing only. It emits the discovered schemas and candidate fingerprints for explicit operator review. An all-zero digest can be used as a syntactically valid placeholder while preparing a draft for inspection. `serve` requires an exact match for all bindings and fails startup on any mismatch. The executable validates pins without changing the configuration.
+`validate` checks configuration, local paths and the contract with no subprocess launch. `inspect` launches configured executables and performs discovery and listing only. It emits the discovered schemas and candidate fingerprints for explicit operator review. An all-zero digest can be used as a syntactically valid placeholder while preparing a draft for inspection. Standalone `serve` requires matching tool schemas and fails startup on a mismatch. Managed mode makes the affected upstream unavailable and can continue serving unaffected routes. Validation preserves the declared pins.
 
 The database may be initialized or upgraded offline using the [storage and evidence commands](cli.md#durable-state-and-evidence). M4 replay capture is selected at that boundary.
 

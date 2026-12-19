@@ -1,6 +1,6 @@
 # Install an internal release candidate
 
-Writwell candidates contain the CLI, built workstation and dependency notices. Windows x86_64 uses a ZIP. Linux x86_64 uses a tar.gz archive built and exercised on Ubuntu 24.04. Other Linux distributions and Windows architectures require separate compatibility testing. Choose the archive and checksum from the same trusted private CI run. Runtime use needs the candidate executable, compatible OS libraries and an independently supplied configured upstream. The included synthetic demonstration uses Python 3.13 and the standard library. Cargo, pnpm and a source checkout are unnecessary for running the package.
+Writwell candidates contain the CLI, built workstation and dependency notices. Windows x86_64 uses a ZIP. Linux x86_64 uses a tar.gz archive built and exercised on Ubuntu 24.04. Other Linux distributions and Windows architectures require separate compatibility testing. Select the archive for the exact reviewed source commit and obtain the expected digest through a separate trusted channel. The [candidate registry](preview/candidates.md) identifies the matching engineering records. Runtime use needs the candidate executable, compatible OS libraries and an independently supplied configured upstream. The included synthetic demonstration uses Python 3.13 and the standard library. Cargo, pnpm and a source checkout are unnecessary for running the package.
 
 ## Native prerequisites
 
@@ -9,7 +9,7 @@ Writwell candidates contain the CLI, built workstation and dependency notices. W
 
 ## Verify and extract
 
-Obtain the archive and expected SHA-256 through the authorized private channel. Substitute the exact filename and verify the digest before extraction. The SHA-256 establishes integrity relative to that trusted copy. For a checkout-based verification of every manifest entry and a fresh extraction directory, use the [candidate verifier](packaging.md).
+Obtain the archive through the authorized private channel and use the independently supplied SHA-256 expected for that archive. Substitute the exact filename and verify the digest before extraction. The SHA-256 establishes integrity relative to that trusted copy. For a checkout-based verification of every manifest entry and a fresh extraction directory, use the [candidate verifier](packaging.md).
 
 ```powershell
 $archive = '.\writwell-<identity>.zip'

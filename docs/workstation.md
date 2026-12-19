@@ -31,7 +31,8 @@ For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. 
 | Page | Workflow |
 | --- | --- |
 | Overview | Check connectivity, durable state, budget, last observed upstream status and recent activity. |
-| Live Sessions | Inspect the bound session and its timeline, and explicitly confirm eligible termination. |
+| Live Sessions | Inspect the bound standalone session and its timeline, and explicitly confirm eligible termination. |
+| Authorization contexts | In multi-context mode, review visible sessions and workflows, their budgets and confidentiality, and eligible scoped actions. |
 | Contracts | Inspect the active compiled rules and source. Validate a draft or compare its compiled fields. |
 | Approvals | Review the exact binding, commitment and expiration before issuing, denying or revoking a grant. |
 | Replay Lab | Select a signed bundle, trusted key and contract. Compare recorded and hypothetical decisions. |

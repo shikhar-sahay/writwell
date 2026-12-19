@@ -1,166 +1,108 @@
-<img src="assets/brand/monogram-dark.svg" alt="" width="64" height="64">
+<div align="center">
+  <img src="assets/brand/monogram-dark.svg" alt="" width="56" height="56">
+  <h1>writwell.</h1>
+  <p><strong>Autonomy, duly authorized.</strong></p>
+  <p>A local MCP gateway that governs agent tool calls, signs authorization and execution records, and supports offline replay and verification.</p>
+</div>
 
-# Writwell
+[![M9 engineering acceptance verified](docs/images/badges/m9-verified.svg)](docs/engineering/handoffs/WW-M9-01.md) [![MCP 2026-07-28 stdio tools](docs/images/badges/mcp-stdio.svg)](docs/compatibility/mcp-matrix.md)
 
-**Autonomy, duly authorized.**
+[Quick start](#quick-start) Â· [Architecture](#how-writwell-works) Â· [Documentation](#documentation) Â· [Project status](#project-status)
 
-**Define. Enforce. Verify.**
+Agents can ask tools to read files, write records, or call services. Writwell gives operators a place to decide which of those actions may run. Before forwarding a call, the gateway checks the exact server, tool, action, and resource. Those rules live in an [Agent Execution Contract (AEC)](docs/specifications/execution-contract.md).
 
-Writwell is a contract-driven security runtime for autonomous AI agents. The local MCP gateway mediates configured tools with durable authorization, single-use human approval and crash recovery. The authenticated local workstation lets operators review approvals, inspect durable sessions and signed evidence, replay traces and check bounded policy scenarios.
+## What Writwell does
 
-An **Agent Execution Contract (AEC)** defines the server, tool, action and resource combinations an operator permits or denies. It can require approval for an exact request, bound the lifetime and reservation budget of a session, and govern transfers to named destinations using trusted classification metadata.
+| Capability | How it works |
+| --- | --- |
+| Govern tool execution | Exact policy rules, pinned tool schemas, and managed executable and script identity checks constrain eligible calls. Immutable policy and server revisions form configuration snapshots. |
+| Manage durable authority | The gateway records budget reservations and consumes single-use approvals bound to exact requests. Opt-in multi-context mode adds session, workflow, and owner-wide limits, confidentiality inherited across workflows and checked on transfers, scoped operator roles, and targeted revocation. |
+| Inspect and verify | The authenticated loopback workstation supports live review and administration. Signed receipts support independent verification, baseline and counterfactual replay, and checks against finite policy scenarios. |
 
+## How Writwell works
 
-The opt-in [M9 multi-context authority](docs/specifications/multi-context-authority.md) provides scoped sessions, shared budgets and targeted revocation under a single SQLite owner.
+```mermaid
+flowchart LR
+    Agent["Agent / MCP client"] -->|"MCP over stdio"| Gateway["Writwell MCP gateway"]
+    Gateway --> Authority["Authorize and reserve in SQLite"]
+    Authority -->|"Committed attempt"| Dispatch["Gateway dispatch"]
+    Dispatch --> Upstream["Pinned upstream MCP servers"]
+    Registry["Policy and server registry"] --> Authority
+    Operator["Operator workstation"] -.->|"Review and administer"| Authority
+    Authority -->|"Signed records"| Evidence["Evidence bundle"]
+    Evidence --> Analysis["Offline verification and replay"]
+```
 
-## Install a private candidate
+The gateway owns dispatch. The workstation sends authorized operator actions to the gateway over a separate local channel. Offline tools read artifacts and evaluate models. [System architecture](docs/architecture/overview.md)
 
-Internal candidates target Windows x86_64 and Ubuntu 24.04 x86_64. Obtain the matching archive through authorized private CI access, verify its expected digest before extraction, and keep the CLI beside the bundled workstation directory. The install guide includes a standalone local demo. [Install guide](docs/release/install.md) Â· [Release assurance](docs/release/review/README.md)
+## Quick start
 
-Writwell mediates the MCP 2026-07-28 stdio tools subset. [Compatibility matrix](docs/compatibility/mcp-matrix.md) Â· [Security evaluation](docs/security/adversarial-evaluation.md) Â· [Performance results](docs/benchmarks/results.md)
+### Build from source
 
-## Run the real gateway demonstration
-
-From the repository root, build the CLI and install the pinned integration packages. The official SDK client exercises Writwell against both an instrumented MCP server and the independent filesystem server. The filesystem fixture uses a disposable temporary directory. The allowed write returns the real upstream result, and the denied write leaves the invocation count at one and the prohibited file absent.
+Use a private checkout with the pinned Rust toolchain and host build prerequisites. From the repository root, build the CLI and validate an example contract. [Toolchains and prerequisites](CONTRIBUTING.md#toolchains)
 
 ```sh
 cargo build --locked -p writwell-cli
+cargo run --locked -p writwell-cli -- contract validate contracts/examples/local-read.yaml
+```
+
+The binary is `target/debug/writwell` on Linux and `target\debug\writwell.exe` on Windows. Use that path in the following examples if `writwell` is outside your PATH.
+
+### Run the real gateway demonstration
+
+Use Node.js 24.23.0 and pnpm 10.12.4 for the MCP fixture. Run these commands from the checkout after building the CLI. [Full test suite and PowerShell notes](CONTRIBUTING.md#quality-gates)
+
+```sh
 cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
 pnpm --dir integration/mcp install --frozen-lockfile
-pnpm --dir integration/mcp test
+node --test --test-name-pattern "real signed evidence verifies offline" integration/mcp/demo.test.mjs
 ```
 
-The integration suite uses Node 24.23.0. In PowerShell, use `pnpm.cmd` if script execution policy blocks `pnpm.ps1`. If the existing Windows Node installation is 22, run the test through the pinned Node 24 package with `npm.cmd exec --yes --package=node@24.23.0 -- node --test integration/mcp/demo.test.mjs`.
+The [synthetic policy](integration/mcp/fixtures/contract.yaml) allows a write to `allowed.txt`, denies `denied.txt`, and requires approval for `approval.txt`. The fixture starts the real gateway and a counting upstream, checks that the denied call produces zero upstream calls, and approves the pending request through the operator channel. The client resubmits the exact request to use the grant. The same run observes crash recovery and verifies the resulting evidence offline.
 
-The real approval and crash tests initialize a private database and operator credential, launch the gateway, receive and review a pending challenge, authenticate and confirm approval, resubmit the exact write, and inspect the recovered session after restart. The instrumented upstream independently counts calls. The crash hooks exist in a separate test binary.
+### Start the operator workstation
 
-For an operator-controlled configuration, initialize durable state before launching the gateway through your MCP client. Run operator commands in a separate terminal while the gateway is ready.
-
-```text
-writwell gateway validate --config <path>
-writwell gateway inspect --config <path>
-writwell storage init --config <path>
-writwell operator --config <path> init
-writwell gateway serve --config <path>
-writwell operator --config <path> approvals list
-writwell operator --config <path> approvals show <challenge-id>
-writwell operator --config <path> approvals approve <challenge-id>
-writwell operator --config <path> executions list
-writwell operator --config <path> sessions inspect
-```
-
-Approval requires typing `APPROVE <challenge-id>` after reading the exact review record. Resubmit the same tool call after approval. To recover, relaunch with the same configuration and inspect the session and executions again. The [gateway configuration specification](docs/specifications/gateway-configuration.md) explains enrollment and provides the tested configuration fixture.
-
-## Launch the operator workstation
-
-From the repository root, build the CLI and production frontend.
+Build the workstation with Node.js 22.17.0 and pnpm 10.12.4. Use a trusted `gateway.json` with durable state and operator credentials already initialized. Configure your MCP client to launch `writwell gateway serve --config gateway.json` before opening the workstation for live operations. [Gateway setup](docs/specifications/gateway-configuration.md#durable-security) Â· [Workstation guide](docs/workstation.md#launch)
 
 ```sh
-cargo build --locked -p writwell-cli
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
+writwell workstation serve --config gateway.json --assets frontend/dist
 ```
 
-With the configured MCP gateway running, start the workstation in another terminal.
+Open the printed loopback URL and enter the one-use code from the terminal.
 
-```text
-writwell workstation serve --config gateway.json --assets frontend/dist --port 3217
-```
+### Inspect signed evidence
 
-Open the printed numeric loopback address and enter the one-use code shown in the terminal. The gateway owns the database and remains the only process that can dispatch tools. The browser can inspect committed history and review an exact request. An MCP client must resubmit that request to use an eligible grant. See the [workstation guide](docs/workstation.md) for Windows and Linux commands, browser acceptance and artifact handling.
+As the gateway owner, stop the gateway before export. Use new output paths and retain the trusted key and checkpoint independently of the bundle. [Evidence trust and replay capture](docs/specifications/evidence.md)
 
-![Workstation overview during the real isolated MCP demonstration](docs/images/workstation/overview.png)
-
-## Manage trusted configurations
-
-Opt in with `managed: true` on a new durable gateway configuration. Admit immutable revisions from trusted local configuration, validate live MCP inventory against pinned schemas, and select validated policy and server revisions as a snapshot. Activation selects a default for future contexts. A running workflow keeps its original binding. Server disable closes new attempts under the same owner. See the [managed configuration guide](docs/specifications/managed-configuration.md) for setup, a real three-server demonstration and security boundaries.
-
-## Verify evidence and analyze a trace
-
-Use `writwell storage init --config <path> --capture-replay` when initializing a new session whose normalized authorization metadata may be included in evidence. The default capture retains commitments and excludes resource labels and raw payloads. Existing M3 state can be upgraded offline with `writwell storage migrate --config <path>`. The activation receipt labels earlier history as unsigned.
-
-Stop the gateway before exporting evidence. Choose protected output locations and retain the checkpoint and trusted public key independently.
-
-```text
+```sh
 writwell evidence key --config gateway.json --out trusted-key.json
 writwell evidence checkpoint --config gateway.json --out checkpoint.json
 writwell evidence export --config gateway.json --out evidence.json
-writwell evidence verify --bundle evidence.json --trusted-key trusted-key.json --checkpoint checkpoint.json --json
-writwell replay baseline --bundle evidence.json --trusted-key trusted-key.json --contract contract.yaml --json
-writwell replay compare --bundle evidence.json --trusted-key trusted-key.json --contract alternative.yaml --mode sequential --json
-writwell verify check --scenario verification/examples/sensitive-transfer.json --out counterexample.json --json
-writwell verify reproduce --counterexample counterexample.json --json
+writwell evidence verify --bundle evidence.json --trusted-key trusted-key.json --checkpoint checkpoint.json
 ```
 
-The included synthetic scenario is intentionally over-permissive and returns exit code 5 with a real model counterexample. The pinned integration suite above demonstrates allowed and denied MCP calls, approval, process termination, anchored evidence, tamper detection and zero new upstream calls during offline analysis. Its fixture runs on Linux and Windows. See the [CLI reference](docs/specifications/cli.md), [signed evidence](docs/specifications/evidence.md), [trace replay](docs/specifications/replay.md) and [bounded verification](docs/specifications/verification.md).
+## Security model
 
-## Offline contract quickstart
+Writwell governs calls routed through its configured gateway. It relies on trusted upstream executables, accurate tool bindings and classification metadata, and protected local state. Direct tool access and host-level information flow are outside that boundary.
 
-Use Rust 1.100.1, Node.js 22.17.0 or a later 22.x patch, and pnpm 10.12.4. Windows requires the MSVC C++ build tools and Windows SDK. Linux requires a native C toolchain.
+If a call is interrupted after dispatch may have begun, its outcome can remain unknown. The reservation stays charged, and Writwell does not automatically retry it. A trusted key verifies signed records, and an independently retained checkpoint establishes coverage through its sequence. Bounded verification covers the declared model and search limits. [Threat model](docs/security/threat-model.md) Â· [Supported claims](docs/security/claims.md)
 
-```sh
-git clone https://github.com/shikhar-sahay/writwell.git
-cd writwell
-cargo build --workspace --locked
-cargo run -p writwell-cli --locked -- --help
-cargo run -p writwell-cli --locked -- status
-cargo run -p writwell-cli --locked -- contract validate contracts/examples/local-read.yaml
-cargo run -p writwell-cli --locked -- contract inspect contracts/examples/approved-update.yaml --json
-cargo run -p writwell-cli --locked -- contract digest contracts/examples/local-read.yaml
-```
+## Documentation
 
-Evaluate the synthetic read request at a caller-supplied Unix timestamp.
-
-```sh
-cargo run -p writwell-cli --locked -- contract evaluate contracts/examples/local-read.yaml --server project-fs --tool read_text_file --action read --resource notes/overview.txt --session review-1 --request request-1 --classification public --at 100 --json
-```
-
-Evaluation uses a fresh session snapshot and returns a policy decision. It makes no reservation or upstream request. Use `writwell contract --help` for options. See the [execution contract specification](docs/specifications/execution-contract.md#cli) for exit codes and JSON output.
-
-## Capabilities
-
-| Capability | Status |
+| I want toâ€¦ | Start here |
 | --- | --- |
-| Strict YAML compilation, canonical SHA-256 identity and deterministic authorization | Implemented in M1 |
-| In-memory sessions, atomic budget reservations and monotonic confidentiality | Implemented in the M1 contract library |
-| Request-bound approval challenges | Implemented in M1 |
-| Authenticated local workstation, live approvals, signed evidence and offline analysis | Implemented in M5 |
-| MCP 2026-07-28 stdio mediation and pinned tool binding validation | Implemented in M2 |
-| Durable authorization, one-use operator grants and conservative crash recovery | Implemented in M3 |
-| Signed receipts, independent checkpoints, counterfactual replay and bounded invariant verification | Implemented in M4 |
-| Host sandboxing and general-purpose data provenance | Outside project scope |
+| Run Writwell locally | [CLI reference](docs/specifications/cli.md) Â· [Workstation guide](docs/workstation.md) |
+| Define and administer policy | [Execution contracts](docs/specifications/execution-contract.md) Â· [Managed configuration](docs/specifications/managed-configuration.md) Â· [Multi-context authority](docs/specifications/multi-context-authority.md) |
+| Investigate a decision | [Evidence](docs/specifications/evidence.md) Â· [Replay](docs/specifications/replay.md) Â· [Bounded verification](docs/specifications/verification.md) |
+| Integrate or contribute | [MCP compatibility](docs/compatibility/mcp-matrix.md) Â· [Development and tests](CONTRIBUTING.md) Â· [CI workflow](.github/workflows/ci.yml) |
+| Check engineering evidence | [Benchmarks](docs/benchmarks/results.md) Â· [Engineering handoffs](docs/engineering/handoffs/README.md) Â· [Full documentation](docs/README.md) |
 
-The gateway derives exact resource labels from validated arguments and trusts operator-controlled tool bindings and confidentiality metadata. Upstream filesystem access and effects remain the executable's responsibility. Direct tool access remains outside this boundary. An interrupted call can have an unknown outcome. Review upstream state before deliberately submitting another operation. The [threat model](docs/security/threat-model.md) describes the remaining assumptions.
+## Project status
 
-## Repository structure
+Engineering acceptance through M9 is complete. The tested MCP surface is the **2026-07-28 stdio tools subset**. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M9 acceptance](docs/engineering/handoffs/WW-M9-01.md) Â· [Private installation guide](docs/release/install.md) Â· [Package verification](docs/release/preview/candidates.md)
 
-| Path | Purpose |
-| --- | --- |
-| `crates/writwell-core/` | Validated identities and normalized request values |
-| `crates/writwell-contract/` | Compilation, canonical identity, evaluation and in-memory state |
-| `crates/writwell-mcp/` | Bounded MCP JSON-RPC and stdio framing |
-| `crates/writwell-runtime/` | Trusted bindings, authenticated operator transport and supervised dispatch |
-| `crates/writwell-storage/` | SQLite authority, approvals, execution ledger and signed evidence |
-| `crates/writwell-evidence/` | Receipt encoding, Ed25519, checkpoint and bundle verification |
-| `crates/writwell-verification/` | Offline replay and finite authorization exploration |
-| `crates/writwell-cli/` | Gateway, operator and offline analysis commands |
-| `integration/mcp/` | Official SDK and independent filesystem interoperability tests |
-| `contracts/examples/` | Synthetic, runnable contract fixtures |
-| `verification/examples/` | Synthetic finite verification scenarios |
-| `crates/writwell-api/` | Authenticated loopback HTTP service, live operator delegation and bounded offline jobs |
-| `frontend/` | Connected React operator workstation |
-| `docs/` | Specifications, architecture, security and engineering handoffs |
-| `assets/brand/` | Canonical provisional SVG assets |
-| `scripts/` | Documentation checks |
+The private preview remains **HOLD**. Public release and external access require [explicit owner authorization](docs/release/preview/authorization.md).
 
-See the [roadmap](ROADMAP.md), [documentation index](docs/README.md), [engineering handbook](AGENTS.md), [quality gates](CONTRIBUTING.md) and [M5 handoff](docs/engineering/handoffs/WW-M5-01.md).
-
-Licensing and public release decisions require owner approval.
-
-Engineering packages with a bundled preview script support the [synthetic preview toolkit](docs/release/preview/toolkit.md). Private distribution and evaluator access remain subject to the owner authorization record.
-
-Release operators can use the [private candidate registry](docs/release/preview/candidates.md) for offline archive verification and the [local diagnostic workflow](docs/release/preview/diagnostics.md) for synthetic failures.
-
-The [private preview evaluator guide](docs/release/preview/evaluator-start.md) documents a synthetic-only rehearsal. External delivery is controlled by the [owner decision process](docs/release/preview/launch-decision.md).
-
-[Durable workflows](docs/specifications/workflow-security-model.md) connect configured MCP tools through one authorization context, with durable confidentiality, a shared budget and authenticated lifecycle controls. Private distribution still requires the ownerâ€™s approval.
+**Define. Enforce. Verify.**

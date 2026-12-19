@@ -9,7 +9,7 @@ Run `writwell workstation serve --config <file> [--assets <path>] [--port 3217]`
 For a supervised workstation, `workstation serve --lifetime stdin` shuts down the loopback service when its supervisor closes standard input. The default `--lifetime terminal` is intended for an interactive terminal.
 
 
-`writwell workstation serve --help` lists the supported options. See [local launch](../workstation.md#launch) and the [operator API](operator-api.md).
+`writwell workstation --help` lists the supported options. See [local launch](../workstation.md#launch) and the [operator API](operator-api.md).
 
 ## Durable state and evidence
 
@@ -30,7 +30,7 @@ Initialize the separate operator credential with `operator --config <path> init`
 | Command | Input and behavior |
 | --- | --- |
 | `replay validate --bundle <path> --trusted-key <path> [--checkpoint <path>] [--json]` | Validates the signed input chain and optional anchor. |
-| `replay baseline --bundle <path> --trusted-key <path> --contract <path> [--checkpoint <path>] [--json]` | Recomputes recorded decisions from a replay-captured bundle and the original contract. |
+| `replay baseline --bundle <path> --trusted-key <key>` with either `--contract <path>` or `--contract-set <path>` | Recomputes recorded decisions from a replay-captured bundle. Each evaluated context needs its original contract. Optional `--checkpoint <path>` and `--json` are supported. |
 | `replay compare --bundle <path> --trusted-key <path> --contract <path> [--mode independent\|sequential] [--checkpoint <path>] [--json]` | Compares a compiled alternative contract. Independent mode is the default. |
 | `verify scenario --scenario <path> [--json]` | Validates the finite scenario and reports its identity and bounds. |
 | `verify check --scenario <path> [--max-depth <n>] [--max-states <n>] [--max-transitions <n>] [--out <path>] [--json]` | Explores the declared model. An optional output path saves a discovered counterexample. |

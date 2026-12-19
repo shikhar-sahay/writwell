@@ -1,6 +1,6 @@
 # System architecture
 
-The MCP 2026-07-28 gateway uses durable authorization, one-use operator approvals and conservative recovery. M4 commits signed evidence with operational state and supports offline verification and analysis. M5 adds an authenticated browser workstation for operating the same local gateway.
+The MCP 2026-07-28 stdio gateway uses durable authorization, single-use operator approvals, and conservative recovery. It commits signed evidence with operational state. The authenticated workstation operates the same local authority, and offline tools verify evidence, replay decisions, and check bounded scenarios.
 
 The private candidate pairs the executable with a built workstation directory and a digest manifest. Installed execution resolves assets relative to the executable. [Package design](../release/packaging.md)
 
@@ -27,7 +27,7 @@ flowchart LR
 4. After reservation, the gateway rechecks the upstream generation and pin. The authority rechecks session validity and revision and durably commits an attempt. Only then does the gateway construct the private, non-cloneable permit that owns the exact normalized arguments, the committed reservation and the checked upstream binding.
 5. The transport makes one send attempt and correlates the response by generation and separate upstream request ID. The runtime validates the returned value and commits the observed outcome before emitting success or a tool error. Timeout, unexpected responses and connection loss carry uncertainty and retain the reservation. There is no automatic retry or refund.
 
-MCP statelessness applies to the protocol envelope. The process-bound Writwell authorization session is operator-owned, and the client cannot select it. The trusted clock anchors Unix time once at startup and advances it using monotonic elapsed time. Operational deadlines use Tokio's monotonic timer.
+MCP statelessness applies to the protocol envelope. In standalone mode, the operator binds the gateway process to its authorization session. In opt-in multi-context mode, the gateway resolves the session from the client's provisioned capability. Session identifiers convey no authority. The trusted clock anchors Unix time once at startup and advances it using monotonic elapsed time. Operational deadlines use Tokio's monotonic timer.
 
 Direct children use explicit executable paths, argument vectors, a configured working directory and allowlisted environment inheritance. Each child has piped stdin and stdout and a drained stderr pipe. The supervisor closes the input and waits for a short grace period, then force-terminates and reaps the direct child within the remaining deadline. It invalidates the process generation on protocol or transport failures. A cancellation of the current request or downstream EOF stops gateway work and runs cleanup. Descendant processes are outside this lifecycle.
 
@@ -57,7 +57,7 @@ flowchart LR
     API -->|"bounded artifact jobs"| Analysis["Contract, evidence, replay and bounded verification"]
 ```
 
-The browser receives scoped session credentials. The workstation server delegates live decisions and reads over the existing owner channel. It hosts the frontend, tracks committed updates and runs resource-bounded analysis. Gateway disconnects suspend live operations and preserve selected-artifact workflows. See the [ownership decision](decisions/0008-workstation-owner-boundary.md) and [operator API](../specifications/operator-api.md).
+The browser authenticates with a local session cookie that carries no MCP authority. The workstation server delegates live decisions and reads over the existing owner channel and, when launched in scoped mode, uses the verified operator login loaded at startup. It hosts the frontend, tracks committed updates and runs resource-bounded analysis. Gateway disconnects suspend live operations and preserve selected-artifact workflows. See the [ownership decision](decisions/0008-workstation-owner-boundary.md) and [operator API](../specifications/operator-api.md).
 
 ## Evidence and offline analysis
 
@@ -92,6 +92,4 @@ The SQLite owner persists an immutable revision catalog, reusable snapshot descr
 ## Multi-context authority
 
 The [M9 authority](../specifications/multi-context-authority.md) resolves
-session capabilities, scoped operator roles and owner-wide accounting under the
-existing SQLite lock. Authorization reservations and final attempts continue
-through the same signed transaction and dispatch boundary.
+each session's capability, scoped operator roles, and hierarchical accounting under one exclusive SQLite lock. Multiple sessions and workflows share that owner. The gateway admits one governed operation at a time, with independent policy and lifecycle checks for each request. Reservations and final attempts use the same signed transaction and dispatch boundary.

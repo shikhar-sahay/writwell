@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesigned the README and documentation index and clarified local setup, scoped authority, and private-package verification guidance.
+
 
 - Opt-in multi-context managed authorization shares the existing SQLite owner, with scoped operator credentials, signed lifecycle changes, hierarchical accounting and executable input pins.
 - The operator workstation exposes scoped context metadata and confirms owner or reviewer actions. Offline replay and a finite context checker support the new evidence transitions.

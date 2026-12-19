@@ -2,9 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-M9-01 multi-context authorization |
+| Task | Repository and documentation polish |
 | Updated | 2026-12-19 IST |
 | Branch | main |
+
+## Repository and documentation polish
+
+The documentation pass starts from 59d2fa2bca248c4b76f1b3f54e50ee31a72877bd. Authenticated private main matched the clean baseline and the [M9 implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50377155991) passed all twelve jobs. The README now leads with the product, a gateway diagram, and a focused synthetic quick start. The documentation index is organized around reader tasks and links to the preserved engineering history. The owner record remains HOLD.
+
+Local verification covered required documentation and link targets, the sample contract, CLI usage, and the focused Node 24.23.0 demonstration using the existing M9 build. The demo verified 20 receipts with no change to the upstream invocation count during offline analysis. This is a documentation-only closeout.
 
 ## WW-M9-01 acceptance matrix
 
