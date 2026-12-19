@@ -1,6 +1,7 @@
 use crate::{
     config::Limits,
     gateway::{Gateway, GatewayError},
+    operator::{RuntimeHealth, http_healthy},
 };
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{
@@ -28,6 +29,7 @@ type Reply = Response<Full<Bytes>>;
 pub(crate) async fn run(
     listener: TcpListener,
     owner: Arc<Mutex<Gateway>>,
+    health: RuntimeHealth,
     limits: Limits,
 ) -> Result<(), GatewayError> {
     let authority = Arc::<str>::from(
@@ -47,10 +49,11 @@ pub(crate) async fn run(
                     continue;
                 }
                 let owner = owner.clone();
+                let health = health.clone();
                 let authority = authority.clone();
                 tasks.spawn(async move {
                     let service = service_fn(|req| async {
-                        Ok::<_, Infallible>(handle(req, &authority, &owner, limits).await)
+                        Ok::<_, Infallible>(handle(req, &authority, &owner, &health, limits).await)
                     });
                     let connection = http1::Builder::new()
                         .timer(TokioTimer::new())
@@ -70,6 +73,7 @@ async fn handle(
     req: Request<Incoming>,
     authority: &str,
     owner: &Mutex<Gateway>,
+    health: &RuntimeHealth,
     limits: Limits,
 ) -> Reply {
     let (parts, body) = req.into_parts();
@@ -82,7 +86,11 @@ async fn handle(
         return empty(StatusCode::FORBIDDEN);
     }
     if parts.uri.path() == "/healthz" && parts.method == Method::GET {
-        return empty(StatusCode::NO_CONTENT);
+        return empty(if http_healthy(health) {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE
+        });
     }
     if parts.uri.path() != "/mcp" {
         return empty(StatusCode::NOT_FOUND);

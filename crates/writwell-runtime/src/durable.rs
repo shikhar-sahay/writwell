@@ -108,6 +108,11 @@ impl Config {
         let security = self.durable()?;
         let mut serialized = serde_json::to_value(&self.settings)
             .map_err(|_| "cannot encode security configuration")?;
+        // A local listener changes how the same credentials reach this authority.
+        // Transport endpoints and credential references selected for egress remain pinned.
+        if let Some(settings) = serialized.as_object_mut() {
+            settings.remove("mcp_http");
+        }
         serialized.sort_all_objects();
         let mut identity = Sha256::new();
         identity.update(b"writwell.gateway-security.v1\0");

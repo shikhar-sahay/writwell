@@ -299,6 +299,7 @@ mod tests {
             let contract = compile(source.as_bytes()).unwrap();
             let policy = policy_record(&contract).unwrap();
             let server = ServerRevision {
+                remote: None,
                 server: "project-fs".parse().unwrap(),
                 launch: Bytes([11; 32]),
                 pins: vec![Pin {

@@ -68,6 +68,10 @@ impl Config {
             server: id.clone(),
             launch: Bytes(launch.finalize().into()),
             pins,
+            remote: match upstream {
+                UpstreamConfig::Http(config) => Some(config.evidence()?),
+                UpstreamConfig::Stdio(_) => None,
+            },
         };
         record.digest().map_err(|error| error.to_string())?;
         Ok(record)

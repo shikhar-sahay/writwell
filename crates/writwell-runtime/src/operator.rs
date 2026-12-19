@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     fs,
     net::{Ipv4Addr, SocketAddrV4},
@@ -44,9 +44,41 @@ pub(crate) type Shared = Arc<Mutex<Authority>>;
 pub(crate) struct Observations {
     upstreams: BTreeMap<ServerId, (&'static str, Timestamp)>,
     dispatch_quarantined: bool,
+    remote: BTreeSet<ServerId>,
+    http_mode: Option<&'static str>,
+    limits: Option<crate::config::Limits>,
 }
 
 pub(crate) type RuntimeHealth = Arc<Mutex<Observations>>;
+
+pub(crate) fn configure_health(settings: &crate::config::Settings) -> RuntimeHealth {
+    Arc::new(Mutex::new(Observations {
+        remote: settings
+            .upstreams
+            .iter()
+            .filter_map(|upstream| match upstream {
+                crate::config::UpstreamConfig::Http(config) => Some(config.id.clone()),
+                crate::config::UpstreamConfig::Stdio(_) => None,
+            })
+            .collect(),
+        limits: Some(settings.limits),
+        ..Observations::default()
+    }))
+}
+
+pub(crate) fn http_ready(health: &RuntimeHealth, dual: bool) -> Result<(), String> {
+    health
+        .lock()
+        .map_err(|_| "runtime health unavailable")?
+        .http_mode = Some(if dual { "stdio_and_http" } else { "http_only" });
+    Ok(())
+}
+
+pub(crate) fn http_healthy(health: &RuntimeHealth) -> bool {
+    health
+        .lock()
+        .is_ok_and(|state| !state.dispatch_quarantined && state.http_mode.is_some())
+}
 
 pub(crate) fn observe(
     health: &RuntimeHealth,
@@ -579,7 +611,14 @@ fn execute(
                 .lock()
                 .map_err(|_| writwell_storage::StorageError::State)?;
             status["upstreams"] = json!(health.upstreams.iter().map(|(server, (state, at))|
-                json!({"server":server,"last_observed":state,"observed_at":at})).collect::<Vec<_>>());
+                json!({"server":server,"last_observed":state,"observed_at":at,
+                    "transport":if health.remote.contains(server) { "streamable_http" } else { "stdio" }})).collect::<Vec<_>>());
+            status["deployment"] = json!({
+                "ingress":health.http_mode.unwrap_or("stdio"),
+                "configured_http_upstreams":health.remote.len(),
+                "configured_stdio_upstreams":health.upstreams.len().saturating_sub(health.remote.len()),
+                "limits":health.limits,
+            });
             status["dispatch_quarantined"] = json!(health.dispatch_quarantined);
             Ok(status)
         }

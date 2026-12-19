@@ -26,6 +26,33 @@ pub struct ServerRevision {
     pub server: ServerId,
     pub launch: Digest,
     pub pins: Vec<Pin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<RemoteTransport>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RemoteTransport {
+    StreamableHttp {
+        protocol: HttpProtocol,
+        endpoint: Digest,
+        trust: EndpointTrust,
+        credential_configured: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum HttpProtocol {
+    #[serde(rename = "2026-07-28")]
+    Modern,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndpointTrust {
+    LoopbackFixture,
+    PlatformTls,
+    ConfiguredCaTls,
 }
 
 impl ServerRevision {
@@ -40,6 +67,19 @@ impl ServerRevision {
                 .pins
                 .iter()
                 .any(|pin| !valid_name(&pin.alias) || !valid_name(&pin.resource_argument))
+            || self.remote.is_some()
+                && self
+                    .pins
+                    .iter()
+                    .any(|pin| !matches!(pin.flow, DataFlow::Transfer { .. }))
+            || matches!(
+                self.remote,
+                Some(RemoteTransport::StreamableHttp {
+                    trust: EndpointTrust::LoopbackFixture,
+                    credential_configured: true,
+                    ..
+                })
+            )
             || self.pins.iter().any(|pin| {
                 self.pins
                     .iter()

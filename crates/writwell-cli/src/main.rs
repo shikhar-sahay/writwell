@@ -22,7 +22,7 @@ Usage: writwell [OPTIONS | COMMAND]
 Commands:
   status          Display the current development milestone
   contract        Validate, inspect, digest or evaluate a contract
-  gateway         Validate, inspect or serve an MCP stdio gateway
+  gateway         Validate, inspect or serve an MCP gateway
   storage         Explicitly initialize durable authorization
   operator        Manage local credentials and review requests
   evidence        Export and independently verify signed evidence

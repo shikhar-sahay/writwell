@@ -8,8 +8,8 @@ use writwell_contract::{
 use writwell_core::{DataFlow, RequestId, SessionId, Timestamp, WorkflowId};
 use writwell_evidence::{
     Bundle, Chain, Error, Event, Execution, TrustedKey,
-    contexts::{Change, Decision, State, Transition},
-    management::{Digest, Registry},
+    contexts::{Change, Decision, Ingress, State, Transition},
+    management::{Digest, Registry, RemoteTransport},
 };
 
 #[derive(Serialize)]
@@ -27,6 +27,9 @@ pub struct Evaluation {
     pub session: SessionId,
     pub workflow: Option<WorkflowId>,
     pub snapshot: Digest,
+    pub ingress: Ingress,
+    pub upstream: Option<RemoteTransport>,
+    pub generation: u64,
     pub evaluated_policy: Digest,
     pub observed: Decision,
     pub hypothetical: Decision,
@@ -84,6 +87,7 @@ pub(crate) fn analyze(
         if let Event::ContextV1 { change } = &receipt.event
             && let Transition::Evaluation {
                 binding,
+                ingress,
                 request,
                 verdict,
                 reason,
@@ -226,6 +230,7 @@ pub(crate) fn analyze(
                     .apply(
                         &Transition::Evaluation {
                             binding: binding.clone(),
+                            ingress: *ingress,
                             request: request.clone(),
                             verdict: recalculated.verdict(),
                             reason: recalculated.reason(),
@@ -258,6 +263,15 @@ pub(crate) fn analyze(
                 session: binding.session.clone(),
                 workflow: binding.workflow.clone(),
                 snapshot: binding.snapshot,
+                ingress: *ingress,
+                upstream: registry
+                    .server_revisions
+                    .get(&binding.server_revision)
+                    .ok_or(Error::Context)?
+                    .record
+                    .remote
+                    .clone(),
+                generation: binding.generation,
                 evaluated_policy: selected,
                 observed: *decision,
                 hypothetical,

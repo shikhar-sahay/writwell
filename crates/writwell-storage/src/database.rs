@@ -532,6 +532,7 @@ mod tests {
             max_records: 64,
         };
         let server = ServerRevision {
+            remote: None,
             server: "files".parse().unwrap(),
             launch: Bytes([27; 32]),
             pins: vec![writwell_evidence::management::Pin {

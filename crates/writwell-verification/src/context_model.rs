@@ -6,7 +6,10 @@ use writwell_contract::{ReasonCode, Verdict};
 use writwell_core::{Classification, DataFlow, SessionId, Timestamp};
 use writwell_evidence::{
     Bytes, Error, Execution, RequestEvidence, canonical,
-    contexts::{Actor, Change, Decision, Lifecycle, Role, State, Transition},
+    contexts::{
+        Actor, Change, Decision, Ingress, Lifecycle, Phase, Role, State, Transition,
+        generation_matches,
+    },
     decode, hash,
     management::{
         self, Digest, Pin, PolicyRevision, Registry, ServerRevision, ServerStatus, Snapshot,
@@ -33,6 +36,15 @@ struct Scenario {
     max_depth: usize,
     max_states: usize,
     max_transitions: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    generation_scope: Option<GenerationScope>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum GenerationScope {
+    Matched,
+    Any,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -49,6 +61,17 @@ enum Step {
     ReplaceWorkflowA,
     RevokeReviewer,
     AuditorRevokesWorkflowA,
+    HttpRequestB,
+    ReplaceTransport,
+    LoseResponseA,
+}
+
+impl Step {
+    const TRANSPORT: [Self; 3] = [
+        Self::HttpRequestB,
+        Self::ReplaceTransport,
+        Self::LoseResponseA,
+    ];
 }
 
 impl Step {
@@ -75,6 +98,9 @@ enum Property {
     OwnerBudget,
     OperatorPermission,
     InformationFlow,
+    TransportParity,
+    PermitGeneration,
+    AutomaticRedispatch,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -130,21 +156,35 @@ fn explore(scenario: Scenario) -> Result<Report, Error> {
         counterexample: None,
         limitations: "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model.",
     };
-    let mut seen = HashSet::from([state_digest(&initial)?]);
-    let mut frontier = VecDeque::from([(initial, Vec::new())]);
-    while let Some((state, prefix)) = frontier.pop_front() {
+    let mut seen = HashSet::from([state_digest(&initial, 1)?]);
+    let mut frontier = VecDeque::from([(initial, 1, Vec::new())]);
+    while let Some((state, generation, prefix)) = frontier.pop_front() {
         if prefix.len() == scenario.max_depth {
             report.status = Status::NoCounterexampleWithinBounds;
             continue;
         }
-        for step in Step::ALL {
+        let extra_steps = Step::TRANSPORT
+            .into_iter()
+            .filter(|_| scenario.generation_scope.is_some());
+        for step in Step::ALL.into_iter().chain(extra_steps) {
             if report.attempted_transitions == scenario.max_transitions {
                 report.status = Status::InconclusiveResourceLimit;
                 return Ok(report);
             }
             report.attempted_transitions += 1;
             let mut next = state.clone();
-            let failure = transition(&registry, &mut next, step, scenario.grant_scope);
+            let mut next_generation = generation;
+            let failure = match scenario.generation_scope {
+                Some(scope) => transport_transition(
+                    &registry,
+                    &mut next,
+                    &mut next_generation,
+                    step,
+                    scope,
+                    scenario.grant_scope,
+                ),
+                None => transition(&registry, &mut next, step, scenario.grant_scope),
+            };
             let mut steps = prefix.clone();
             steps.push(step);
             if let Some(property) = failure {
@@ -161,7 +201,7 @@ fn explore(scenario: Scenario) -> Result<Report, Error> {
                 });
                 return Ok(report);
             }
-            let digest = state_digest(&next)?;
+            let digest = state_digest(&next, next_generation)?;
             if !seen.contains(&digest) {
                 if seen.len() == scenario.max_states {
                     report.status = Status::InconclusiveResourceLimit;
@@ -169,15 +209,91 @@ fn explore(scenario: Scenario) -> Result<Report, Error> {
                 }
                 seen.insert(digest);
                 report.reached_states += 1;
-                frontier.push_back((next, steps));
+                frontier.push_back((next, next_generation, steps));
             }
         }
     }
     Ok(report)
 }
 
-fn state_digest(state: &State) -> Result<Digest, Error> {
-    Ok(hash("writwell.model-context-state.v1", &canonical(state)?))
+fn state_digest(state: &State, generation: u64) -> Result<Digest, Error> {
+    Ok(hash(
+        "writwell.model-context-state.v1",
+        &canonical(&(state, generation))?,
+    ))
+}
+
+fn transport_transition(
+    registry: &Registry,
+    state: &mut State,
+    generation: &mut u64,
+    step: Step,
+    scope: GenerationScope,
+    grants: GrantScope,
+) -> Option<Property> {
+    let id = "reserve-a".parse().unwrap();
+    match step {
+        Step::ReplaceTransport => *generation = 2,
+        Step::LoseResponseA => {
+            let _ = state.apply(
+                &Transition::Execution {
+                    id,
+                    outcome: Execution::ConnectionUnknown,
+                },
+                registry,
+                NOW,
+            );
+        }
+        Step::AttemptA => {
+            let record = state.requests.get(&id)?;
+            let stale = !generation_matches(record.binding.generation, *generation);
+            if stale && scope == GenerationScope::Matched {
+                return None;
+            }
+            let terminal = matches!(record.phase, Phase::Finished { .. });
+            let reserved = matches!(record.phase, Phase::Reserved { .. });
+            let effects = transition(registry, state, step, grants);
+            if matches!(state.requests[&id].phase, Phase::Attempted) {
+                if stale && reserved {
+                    return Some(Property::PermitGeneration);
+                }
+                if terminal {
+                    return Some(Property::AutomaticRedispatch);
+                }
+            }
+            return effects;
+        }
+        Step::HttpRequestB => {
+            let mut stdio = state.clone();
+            let reference = transition_at(
+                registry,
+                &mut stdio,
+                Step::RequestB,
+                grants,
+                1,
+                Ingress::Stdio,
+            );
+            let actual = transition_at(
+                registry,
+                state,
+                Step::RequestB,
+                grants,
+                1,
+                Ingress::StreamableHttp,
+            );
+            for row in state.requests.values() {
+                if let Some(reference) = stdio.requests.get_mut(&row.request.id) {
+                    reference.ingress = row.ingress;
+                }
+            }
+            if actual != reference || *state != stdio {
+                return Some(Property::TransportParity);
+            }
+            return actual;
+        }
+        _ => return transition_at(registry, state, step, grants, *generation, Ingress::Stdio),
+    }
+    None
 }
 
 fn transition(
@@ -185,6 +301,17 @@ fn transition(
     state: &mut State,
     step: Step,
     grant_scope: GrantScope,
+) -> Option<Property> {
+    transition_at(registry, state, step, grant_scope, 1, Ingress::Stdio)
+}
+
+fn transition_at(
+    registry: &Registry,
+    state: &mut State,
+    step: Step,
+    grant_scope: GrantScope,
+    generation: u64,
+    ingress: Ingress,
 ) -> Option<Property> {
     let a: SessionId = "session-a".parse().unwrap();
     let b: SessionId = "session-b".parse().unwrap();
@@ -196,8 +323,8 @@ fn transition(
     let reviewer = state.actor(Bytes([12; 32]), NOW);
     let auditor = state.actor(Bytes([14; 32]), NOW);
     let server = "fixture".parse().unwrap();
-    let binding_a = state.binding(&a, &server, 1, registry).unwrap();
-    let binding_b = state.binding(&b, &server, 1, registry).unwrap();
+    let binding_a = state.binding(&a, &server, generation, registry).unwrap();
+    let binding_b = state.binding(&b, &server, generation, registry).unwrap();
     let reserve = "reserve-a".parse().unwrap();
     let (session, id, tool, verdict) = match step {
         Step::ChallengeA => (&a, "challenge-a", "approval", Verdict::ApprovalRequired),
@@ -296,7 +423,9 @@ fn transition(
             return None;
         }
     };
-    let binding = state.binding(session, &server, 1, registry).unwrap();
+    let binding = state
+        .binding(session, &server, generation, registry)
+        .unwrap();
     let record = registry
         .server_revisions
         .get(&binding.server_revision)
@@ -323,6 +452,7 @@ fn transition(
     };
     let result = state.apply(
         &Transition::Evaluation {
+            ingress,
             binding,
             request: Box::new(RequestEvidence {
                 id: id.parse().unwrap(),
@@ -412,6 +542,7 @@ fn fixture(budget: u32) -> Result<(Registry, State), Error> {
     })
     .collect();
     let record = ServerRevision {
+        remote: None,
         server,
         launch: Bytes([2; 32]),
         pins,
@@ -524,6 +655,7 @@ mod tests {
             max_depth: 4,
             max_states: 4096,
             max_transitions: 32768,
+            generation_scope: None,
         }
     }
 
@@ -592,6 +724,22 @@ mod tests {
                 outcome: Execution::StoppedBeforeSend,
             }
         ));
+    }
+
+    #[test]
+    fn transport_model_discovers_and_reproduces_stale_generation() {
+        let mut input = scenario(GrantScope::RequestContext);
+        input.max_depth = 5;
+        input.generation_scope = Some(GenerationScope::Matched);
+        let restrictive = explore(input.clone()).unwrap();
+        assert_eq!(restrictive.status, Status::NoCounterexampleWithinBounds);
+        input.generation_scope = Some(GenerationScope::Any);
+        let report = explore(input).unwrap();
+        let example = report.counterexample.unwrap();
+        assert_eq!(example.property, Property::PermitGeneration);
+        assert_eq!(example.steps.len(), 5);
+        assert!(example.steps.contains(&Step::ReplaceTransport));
+        assert_eq!(reproduce(&canonical(&example).unwrap()).unwrap(), example);
     }
 
     #[test]

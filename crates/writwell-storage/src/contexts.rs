@@ -12,7 +12,9 @@ use writwell_contract::{
 use writwell_core::{DataFlow, Timestamp};
 use writwell_evidence::{
     Bytes, Capture, Event, Execution, MAX_RECEIPT_BYTES, Receipt, RequestEvidence, canonical,
-    contexts::{Actor, Change, Decision, Lifecycle, Phase, State, Transition, credential_digest},
+    contexts::{
+        Actor, Change, Decision, Ingress, Lifecycle, Phase, State, Transition, credential_digest,
+    },
     decode, hash,
 };
 
@@ -124,9 +126,12 @@ impl Authority {
             .filter(|(_, row)| state.permits(actor, &row.session, false, at))
             .map(|(id, workflow)| json!({"id":id,"workflow":workflow}))
             .collect();
+        let registry = self.registry()?;
         let requests: Vec<_> = state.requests.iter().filter(|(_, row)| state.permits(actor, &row.binding.session, false, at))
             .map(|(id, row)| json!({"id":id,"session":row.binding.session,"workflow":row.binding.workflow,
                 "commitment":row.request.commitment,"server":row.request.server,"tool":row.request.tool,"action":row.request.action,
+                "ingress":row.ingress,"generation":row.binding.generation,"server_revision":row.binding.server_revision,"snapshot":row.binding.snapshot,
+                "upstream":if registry.server_revisions.get(&row.binding.server_revision).is_some_and(|revision| revision.record.remote.is_some()) { "streamable_http" } else { "stdio" },
                 "expires_at":row.expires_at,"phase":row.phase})).collect();
         let principals = (*actor == Actor::Owner).then_some(&state.principals);
         let logins: Vec<_> = if *actor == Actor::Owner {
@@ -165,6 +170,7 @@ impl Authority {
                     request,
                     reason,
                     decision,
+                    ingress,
                     ..
                 } = *change
                 && state.permits(actor, &binding.session, false, at)
@@ -177,6 +183,9 @@ impl Authority {
                     "tool": request.tool,
                     "decision": decision,
                     "reason": reason,
+                    "ingress": ingress,
+                    "generation": binding.generation,
+                    "server_revision": binding.server_revision,
                 }));
             }
         }
@@ -250,6 +259,7 @@ impl Authority {
         &mut self,
         credential: Bytes<32>,
         generation: u64,
+        ingress: Ingress,
         input: Input<'_>,
         at: Timestamp,
     ) -> Result<Authorization, StorageError> {
@@ -347,6 +357,7 @@ impl Authority {
         self.commit_context(
             Transition::Evaluation {
                 binding,
+                ingress,
                 request: Box::new(request),
                 verdict: verdict.verdict(),
                 reason: verdict.reason(),

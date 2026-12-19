@@ -210,7 +210,7 @@ impl Upstream {
     ) -> Result<(), UpstreamError> {
         self.available()?;
         let selector = &call.request.selector;
-        if call.generation != self.generation
+        if !writwell_evidence::contexts::generation_matches(call.generation, self.generation)
             || selector.server != self.server
             || self.pins.get(&selector.tool) != Some(&call.fingerprint)
         {

@@ -24,6 +24,6 @@ mod upstream;
 
 #[cfg(feature = "test-checkpoints")]
 pub use gateway::{Checkpoint, serve_observed};
-pub use gateway::{GatewayError, inspect, serve, serve_http};
+pub use gateway::{GatewayError, http_health, inspect, serve, serve_http};
 
 pub use writwell_mcp::strict_json as strict_operator_json;

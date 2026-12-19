@@ -20,6 +20,7 @@ use tokio::{
 };
 use writwell_contract::ReasonCode;
 use writwell_core::{ContractDigest, ServerId, SessionId, Timestamp};
+use writwell_evidence::contexts::Ingress;
 use writwell_mcp::{
     FrameReader, Incoming, Method, Object, RpcError, discovery, parse_client, server_result,
     write_frame,
@@ -182,6 +183,33 @@ pub async fn serve_observed(
     outcome.and(reaped)
 }
 
+pub async fn http_health(config: &Config) -> Result<(), GatewayError> {
+    let unavailable = || GatewayError("MCP HTTP readiness check failed".into());
+    let listener = config
+        .settings
+        .mcp_http
+        .filter(|address| address.port() != 0)
+        .ok_or_else(|| {
+            GatewayError("HTTP readiness requires a configured fixed loopback port".into())
+        })?;
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+        .map_err(|_| unavailable())?;
+    let response = client
+        .get(format!("http://{listener}/healthz"))
+        .send()
+        .await
+        .map_err(|_| unavailable())?;
+    if response.status() != reqwest::StatusCode::NO_CONTENT {
+        return Err(unavailable());
+    }
+    Ok(())
+}
+
 pub async fn serve_http(config: Config) -> Result<(), GatewayError> {
     serve_networked::<tokio::io::Empty, tokio::io::Sink>(config, None, |_| {}).await
 }
@@ -208,10 +236,13 @@ async fn serve_networked<R: AsyncBufRead + Unpin, W: AsyncWrite + Unpin>(
     })?;
     let limits = config.settings.limits;
     let owner = ready(config, checkpoint).await?;
+    let health = owner.lock().await.health.clone();
+    let dual = stdio.is_some();
     let outcome = async {
         let listener = tokio::net::TcpListener::bind(address)
             .await
             .map_err(|_| GatewayError("cannot bind MCP HTTP listener".into()))?;
+        operator::http_ready(&health, dual).map_err(GatewayError)?;
         let console = async {
             if let Some((reader, writer)) = stdio {
                 Gateway::run(&owner, reader, writer, limits).await
@@ -220,7 +251,7 @@ async fn serve_networked<R: AsyncBufRead + Unpin, W: AsyncWrite + Unpin>(
             }
         };
         tokio::select! {
-            result = crate::http_ingress::run(listener, owner.clone(), limits) => result,
+            result = crate::http_ingress::run(listener, owner.clone(), health, limits) => result,
             result = console => result,
             result = shutdown_signal() => result,
         }
@@ -272,11 +303,12 @@ async fn establish(
     prefix[2..].copy_from_slice(&entropy[..6]);
     let generation_base = u64::from_be_bytes(prefix) << 4;
     let settings = config.settings;
+    let health = operator::configure_health(&settings);
     let mut gateway = Gateway {
         authority,
         operator: None,
         storage_failed: false,
-        health: RuntimeHealth::default(),
+        health,
         checkpoint,
         session_id: settings.session_id,
         digest,
@@ -460,6 +492,7 @@ impl Gateway {
                     &name,
                     arguments,
                     Some(writwell_evidence::Bytes(credential.0)),
+                    Ingress::StreamableHttp,
                 )
                 .await
             {
@@ -526,7 +559,7 @@ impl Gateway {
                         .await?;
                         continue;
                     };
-                    let active = gateway.call(&name, arguments, credential);
+                    let active = gateway.call(&name, arguments, credential, Ingress::Stdio);
                     tokio::pin!(active);
                     let mut overlapping = 0;
                     loop {
@@ -575,6 +608,7 @@ impl Gateway {
         name: &str,
         arguments: Object,
         credential: Option<writwell_evidence::Bytes<32>>,
+        ingress: Ingress,
     ) -> Result<Object, Fault> {
         if self.scoped != credential.is_some() {
             return Err(Fault::new(
@@ -639,7 +673,9 @@ impl Gateway {
                 arguments: &call.arguments,
             };
             match credential {
-                Some(secret) => authority.context_authorize(secret, call.generation, input, at),
+                Some(secret) => {
+                    authority.context_authorize(secret, call.generation, ingress, input, at)
+                }
                 None => authority.authorize(input, at),
             }
             .map_err(|_| session_fault())?
@@ -786,7 +822,7 @@ impl Gateway {
         }
         if failed {
             Err(GatewayError(
-                "unable to reap upstream process within shutdown deadline".into(),
+                "unable to reap upstream process within its shutdown deadline".into(),
             ))
         } else {
             Ok(())

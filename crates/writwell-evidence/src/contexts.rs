@@ -107,6 +107,11 @@ pub struct Binding {
     pub server_epoch: u64,
 }
 
+/// A checked invocation expires when its admitted transport generation is retired.
+pub fn generation_matches(bound: u64, current: u64) -> bool {
+    bound != 0 && bound == current
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "phase", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Phase {
@@ -123,6 +128,8 @@ pub enum Phase {
 #[serde(deny_unknown_fields)]
 pub struct Record {
     pub binding: Binding,
+    #[serde(default, skip_serializing_if = "Ingress::is_stdio")]
+    pub ingress: Ingress,
     pub request: RequestEvidence,
     pub expires_at: Timestamp,
     pub phase: Phase,
@@ -187,6 +194,20 @@ pub enum Change {
     },
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ingress {
+    #[default]
+    Stdio,
+    StreamableHttp,
+}
+
+impl Ingress {
+    fn is_stdio(&self) -> bool {
+        *self == Self::Stdio
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "transition", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Transition {
@@ -200,6 +221,8 @@ pub enum Transition {
     },
     Evaluation {
         binding: Binding,
+        #[serde(default, skip_serializing_if = "Ingress::is_stdio")]
+        ingress: Ingress,
         request: Box<RequestEvidence>,
         verdict: Verdict,
         reason: ReasonCode,
@@ -386,6 +409,7 @@ impl State {
             }
             Transition::Evaluation {
                 binding,
+                ingress,
                 request,
                 verdict,
                 decision,
@@ -502,6 +526,7 @@ impl State {
                     request.id.clone(),
                     Record {
                         binding: binding.clone(),
+                        ingress: *ingress,
                         request: request.as_ref().clone(),
                         expires_at: *expires_at,
                         phase: if *decision == Decision::Pending {

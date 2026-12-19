@@ -40,6 +40,29 @@ pub(crate) struct HttpConfig {
 }
 
 impl HttpConfig {
+    pub(crate) fn evidence(
+        &self,
+    ) -> Result<writwell_evidence::management::RemoteTransport, String> {
+        use writwell_evidence::{
+            canonical, hash,
+            management::{EndpointTrust, HttpProtocol, RemoteTransport},
+        };
+        let endpoint =
+            canonical(&(&self.endpoint, self.address)).map_err(|error| error.to_string())?;
+        Ok(RemoteTransport::StreamableHttp {
+            protocol: HttpProtocol::Modern,
+            endpoint: hash("writwell.http-endpoint.v1", &endpoint),
+            trust: if self.allow_loopback_cleartext {
+                EndpointTrust::LoopbackFixture
+            } else if self.tls_ca_pem.is_some() {
+                EndpointTrust::ConfiguredCaTls
+            } else {
+                EndpointTrust::PlatformTls
+            },
+            credential_configured: self.credential.is_some(),
+        })
+    }
+
     pub(crate) fn endpoint(&self) -> Result<Url, UpstreamError> {
         let invalid = UpstreamError::Endpoint;
         let url = Url::parse(&self.endpoint).map_err(|_| invalid)?;
@@ -124,8 +147,7 @@ impl HttpPeer {
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
-            .pool_max_idle_per_host(1)
-            .pool_idle_timeout(std::time::Duration::from_secs(15))
+            .pool_max_idle_per_host(0)
             .connect_timeout(limits.request())
             .timeout(limits.request());
         if let Some(host) = endpoint.domain() {
