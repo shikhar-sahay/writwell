@@ -1,5 +1,7 @@
 # Offline authorization replay
 
+M10 context replay adds the signed ingress, upstream admission record and generation to evaluation results. [Transport evidence and replay](streamable-http.md#offline-analysis-and-workstation) describes the format and offline boundary.
+
 A version-1 evidence bundle doubles as a replay trace when its signed activation selects `authorization_metadata`. Select this at initialization or migration with `--capture-replay`. The capture choice is fixed for the chain. The trace includes derived exact selectors, trusted classifications and named destinations, evaluator version, explicit time, session state, policy verdicts and reasons, operational dispositions, approvals and execution states. It excludes complete arguments and tool results. Digests cannot recover omitted data.
 
 Each analyzed request is part of the event bytes authenticated by the verified receipt. The analyzer checks its ID, selector identity and resource commitment. The opaque canonical request commitment is used to correlate the signed evaluations and approval/attempt events. The analyzer cannot reconstruct that commitment from redacted arguments. Configuration identity is the signed gateway commitment. There is no claim that offline analysis independently validates the actual configured host.

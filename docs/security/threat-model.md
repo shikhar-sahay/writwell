@@ -18,6 +18,8 @@ Schema identity covers the startup catalog for an established process. Pins cann
 
 The workstation adds a browser-to-loopback boundary. It binds IPv4 loopback, validates the exact host and origin, requires a short-lived one-use terminal bootstrap code, and checks both an HttpOnly operator session and a separate CSRF token for mutations. The gateway still rechecks the exact approval commitment and session revision. Browser artifacts are bounded, untrusted and possibly sensitive even when signed. Local processes and hostile extensions remain part of the host trust assumptions. See [workstation security](workstation.md).
 
+M10 confines HTTP ingress to authenticated IPv4 loopback and declares trusted egress address, endpoint, TLS trust and credential reference under the same owner. Network loss after an attempt is an uncertainty boundary. Review [transport and deployment assumptions](../specifications/streamable-http.md).
+
 ## Assets, actors and trust
 
 Assets include operator authority, normalized requests, session identity and budgets, approval state, upstream credentials, confidential tool inputs and outputs, and evidence integrity. Actors include the operator, an agent client controlled by external content, configured upstream processes, local users and investigators. Trusted components are the runtime code and its deployment, operator configuration, protected credential and signing key storage, and the verifier's independently supplied trust anchors. Treat requests, tool catalog data and tool responses as untrusted, even from a configured upstream.

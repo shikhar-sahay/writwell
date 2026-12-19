@@ -1,5 +1,7 @@
 # Bounded authorization verification
 
+M10 context scenarios can include the [transport-generation model](streamable-http.md#offline-analysis-and-workstation) for ingress parity and stale permit checks.
+
 The checker explores a finite declared authorization model using the production contract compiler, deterministic evaluator and shared reservation accounting. The offline verification crate has no process, network, database, or transport dependency.
 
 ## Scenario format

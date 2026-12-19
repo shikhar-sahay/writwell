@@ -32,6 +32,8 @@ A binding's `name` is the exact gateway-visible tool name. `server` references a
 | `shutdown_ms` | 50–5,000 milliseconds per child, including a short EOF grace period and forced termination if needed. |
 | `max_in_flight` | Must be 1. The gateway is serial across upstreams. |
 
+M10 adds the optional loopback `mcp_http` listener and trusted `streamable_http` upstream entries in managed multi-context mode. [Streamable HTTP deployment and security](streamable-http.md) describes configuration, credential handling and the new transport bounds.
+
 ## Durable security
 
 A live configuration includes a `security` object. Offline validation and upstream fingerprint inspection can also read earlier configuration files. Live serving requires the following fields.

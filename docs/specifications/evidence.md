@@ -62,6 +62,10 @@ For workflow chain kinds, see the [versioned workflow evidence specification](wo
 
 The managed activation and versioned management records extend the existing evidence chain. The verifier reconstructs the registry and rejects invalid revisions, invalid binding, false administrative denials, or attempts on a disabled or superseded authorization epoch. Management receipts expose commitments and typed identifiers. Configured executable arguments, environment values and policy source are excluded. An independent checkpoint remains necessary to detect omitted suffixes. See [managed configuration](managed-configuration.md).
 
+## Transport metadata
+
+Scoped HTTP evaluations add ingress to the signed context transition. Remote server revisions include the admitted endpoint commitment and trust class. See the [transport evidence boundary](streamable-http.md#offline-analysis-and-workstation). Omitted stdio fields preserve historical encoding.
+
 ## Multi-context receipts
 
 M9 records typed ContextV1 transitions in the existing ordered receipt chain.

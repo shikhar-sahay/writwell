@@ -35,7 +35,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 ## Operators and administration
 
-- [M10 Streamable HTTP design](specifications/streamable-http.md) defines the deployment and transport boundaries under implementation.
+- [Streamable HTTP and deployment](specifications/streamable-http.md) defines the supported transport boundaries. [Native and container deployment](release/http-deployment.md) describes the synthetic setup.
 
 - [Gateway configuration](specifications/gateway-configuration.md) covers initialization, tool bindings, and launch pins. [Managed configuration](specifications/managed-configuration.md) covers server and policy revisions, snapshots, and activation.
 - [Durable authorization](specifications/durable-authorization.md), [approval authority](specifications/approval-authority.md), and [execution recovery](specifications/execution-recovery.md) describe what commits and what survives restart.

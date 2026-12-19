@@ -1,5 +1,7 @@
 # MCP interoperability
 
+For the M10 transport matrix, see [Streamable HTTP and local deployment](../release/http-deployment.md). M0–M9 results below retain their original configurations.
+
 Writwell supports the 2026-07-28 stdio tools subset. Discovery and supported tool requests carry protocol version and client capabilities. The gateway rejects unsupported revisions and legacy initialization. The [normative base protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic) and the [implemented wire surface](../specifications/mcp-integration.md) define the comparison.
 
 | Downstream client | Upstream server | Tested behavior | Evidence |

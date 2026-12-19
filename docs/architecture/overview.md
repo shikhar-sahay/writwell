@@ -31,6 +31,8 @@ MCP statelessness applies to the protocol envelope. In standalone mode, the oper
 
 Direct children use explicit executable paths, argument vectors, a configured working directory and allowlisted environment inheritance. Each child has piped stdin and stdout and a drained stderr pipe. The supervisor closes the input and waits for a short grace period, then force-terminates and reaps the direct child within the remaining deadline. It invalidates the process generation on protocol or transport failures. A cancellation of the current request or downstream EOF stops gateway work and runs cleanup. Descendant processes are outside this lifecycle.
 
+M10 adds a [transport boundary](../specifications/streamable-http.md) for stdio and Streamable HTTP. The durable attempt path and exclusive SQLite authority are shared. The authenticated operator interface stays separate.
+
 ## Crate dependencies
 
 | Crate | Introduced | Responsibility and internal dependencies |

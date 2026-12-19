@@ -1,5 +1,7 @@
 # Workstation guide
 
+M10 shows configured stdio and HTTP routes and last observations under Runtime health and Trusted servers. Scoped requests show the recorded ingress and egress, connection generation and configuration snapshot. [Transport and deployment security](specifications/streamable-http.md) describes their authority boundaries.
+
 **Autonomy, duly authorized.** Use the same local gateway and maintained contract you operate through the CLI.
 
 ## Launch

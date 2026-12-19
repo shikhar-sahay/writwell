@@ -8,6 +8,8 @@ The authorization transaction commits the reservation, any approval consumption 
 
 At startup the gateway acquires exclusive ownership, validates the database and security identity, reestablishes upstream discovery and verifies schema pins. It then atomically classifies unfinished `reserved` and `attempted` entries as `recovered_unknown` with reason `unfinished_at_restart`. This work never sends a tool request, grants approval, resets the session or refunds accounted work. Pending approvals remain available until their own deadline or session inactivity.
 
+Remote response loss is conservatively recorded through the same committed attempt path and preserves its accounting. Read [Streamable HTTP interruption semantics](streamable-http.md#persistence-interruption-and-bounds).
+
 ## Crash windows and tests
 
 | Window | Durable boundary and budget | Possible effect and recovery | Verification |

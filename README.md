@@ -2,7 +2,7 @@
   <img src="assets/brand/monogram-dark.svg" alt="" width="56" height="56">
   <h1>writwell.</h1>
   <p><strong>Autonomy, duly authorized.</strong></p>
-  <p>A local MCP gateway that governs agent tool calls, signs authorization and execution records, and supports offline replay and verification.</p>
+  <p>An MCP gateway that governs agent tool calls, signs authorization and execution records, and supports offline replay and verification.</p>
 </div>
 
 [![M9 engineering acceptance verified](docs/images/badges/m9-verified.svg)](docs/engineering/handoffs/WW-M9-01.md) [![MCP 2026-07-28 stdio tools](docs/images/badges/mcp-stdio.svg)](docs/compatibility/mcp-matrix.md)
@@ -23,7 +23,7 @@ Agents can ask tools to read files, write records, or call services. Writwell gi
 
 ```mermaid
 flowchart LR
-    Agent["Agent / MCP client"] -->|"MCP over stdio"| Gateway["Writwell MCP gateway"]
+    Agent["Agent / MCP client"] -->|"MCP over stdio or loopback HTTP"| Gateway["Writwell MCP gateway"]
     Gateway --> Authority["Authorize and reserve in SQLite"]
     Authority -->|"Committed attempt"| Dispatch["Gateway dispatch"]
     Dispatch --> Upstream["Pinned upstream MCP servers"]
@@ -101,7 +101,7 @@ If a call is interrupted after dispatch may have begun, its outcome can remain u
 
 ## Project status
 
-Engineering acceptance through M9 is complete. The tested MCP surface is the **2026-07-28 stdio tools subset**. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M9 acceptance](docs/engineering/handoffs/WW-M9-01.md) Â· [Private installation guide](docs/release/install.md) Â· [Package verification](docs/release/preview/candidates.md)
+Engineering acceptance through M9 is complete. M10 adds Streamable HTTP support for the **MCP 2026-07-28 tools subset**. See the [HTTP deployment guide](docs/release/http-deployment.md) for current transport behavior. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M9 acceptance](docs/engineering/handoffs/WW-M9-01.md) Â· [Private installation guide](docs/release/install.md) Â· [Package verification](docs/release/preview/candidates.md)
 
 The private preview remains **HOLD**. Public release and external access require [explicit owner authorization](docs/release/preview/authorization.md).
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## WW-M10-01 Streamable HTTP and deployment
+
+- Added shared stdio and authenticated loopback HTTP ingress, admitted HTTP upstreams, signed transport metadata and transport-aware replay.
+- Added a finite transport-generation test model, mixed-transport operator observations and private container and package acceptance tooling.
+
 ## Unreleased
 
 - Redesigned the README and documentation index and clarified local setup, scoped authority, and private-package verification guidance.

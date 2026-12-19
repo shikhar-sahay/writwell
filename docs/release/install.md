@@ -39,6 +39,8 @@ Run `python examples/demo.py --smoke` from the extracted package to initialize s
 
 For an interactive browser, run `python examples/demo.py --setup <new-directory>` with an unused path. It prints the generated configuration path. Configure a 2026-07-28 MCP client to launch the packaged binary with `gateway serve --config <absolute-config>` over stdio. In a separate local terminal run `writwell workstation serve --config <absolute-config>` from any directory using the executable's absolute path. Open the printed numeric loopback URL and enter the one-use terminal code. The synthetic `write_note` accepts a `path` and `value`. Try `allowed.txt`, `denied.txt`, or `approval.txt`. After reviewing the last one in the browser, resubmit the exact call.
 
+M10 packages include a local [HTTP deployment guide](http-deployment.md) and an example configuration. Historical stdio packages retain their previously verified contents.
+
 ## Shutdown and data
 
 Stop the MCP client and use Ctrl+C in the workstation terminal. The demo writes only to its generated directory. Keep that directory if you need the session, private signing identity or evidence. To remove the temporary demo, delete the exact directory you supplied after shutdown. Uninstall by removing the extracted application files. Maintain independently retained trusted public keys and checkpoints. Plan backups and supported storage migrations before replacing real runtime state. Restore testing must take account of externally retained checkpoints and uncertain execution outcomes. Inspect the execution record and independently check the upstream side effect before deciding whether to submit a new request after an ambiguous interruption.

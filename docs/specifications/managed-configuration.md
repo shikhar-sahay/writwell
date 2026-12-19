@@ -10,6 +10,8 @@ Stable server IDs exist independently of immutable revisions, executable paths, 
 
 Bounded storage retains historical revisions and fails closed when limits are reached. Immutable snapshot descriptors include typed policy and server revision commitments and runtime constraints. Signed management records bind revision order and selected snapshots. Raw environment values and executable launch arguments remain outside evidence and browser responses.
 
+M10 adds typed [HTTP server revisions](streamable-http.md#trusted-upstream-admission) to the same registry. These bind an admitted endpoint, trust policy and schema. They preserve historical stdio revisions and current snapshot authority.
+
 ## Lifecycle and compatible activation
 
 Read the registry revision before making a mutation. An admitted server revision remains immutable. Catalog validation marks that revision after complete discovery. A stable server starts disabled, can be enabled with a validated revision, and can move between enabled and disabled until retired. A successful disable or retirement increments its authorization epoch and expires outstanding approval grants in the owning context. A reservation admitted at an earlier epoch cannot pass its durable attempt check even if that server is enabled again. An attempt that has already committed may complete. Neither disable nor rollback claims to reverse effects.
