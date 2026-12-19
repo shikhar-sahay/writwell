@@ -21,6 +21,9 @@ from preview_package import COMMIT, DEVICES, HEX, MAX_FILES, MAX_PACKAGE, VERSIO
 
 MANIFEST = "MANIFEST.json"
 NOTICES = "notices/dependencies.json"
+STDIO_SCOPE = "Local stdio tools mediation and authenticated IPv4 loopback workstation"
+HTTP_SCOPE = "Stdio and Streamable HTTP tools mediation with authenticated IPv4 loopback interfaces"
+HTTP_FILES = {"examples/http-deployment.md", "examples/gateway-http.json", "examples/http-synthetic.yaml"}
 BASE_FILES = {"INSTALL.md", "BUILD.txt", "workstation/index.html", NOTICES,
               "examples/demo.py", "examples/sensitive-transfer.json"}
 PREVIEW_1_FILES = {"examples/" + name for name in
@@ -145,6 +148,16 @@ def validate_notices(files):
             "unreferenced package notice")
 
 
+def validate_transport_scope(scope, files):
+    require(scope in (STDIO_SCOPE, HTTP_SCOPE), "invalid transport scope")
+    if scope == HTTP_SCOPE:
+        require(HTTP_FILES <= files.keys(), "missing HTTP deployment files")
+        expected = f"MCP {PROTOCOL} stdio and Streamable HTTP tools subset"
+        require(expected.encode() in files["BUILD.txt"][0].splitlines(), "HTTP build record mismatch")
+    else:
+        require(not (HTTP_FILES & files.keys()), "HTTP files in historical stdio scope")
+
+
 def validate_manifest(manifest, files, platform, commit, require_clean):
     fields(manifest, ("format", "product", "version", "identity", "git_commit", "working_tree", "source_timestamp",
                       "target", "protocol", "entrypoint", "notices", "scope", "toolchains", "lockfiles", "files"))
@@ -157,8 +170,7 @@ def validate_manifest(manifest, files, platform, commit, require_clean):
             and manifest["entrypoint"] == entry and manifest["notices"] == NOTICES, "invalid package identity or schema")
     require(manifest["identity"] == build_identity(manifest["version"], manifest["git_commit"], platform),
             "embedded build identity mismatch")
-    require(matches(re.compile(r"[0-9-]{10}T[0-9:]{8}\+00:00"), manifest["source_timestamp"])
-            and manifest["scope"] == "Local stdio tools mediation and authenticated IPv4 loopback workstation",
+    require(matches(re.compile(r"[0-9-]{10}T[0-9:]{8}\+00:00"), manifest["source_timestamp"]),
             "invalid build metadata")
     try:
         datetime.fromisoformat(manifest["source_timestamp"])
@@ -190,6 +202,7 @@ def validate_manifest(manifest, files, platform, commit, require_clean):
     require(len(build) >= 3 and build[:3] == [
         f"Writwell private candidate {manifest['identity']}".encode(),
         f"Commit {manifest['git_commit']}".encode(), f"Target {triple}".encode()], "build record mismatch")
+    validate_transport_scope(manifest["scope"], files)
     validate_notices(files)
 
 

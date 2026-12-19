@@ -14,7 +14,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-from candidate_archive import inspect_archive
+from candidate_archive import HTTP_SCOPE, inspect_archive
 from preview_package import Blocked, regular
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -202,7 +202,7 @@ def build(args):
         "source_timestamp": datetime.fromtimestamp(timestamp, timezone.utc).isoformat(),
         "target": triple, "protocol": PROTOCOL, "entrypoint": binary,
         "notices": "notices/dependencies.json",
-        "scope": "Stdio and Streamable HTTP tools mediation with authenticated IPv4 loopback interfaces",
+        "scope": HTTP_SCOPE,
         "toolchains": {"rust": run("rustc", "--version"), "node": run("node", "--version"),
                        "pnpm": run("pnpm", "--version"), "packaging": platform.python_version()},
         "lockfiles": {path: sha(load_file(ROOT / path)) for path in

@@ -21,7 +21,7 @@ Started at clean private main `04b481efa933ee81768d1d379cd3eb8162320374`, tracki
 | Interoperability and delivery | Independent mixed transports, witnesses, benchmarks, reliability, native packages, container, final hosted CI and private candidates. | Pending |
 | Owner authorization | Preserve HOLD and historical artifact registry. | In effect |
 
-The shared upstream exchange, native HTTP listener and dual stdio plus HTTP mode are implemented. Strict workspace Clippy and 101 locked Rust tests passed on Windows. Native acceptance now covers independent TypeScript and Python MCP, endpoint certificate identity, response loss, durable revocation and historical evidence. Next checkpoint is exact candidate build, reliability measurements and hosted verification. See [Streamable HTTP design](docs/specifications/streamable-http.md).
+The shared upstream exchange, native HTTP listener and dual stdio plus HTTP mode are implemented. Strict workspace Clippy and 101 locked Rust tests passed on Windows. Native acceptance now covers independent TypeScript and Python MCP, endpoint certificate identity, response loss, durable revocation and historical evidence. Five optimized Windows mixed-transport runs passed. The first package verification exposed an incompatible scope declaration. The verifier now recognizes both historical stdio and an explicit HTTP scope requiring the three deployment files. Its 36 Python tests and checks of both historical and M10 archives passed. Hosted verification uses the corrected build commit. See [Streamable HTTP design](docs/specifications/streamable-http.md).
 
 ## Repository and documentation polish
 
