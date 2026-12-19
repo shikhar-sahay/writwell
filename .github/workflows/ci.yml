@@ -214,7 +214,15 @@ jobs:
           "$interpreter" -m pip --disable-pip-version-check install --only-binary :all: -r integration/mcp/python-requirements.txt
           "$interpreter" -m pip check
           WRITWELL_BINARY="$binary" "$interpreter" integration/mcp/python_interop.py
-          WRITWELL_BINARY="$(realpath "$binary")" WRITWELL_M10_PYTHON="$(realpath "$interpreter")" node --test integration/mcp/http.test.mjs
+          # Keep the virtual environment path. Resolving its Unix symlink runs system Python.
+          if [ "$RUNNER_OS" = Windows ]; then
+            python_path=$(cygpath -aw "$interpreter")
+            binary_path=$(cygpath -aw "$binary")
+          else
+            python_path="$PWD/$interpreter"
+            binary_path="$PWD/$binary"
+          fi
+          WRITWELL_BINARY="$binary_path" WRITWELL_M10_PYTHON="$python_path" node --test integration/mcp/http.test.mjs
       - name: Retain private candidate artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
