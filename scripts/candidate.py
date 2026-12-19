@@ -182,6 +182,8 @@ def build(args):
         "examples/diagnostics.md": ROOT / "docs/release/preview/diagnostics.md",
         "examples/triage.md": ROOT / "docs/release/preview/triage.md",
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
+        "examples/http-deployment.md": ROOT / "docs/release/http-deployment.md",
+        "examples/gateway-http.json": ROOT / "deployment/gateway-http.json",
     }.items():
         entries[name] = (source_file(path, commit, dirty), 0o644)
     for name in ("preview.py", "preview_package.py", "preview_report.py", "preview_state.py", "preview_run.py",
@@ -191,7 +193,7 @@ def build(args):
     identity = f"writwell-{version}-{commit[:12]}-{os_name}-x86_64"
     entries["BUILD.txt"] = (
         (f"Writwell private candidate {identity}\nCommit {commit}\nTarget {triple}\n"
-         f"MCP {PROTOCOL} stdio tools subset\nDependency inventory notices/dependencies.json\n").encode(),
+         f"MCP {PROTOCOL} stdio and Streamable HTTP tools subset\nDependency inventory notices/dependencies.json\n").encode(),
         0o644,
     )
     manifest = {
@@ -200,7 +202,7 @@ def build(args):
         "source_timestamp": datetime.fromtimestamp(timestamp, timezone.utc).isoformat(),
         "target": triple, "protocol": PROTOCOL, "entrypoint": binary,
         "notices": "notices/dependencies.json",
-        "scope": "Local stdio tools mediation and authenticated IPv4 loopback workstation",
+        "scope": "Stdio and Streamable HTTP tools mediation with authenticated IPv4 loopback interfaces",
         "toolchains": {"rust": run("rustc", "--version"), "node": run("node", "--version"),
                        "pnpm": run("pnpm", "--version"), "packaging": platform.python_version()},
         "lockfiles": {path: sha(load_file(ROOT / path)) for path in

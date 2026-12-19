@@ -85,6 +85,7 @@ jobs:
       - run: cargo build --locked -p writwell-cli
       - run: cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
       - name: Verify real MCP evidence, recovery, and offline analysis
+        shell: bash
         run: pnpm --dir integration/mcp test
 
   browser:
@@ -141,7 +142,7 @@ jobs:
   candidate:
     name: Private candidate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -184,16 +185,19 @@ jobs:
             python scripts/test_packaged_preview.py "$install" "$archive" "$GITHUB_SHA" "$digest" --runs 4
             command="$install/writwell"
             if [ "$RUNNER_OS" = Windows ]; then command="$command.exe"; fi
-            WRITWELL_BINARY="$command" node --test --test-concurrency=1 integration/mcp/workflow.test.mjs integration/mcp/management.test.mjs integration/mcp/contexts.test.mjs
+            WRITWELL_BINARY="$command" node --test --test-concurrency=1 integration/mcp/workflow.test.mjs integration/mcp/management.test.mjs integration/mcp/contexts.test.mjs integration/mcp/http.test.mjs
             WRITWELL_BINARY="$command" WRITWELL_PACKAGED_ACCEPTANCE=1 pnpm --dir integration/mcp test:browser
             WRITWELL_BINARY="$command" WRITWELL_SECURITY_REPORT=target/m6/security-evaluation.json node --test integration/mcp/adversarial.test.mjs
             platform=ubuntu
             if [ "$RUNNER_OS" = Windows ]; then platform=windows; fi
-            id="m9-$platform-${GITHUB_SHA:0:12}"
+            id="m10-$platform-${GITHUB_SHA:0:12}"
             metadata="$archive.registry.json"
-            python scripts/candidate_registry.py --registry docs/release/preview/ww-m8-01-verified.json --json record "$id" "$archive" --sha256 "$digest" --commit "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --ci-attempt "$GITHUB_RUN_ATTEMPT" --supersedes "m8-$platform-2b9ee338e41d" --reason preview-workflow-improvement --output "$metadata"
+            python scripts/candidate_registry.py --registry docs/release/preview/ww-m9-01-verified.json --json record "$id" "$archive" --sha256 "$digest" --commit "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --ci-attempt "$GITHUB_RUN_ATTEMPT" --supersedes "m9-$platform-e5bcd57f47ec" --reason preview-workflow-improvement --output "$metadata"
             python scripts/candidate_registry.py --registry "$metadata" --json verify "$id" "$archive"
             python scripts/test_evaluator_rehearsal.py "$archive" --registry "$metadata" --candidate "$id"
+            if [ "$RUNNER_OS" = Linux ]; then
+              bash deployment/check-container.sh "$install" "$GITHUB_SHA"
+            fi
           done
       - name: Independently maintained Python MCP client and server
         shell: bash
@@ -210,11 +214,12 @@ jobs:
           "$interpreter" -m pip --disable-pip-version-check install --only-binary :all: -r integration/mcp/python-requirements.txt
           "$interpreter" -m pip check
           WRITWELL_BINARY="$binary" "$interpreter" integration/mcp/python_interop.py
+          WRITWELL_BINARY="$(realpath "$binary")" WRITWELL_M10_PYTHON="$(realpath "$interpreter")" node --test integration/mcp/http.test.mjs
       - name: Retain private candidate artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: engineering-m9-${{ matrix.os }}-${{ github.sha }}
+          name: engineering-m10-${{ matrix.os }}-${{ github.sha }}
           path: target/candidate/
           if-no-files-found: error
           retention-days: 14

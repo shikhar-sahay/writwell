@@ -1,0 +1,15 @@
+api_version: writwell.aec/v1alpha1
+id: synthetic-http
+revision: 1
+objective: Allow one synthetic resource through an admitted loopback MCP endpoint.
+permissions:
+  - {server: synthetic-remote, tool: write_file, action: write, resource: demo.txt}
+  - {server: synthetic-remote, tool: write_file, action: write, resource: denied.txt}
+denials:
+  - {server: synthetic-remote, tool: write_file, action: write, resource: denied.txt}
+approvals: []
+session:
+  max_dispatches: 4
+information_flow:
+  destinations:
+    fixture-output: public

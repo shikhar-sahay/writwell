@@ -1,0 +1,55 @@
+{
+  "version": "writwell.gateway/v1alpha1",
+  "contract": "contract.yaml",
+  "session_id": "synthetic-owner",
+  "upstreams": [
+    {
+      "id": "synthetic-remote",
+      "transport": "streamable_http",
+      "endpoint": "http://127.0.0.1:8771/mcp",
+      "address": "127.0.0.1",
+      "allow_loopback_cleartext": true
+    }
+  ],
+  "bindings": [
+    {
+      "name": "write_demo",
+      "server": "synthetic-remote",
+      "tool": "write_file",
+      "action": "write",
+      "resource_argument": "path",
+      "flow": {
+        "kind": "transfer",
+        "classification": "public",
+        "destination": "fixture-output"
+      },
+      "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "limits": {
+    "request_bytes": 8192,
+    "response_bytes": 65536,
+    "max_tools": 64,
+    "max_pages": 8,
+    "max_schema_bytes": 8192,
+    "startup_ms": 8000,
+    "request_ms": 3000,
+    "shutdown_ms": 1500,
+    "max_in_flight": 1
+  },
+  "logging": "off",
+  "security": {
+    "version": "writwell.security/v1alpha1",
+    "database": "security/writwell.sqlite",
+    "credential": "security/operator.credential",
+    "endpoint": "127.0.0.1:0",
+    "approval_seconds": 45,
+    "max_records": 256,
+    "resume": "require_existing",
+    "durability": "wal_full",
+    "recovery": "mark_unknown"
+  },
+  "managed": true,
+  "context_budget": 16,
+  "mcp_http": "127.0.0.1:8765"
+}
