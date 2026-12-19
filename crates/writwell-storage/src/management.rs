@@ -145,10 +145,56 @@ impl Authority {
         source: Option<&str>,
         at: Timestamp,
     ) -> Result<u64, StorageError> {
+        if matches!(change, Change::SelectDeployment { .. }) {
+            return Err(StorageError::State);
+        }
         self.manage_transaction(
             revision,
             change,
             source,
+            at,
+            #[cfg(test)]
+            || {},
+        )
+    }
+
+    pub fn deployment_impact(
+        &self,
+        digest: Digest,
+        at: Timestamp,
+    ) -> Result<
+        (
+            BTreeSet<writwell_core::ServerId>,
+            Vec<writwell_core::SessionId>,
+        ),
+        StorageError,
+    > {
+        let registry = self.registry()?;
+        let servers = registry
+            .deployment_impact(digest)
+            .map_err(|_| StorageError::Incompatible)?;
+        self.preview_management(registry.snapshots.get(&digest).ok_or(StorageError::State)?)?;
+        let blockers = self
+            .context_authority()?
+            .deployment_blockers(registry, &servers, at)?;
+        Ok((servers, blockers))
+    }
+
+    pub fn select_deployment(
+        &mut self,
+        revision: u64,
+        digest: Digest,
+        rollback: bool,
+        at: Timestamp,
+    ) -> Result<u64, StorageError> {
+        let (_, blockers) = self.deployment_impact(digest, at)?;
+        if !blockers.is_empty() {
+            return Err(StorageError::State);
+        }
+        self.manage_transaction(
+            revision,
+            Change::SelectDeployment { digest, rollback },
+            None,
             at,
             #[cfg(test)]
             || {},
@@ -217,7 +263,9 @@ impl Authority {
                     ],
                 )?;
             }
-            Change::Activate { digest, .. } | Change::Bind { digest } => {
+            Change::Activate { digest, .. }
+            | Change::SelectDeployment { digest, .. }
+            | Change::Bind { digest } => {
                 let snapshot = next.snapshots.get(digest).ok_or(StorageError::State)?;
                 let stored: Vec<u8> = tx.query_row(
                     "SELECT body FROM configuration_snapshots WHERE digest=?1",

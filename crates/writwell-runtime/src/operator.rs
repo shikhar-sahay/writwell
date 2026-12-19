@@ -5,6 +5,7 @@ use crate::{
     durable::{Security, wall_time},
     gateway::Clock,
     management::CatalogReport,
+    operations::{Category, Event, Operations},
     registry::{Change, Digest, Snapshot},
 };
 use hmac::{Hmac, KeyInit, Mac};
@@ -44,6 +45,9 @@ pub(crate) type Shared = Arc<Mutex<Authority>>;
 pub(crate) struct Observations {
     upstreams: BTreeMap<ServerId, (&'static str, Timestamp)>,
     dispatch_quarantined: bool,
+    ready: bool,
+    operations: Operations,
+    configured_stdio_upstreams: usize,
     remote: BTreeSet<ServerId>,
     http_mode: Option<&'static str>,
     limits: Option<crate::config::Limits>,
@@ -62,6 +66,11 @@ pub(crate) fn configure_health(settings: &crate::config::Settings) -> RuntimeHea
             })
             .collect(),
         limits: Some(settings.limits),
+        configured_stdio_upstreams: settings
+            .upstreams
+            .iter()
+            .filter(|upstream| matches!(upstream, crate::config::UpstreamConfig::Stdio(_)))
+            .count(),
         ..Observations::default()
     }))
 }
@@ -77,7 +86,65 @@ pub(crate) fn http_ready(health: &RuntimeHealth, dual: bool) -> Result<(), Strin
 pub(crate) fn http_healthy(health: &RuntimeHealth) -> bool {
     health
         .lock()
-        .is_ok_and(|state| !state.dispatch_quarantined && state.http_mode.is_some())
+        .is_ok_and(|state| state.ready && !state.dispatch_quarantined && state.http_mode.is_some())
+}
+
+pub(crate) fn record(health: &RuntimeHealth, category: Category, count: u32) -> Option<Event> {
+    let mut health = health.lock().ok()?;
+    match category {
+        Category::Ready => health.ready = true,
+        Category::Draining => health.ready = false,
+        _ => {}
+    }
+    Some(health.operations.record(category, count))
+}
+
+pub(crate) fn record_dispatch_duration(health: &RuntimeHealth, start: std::time::Instant) {
+    if let Ok(mut health) = health.lock() {
+        health
+            .operations
+            .dispatch_duration(start.elapsed().as_millis());
+    }
+}
+
+fn runtime_status(
+    status: &mut Value,
+    health: &RuntimeHealth,
+) -> Result<(), writwell_storage::StorageError> {
+    let health = health
+        .lock()
+        .map_err(|_| writwell_storage::StorageError::State)?;
+    status["upstreams"] = json!(health.upstreams.iter().map(|(server, (state, at))|
+        json!({"server":server,"last_observed":state,"observed_at":at,
+            "transport":if health.remote.contains(server) { "streamable_http" } else { "stdio" }})).collect::<Vec<_>>());
+    status["deployment"] = json!({
+        "ingress":health.http_mode.unwrap_or("stdio"),
+        "configured_http_upstreams":health.remote.len(),
+        "configured_stdio_upstreams":health.configured_stdio_upstreams,
+        "limits":health.limits,
+    });
+    status["dispatch_quarantined"] = json!(health.dispatch_quarantined);
+    let readiness = if health.dispatch_quarantined {
+        "unavailable"
+    } else if !health.ready {
+        "not_ready"
+    } else if health
+        .upstreams
+        .values()
+        .any(|(state, _)| !matches!(*state, "catalog_verified" | "response_observed"))
+    {
+        "upstream_degraded"
+    } else {
+        "ready"
+    };
+    status["operations"] = json!({
+        "format":"writwell.runtime-observations/v1",
+        "source":"process_local",
+        "readiness":readiness,
+        "uptime_seconds":health.operations.uptime(),
+        "observations":health.operations,
+    });
+    Ok(())
 }
 
 pub(crate) fn observe(
@@ -269,6 +336,21 @@ fn equal_key(actual: &Key, expected: &Key) -> bool {
     mac(expected, b"rotate", &nonce, &nonce, b"")
         .verify_slice(&tag)
         .is_ok()
+}
+
+pub(crate) fn authenticate_local_owner(
+    config: &Config,
+    authority: &Authority,
+) -> Result<(), String> {
+    let expected = authority
+        .verifier()
+        .map_err(|error| error.to_string())?
+        .ok_or("operator not initialized")?;
+    let actual = key_from_file(&config.durable()?.credential)?;
+    if !equal_key(&actual, &expected) {
+        return Err("operator credential does not authenticate".into());
+    }
+    Ok(())
 }
 
 pub fn initialize_operator(config: &Config, rotate: bool) -> Result<Value, String> {
@@ -468,7 +550,25 @@ fn execute(
     match command {
         OperatorCommand::ContextView => authority.context_view(&actor, now),
         OperatorCommand::ContextChange { revision, change } => {
+            use writwell_evidence::contexts::Lifecycle;
+            let category = match change.as_ref() {
+                ContextChange::RevokePrincipal { .. }
+                | ContextChange::RevokeLogin { .. }
+                | ContextChange::SetSession {
+                    status: Lifecycle::Revoked,
+                    ..
+                }
+                | ContextChange::SetWorkflow {
+                    status: Lifecycle::Revoked,
+                    ..
+                } => Some(Category::RevocationCommitted),
+                ContextChange::Review { .. } => Some(Category::ApprovalReviewed),
+                _ => None,
+            };
             authority.context_manage(revision, actor.clone(), *change, now)?;
+            if let Some(category) = category {
+                record(health, category, 1);
+            }
             authority.context_view(&actor, now)
         }
         OperatorCommand::ContextLogin {
@@ -545,6 +645,15 @@ fn execute(
                 }));
             }
             let digest = snapshot.digest()?;
+            record(
+                health,
+                if status.is_ok() {
+                    Category::ConfigurationValidated
+                } else {
+                    Category::InvalidConfiguration
+                },
+                1,
+            );
             let action = match (
                 status.is_ok(),
                 registry.snapshots.contains_key(&digest),
@@ -572,7 +681,12 @@ fn execute(
             if source.as_ref().is_some_and(|source| source.len() > 12_000) {
                 return Err(StorageError::Limits);
             }
-            Ok(json!({"revision":authority.manage(revision, *change, source.as_deref(), now)?}))
+            let selection = matches!(change.as_ref(), Change::Activate { .. });
+            let revision = authority.manage(revision, *change, source.as_deref(), now)?;
+            if selection {
+                record(health, Category::ConfigurationSelected, 1);
+            }
+            Ok(json!({"revision":revision}))
         }
         OperatorCommand::ManagementValidateObserved { revision, digest } => {
             let observation = reports
@@ -589,12 +703,15 @@ fn execute(
         OperatorCommand::Status => {
             let mut status = authority.status(now)?;
             status["operator_endpoint"] = json!(endpoint);
+            runtime_status(&mut status, health)?;
             Ok(status)
         }
         OperatorCommand::List { entries, offset } => authority.list(entries, offset, now),
         OperatorCommand::Show { entries, id } => authority.show(entries, &id, now),
         OperatorCommand::Review { id, digest, action } => {
-            authority.review(&id, &digest, action, now)
+            let result = authority.review(&id, &digest, action, now)?;
+            record(health, Category::ApprovalReviewed, 1);
+            Ok(result)
         }
         OperatorCommand::Terminate => {
             authority.terminate(now)?;
@@ -607,19 +724,7 @@ fn execute(
         } => authority.transition_workflow(&id, revision, action, now),
         OperatorCommand::WorkstationStatus => {
             let mut status = authority.workstation_status(now)?;
-            let health = health
-                .lock()
-                .map_err(|_| writwell_storage::StorageError::State)?;
-            status["upstreams"] = json!(health.upstreams.iter().map(|(server, (state, at))|
-                json!({"server":server,"last_observed":state,"observed_at":at,
-                    "transport":if health.remote.contains(server) { "streamable_http" } else { "stdio" }})).collect::<Vec<_>>());
-            status["deployment"] = json!({
-                "ingress":health.http_mode.unwrap_or("stdio"),
-                "configured_http_upstreams":health.remote.len(),
-                "configured_stdio_upstreams":health.upstreams.len().saturating_sub(health.remote.len()),
-                "limits":health.limits,
-            });
-            status["dispatch_quarantined"] = json!(health.dispatch_quarantined);
+            runtime_status(&mut status, health)?;
             Ok(status)
         }
         OperatorCommand::WorkstationReceipts { query } => authority.receipts(&query),
@@ -635,7 +740,11 @@ fn execute(
             digest,
             action,
             revision,
-        } => authority.review_bound(&id, &digest, action, Some(revision), now),
+        } => {
+            let result = authority.review_bound(&id, &digest, action, Some(revision), now)?;
+            record(health, Category::ApprovalReviewed, 1);
+            Ok(result)
+        }
         OperatorCommand::WorkstationTerminate { id, revision } => {
             let status = authority.status(now)?;
             if status["session"] != json!(id) {

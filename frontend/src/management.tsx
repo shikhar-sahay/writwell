@@ -362,6 +362,21 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
                 </div>
               </Panel>
               <Panel title="Snapshot proposals">
+                <p>
+                  Transport launch selection requires the offline owner
+                  maintenance command and a gateway restart. The controls below
+                  select policy snapshots for future contexts.
+                </p>
+                {typeof registry.deployment === "string" && (
+                  <Details
+                    items={[
+                      [
+                        "Selected deployment",
+                        <Digest key="deployment" value={registry.deployment} />,
+                      ],
+                    ]}
+                  />
+                )}
                 <label>
                   Effective policy
                   <select

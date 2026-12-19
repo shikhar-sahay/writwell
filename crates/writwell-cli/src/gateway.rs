@@ -18,6 +18,7 @@ Usage:
 validate checks local configuration and contract without starting processes.
 inspect starts operator-configured processes to discover candidate fingerprints.
 serve-http starts the configured loopback HTTP listener without attaching stdio.
+Both serve commands accept --deployment <path> after --config for a signed restart-only selection.
 serve requires explicitly initialized durable state and commits authorization before forwarding tool calls.";
 
 pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
@@ -25,7 +26,7 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
         writeln!(io::stdout().lock(), "{HELP}")?;
         return Ok(ExitCode::SUCCESS);
     }
-    let [command, flag, path] = args.as_slice() else {
+    let [command, flag, path, rest @ ..] = args.as_slice() else {
         return usage();
     };
     let Some(command @ ("validate" | "inspect" | "serve" | "serve-http" | "health")) =
@@ -36,7 +37,16 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
     if flag != "--config" {
         return usage();
     }
-    let config = match Config::load(Path::new(path)) {
+    let load =
+        |path: &std::ffi::OsStr| Config::load(Path::new(path)).map_err(|error| error.to_string());
+    let config = match (command, rest) {
+        (_, []) => load(path),
+        ("serve" | "serve-http", [deployment, candidate]) if deployment == "--deployment" => {
+            load(path).and_then(|base| base.with_deployment(load(candidate)?))
+        }
+        _ => return usage(),
+    };
+    let config = match config {
         Ok(config) => config,
         Err(error) => {
             writeln!(

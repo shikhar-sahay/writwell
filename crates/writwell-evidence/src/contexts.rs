@@ -351,7 +351,31 @@ impl State {
                 .servers
                 .get(server)
                 .is_some_and(|row| row.status == ServerStatus::Enabled)
-            && registry.profile.servers.get(server) == Some(&binding.server_revision)
+            && registry
+                .active_profile()
+                .is_ok_and(|profile| profile.servers.get(server) == Some(&binding.server_revision))
+    }
+
+    pub fn deployment_blockers(
+        &self,
+        registry: &Registry,
+        servers: &BTreeSet<writwell_core::ServerId>,
+        at: Timestamp,
+    ) -> Result<Vec<SessionId>, Error> {
+        let mut blocked = Vec::new();
+        for (id, session) in &self.sessions {
+            if session.status.terminal() || session.expires_at <= at {
+                continue;
+            }
+            let bound = registry
+                .snapshots
+                .get(&session.snapshot)
+                .ok_or(Error::Context)?;
+            if bound.servers.keys().any(|server| servers.contains(server)) {
+                blocked.push(id.clone());
+            }
+        }
+        Ok(blocked)
     }
 
     pub fn grant(
@@ -605,14 +629,15 @@ impl State {
             } => {
                 let selected = registry.snapshots.get(snapshot).ok_or(Error::Context)?;
                 registry.compatible(selected, true)?;
+                let profile = registry.active_profile()?;
                 if self.sessions.len() >= MAX_SESSIONS
                     || self.sessions.contains_key(id)
                     || self.sessions.values().any(|row| row.verifier == *verifier)
                     || !(1..=MAX_BUDGET).contains(budget)
                     || *expires_at <= at
                     || !registry.activated.contains(snapshot)
-                    || selected.constraints != registry.profile.constraints
-                    || selected.servers != registry.profile.servers
+                    || selected.constraints != profile.constraints
+                    || selected.servers != profile.servers
                 {
                     return Err(Error::Context);
                 }

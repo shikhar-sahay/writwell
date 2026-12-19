@@ -222,6 +222,7 @@ def main():
     primary.add_argument("--run", help="tracked retained synthetic run name")
     primary.add_argument("--report", type=Path, help="explicitly selected synthetic report")
     diagnose.add_argument("--previous-report", type=Path)
+    diagnose.add_argument("--runtime-status", type=Path, help="explicit local owner status JSON to summarize")
     diagnose.add_argument("--output", type=Path, help="new local output directory")
     draft = commands.add_parser("triage", help="write a local issue draft from redacted diagnostics")
     draft.add_argument("--diagnostic", required=True, type=Path)
@@ -242,7 +243,8 @@ def main():
         try:
             raw, lifecycle = diagnostics.load(args)
             earlier = diagnostics.read_json(args.previous_report, diagnostics.LIMIT) if args.previous_report else None
-            print(diagnostics.write(diagnostics.collect(raw, lifecycle, earlier), args.output), end="")
+            status = diagnostics.read_json(args.runtime_status, diagnostics.LIMIT) if args.runtime_status else None
+            print(diagnostics.write(diagnostics.collect(raw, lifecycle, earlier, status), args.output), end="")
             return 0
         except ERRORS:
             print("Diagnostic collection stopped. Check the selected report or retained synthetic run.", file=sys.stderr)

@@ -202,6 +202,10 @@ pub enum Change {
     Bind {
         digest: Digest,
     },
+    SelectDeployment {
+        digest: Digest,
+        rollback: bool,
+    },
 }
 
 impl Change {
@@ -228,6 +232,10 @@ pub struct Registry {
     pub activated: BTreeSet<Digest>,
     pub default: Option<Digest>,
     pub bound: Option<Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deployment: Option<Digest>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    deployments: BTreeSet<Digest>,
 }
 
 impl Registry {
@@ -243,7 +251,62 @@ impl Registry {
             activated: BTreeSet::new(),
             default: None,
             bound: None,
+            deployment: None,
+            deployments: BTreeSet::new(),
         })
+    }
+
+    pub fn active_profile(&self) -> Result<&Snapshot, Error> {
+        match self.deployment {
+            Some(digest) => self.snapshots.get(&digest).ok_or(Error::Context),
+            None => Ok(&self.profile),
+        }
+    }
+
+    pub fn deployment_impact(&self, digest: Digest) -> Result<BTreeSet<ServerId>, Error> {
+        let selected = self.snapshots.get(&digest).ok_or(Error::Context)?;
+        self.compatible(selected, true)?;
+        let current = self.active_profile()?;
+        if selected.policy != self.profile.policy
+            || selected.constraints != self.profile.constraints
+            || !selected.servers.keys().eq(current.servers.keys())
+        {
+            return Err(Error::Context);
+        }
+        let mut changed = BTreeSet::new();
+        for (id, revision) in &selected.servers {
+            let previous = current.servers.get(id).ok_or(Error::Context)?;
+            if previous == revision {
+                continue;
+            }
+            let before = &self
+                .server_revisions
+                .get(previous)
+                .ok_or(Error::Context)?
+                .record;
+            let after = &self
+                .server_revisions
+                .get(revision)
+                .ok_or(Error::Context)?
+                .record;
+            if before.pins != after.pins
+                || before.remote != after.remote
+                || matches!(
+                    after.remote,
+                    None | Some(RemoteTransport::StreamableHttp {
+                        trust: EndpointTrust::LoopbackFixture,
+                        ..
+                    })
+                )
+            {
+                return Err(Error::Context);
+            }
+            changed.insert(id.clone());
+        }
+        if changed.is_empty() {
+            return Err(Error::Context);
+        }
+        Ok(changed)
     }
 
     pub fn compatible(&self, snapshot: &Snapshot, require_enabled: bool) -> Result<(), Error> {
@@ -421,6 +484,18 @@ impl Registry {
                 if self.default == Some(*digest) || *rollback != self.activated.contains(digest) {
                     return Err(Error::Context);
                 }
+                self.default = Some(*digest);
+                self.activated.insert(*digest);
+            }
+            Change::SelectDeployment { digest, rollback } => {
+                self.deployment_impact(*digest)?;
+                let historical =
+                    *digest == self.profile.digest()? || self.deployments.contains(digest);
+                if *rollback != historical {
+                    return Err(Error::Context);
+                }
+                self.deployments.insert(*digest);
+                self.deployment = Some(*digest);
                 self.default = Some(*digest);
                 self.activated.insert(*digest);
             }

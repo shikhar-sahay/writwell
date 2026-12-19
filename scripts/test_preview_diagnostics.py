@@ -46,6 +46,34 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["report"]["checks"][0]["observed"], {"receipts": 21})
         self.assertEqual(result["failures"][0]["class"], "authentication-failure")
 
+    def test_operator_status_projection_omits_raw_status_and_event_metadata(self):
+        raw = {
+            "endpoint": CANARY,
+            "session": {"credential": CANARY},
+            "deployment": {"ingress": "http_only", "limits": {"path": CANARY}},
+            "operations": {
+                "format": diagnostics.RUNTIME_FORMAT,
+                "readiness": CANARY,
+                "uptime_seconds": True,
+                "observations": {
+                    "counters": {"dispatch_attempted": 2, "ambiguous_outcome": {"metadata": CANARY}, CANARY: 9},
+                    "recent": [{"category": "request_timeout", "uptime_seconds": 1, "error": CANARY},
+                               {"category": CANARY, "uptime_seconds": 2}],
+                },
+            },
+        }
+        result = diagnostics.collect(synthetic_report().data, runtime=raw)
+        self.assertEqual(result["runtime"]["counters"], {"dispatch_attempted": 2})
+        self.assertEqual(result["runtime"]["ingress"], "http_only")
+        self.assertEqual(result["runtime"]["recent"], [{"category": "request_timeout", "uptime_seconds": 1}])
+        self.assertEqual(result["runtime"]["readiness"], "unclassified")
+        self.assertIsNone(result["runtime"]["uptime_seconds"])
+        self.assertNotIn("OPAQUE-DIAGNOSTIC-CANARY", json.dumps(result))
+        self.assertNotIn("OPAQUE-DIAGNOSTIC-CANARY", diagnostics.render(result))
+        raw["operations"]["observations"]["recent"] *= 17
+        with self.assertRaises(ValueError):
+            diagnostics.collect(synthetic_report().data, runtime=raw)
+
     def test_deadline_remains_unknown_and_other_failures_keep_phase(self):
         report = synthetic_report()
         report.check("workstation_auth", "failed", "deadline")

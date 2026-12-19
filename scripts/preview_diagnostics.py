@@ -100,7 +100,61 @@ def failures(report):
             for row in report["checks"] if row["status"] in FAILURES]
 
 
-def collect(raw, lifecycle="not-inspected", previous=None):
+RUNTIME_FORMAT = "writwell.runtime-observations/v1"
+RUNTIME_CATEGORIES = set("""
+    starting authority_opened listener_bound ready draining stopped shutdown_failure
+    invalid_configuration ownership_conflict state_permissions storage_failure signing_failure
+    authentication_required authorization_denied approval_required approval_reviewed revocation_committed
+    configuration_validated configuration_selected budget_exhausted resource_limit schema_mismatch
+    executable_identity_mismatch upstream_startup_failure endpoint_admission_failure tls_trust_failure
+    upstream_authentication_failure upstream_connection_failure protocol_incompatibility request_timeout
+    response_validation_failure reservation_committed dispatch_attempted outcome_recorded
+    ambiguous_outcome recovered_unknown evidence_failure unclassified
+""".split())
+
+
+def runtime_summary(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("invalid runtime status")
+    status = raw.get("operations")
+    if not isinstance(status, dict) or status.get("format") != RUNTIME_FORMAT:
+        raise ValueError("unsupported runtime observations")
+    report = status.get("observations")
+    if not isinstance(report, dict):
+        raise ValueError("invalid runtime observations")
+
+    def count(value):
+        return value if type(value) is int and 0 <= value < 2**32 else None
+
+    observed = report.get("counters", {})
+    events = report.get("recent", [])
+    if not isinstance(observed, dict) or len(observed) > 64 or not isinstance(events, list) or len(events) > 32:
+        raise ValueError("invalid runtime observation bounds")
+    result = {
+        "format": RUNTIME_FORMAT,
+        "source": "process_local",
+        "readiness": select(status.get("readiness"), {"ready", "not_ready", "upstream_degraded", "unavailable"}, "unclassified"),
+        "uptime_seconds": count(status.get("uptime_seconds")),
+        "counters": {key: observed[key] for key in sorted(RUNTIME_CATEGORIES & observed.keys()) if count(observed[key]) is not None},
+        "recent": [],
+    }
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        category = select(event.get("category"), RUNTIME_CATEGORIES, None)
+        uptime = count(event.get("uptime_seconds"))
+        if category is not None and uptime is not None:
+            result["recent"].append({"category": category, "uptime_seconds": uptime})
+    deployment = raw.get("deployment")
+    if isinstance(deployment, dict):
+        result["ingress"] = select(deployment.get("ingress"), {"stdio", "stdio_and_http", "http_only"}, "unclassified")
+        for field in ("configured_http_upstreams", "configured_stdio_upstreams"):
+            if count(deployment.get(field)) is not None:
+                result[field] = deployment[field]
+    return result
+
+
+def collect(raw, lifecycle="not-inspected", previous=None, runtime=None):
     report = source_report(raw)
     earlier = source_report(previous) if previous is not None else None
     observed = failures(report)
@@ -113,8 +167,11 @@ def collect(raw, lifecycle="not-inspected", previous=None):
             reproducibility = "matching-failure-in-selected-report"
         else:
             reproducibility = "selected-report-did-not-match"
-    return {"format": FORMAT, "report": report, "process_status": lifecycle,
-            "failures": observed, "reproducibility": reproducibility}
+    result = {"format": FORMAT, "report": report, "process_status": lifecycle,
+              "failures": observed, "reproducibility": reproducibility}
+    if runtime is not None:
+        result["runtime"] = runtime_summary(runtime)
+    return result
 
 
 def load(args):
@@ -152,6 +209,14 @@ def render(diagnostic):
         rows.extend([f"Candidate {report['package']['identity']}.", ""])
     if report.get("active_step"):
         rows.extend([f"Last recorded running step **{report['active_step']}**.", ""])
+    if "runtime" in diagnostic:
+        runtime = diagnostic["runtime"]
+        rows.extend(["## Local gateway observations", "",
+                     f"Readiness **{runtime['readiness']}**. Ingress **{runtime.get('ingress', 'unclassified')}**.",
+                     "Counters cover the selected gateway process lifetime.", "",
+                     "| Category | Observed count |", "| --- | --- |"])
+        rows.extend(f"| {category} | {count} |" for category, count in runtime["counters"].items())
+        rows.append("")
     rows.extend(["| Failed step | Observed error | Classification |",
                  "| --- | --- | --- |"])
     for failure in diagnostic["failures"]:

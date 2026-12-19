@@ -5,8 +5,8 @@ import { test } from "node:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { cli, operator, raw, request, revision, waitForHttpEndpoint } from "./harness.mjs";
-import { checked, enroll } from "./management.mjs";
+import { cli, command, operator, raw, request, revision, waitForHttpEndpoint } from "./harness.mjs";
+import { checked, enroll, manage } from "./management.mjs";
 import { contextFixture } from "./contexts.mjs";
 import { python, remote, tlsMaterial } from "./http-fixture.mjs";
 const pythonFixture = fileURLToPath(new URL("./python_http.py", import.meta.url));
@@ -241,4 +241,181 @@ test("one owner mediates all four stdio and HTTP paths with durable response los
     matrix: [...matrix], restrictive, counterexample: permissive.counterexample.steps, limited: limited.status,
     upstreamSdk: python ? "python" : "typescript", beforeOffline, afterOffline: counts(), releasedListener: true, timingsMs,
   }));
+});
+
+
+test("offline HTTPS maintenance preserves evidence and retires affected context bindings", { timeout: 120_000 }, async t => {
+  const { fixture } = contextFixture(t);
+  const local = name => join(fixture.root, name);
+  const before = tlsMaterial(fixture, "before");
+  const after = tlsMaterial(fixture, "after");
+  const oldRef = "WRITWELL_UPSTREAM_MAINTENANCE_OLD";
+  const newRef = "WRITWELL_UPSTREAM_MAINTENANCE_NEW";
+  process.env[oldRef] = before.token;
+  process.env[newRef] = after.token;
+  t.after(() => { delete process.env[oldRef]; delete process.env[newRef]; });
+  let upstream = await remote(fixture, "maintenance", "json", before);
+  const port = upstream.port;
+  fixture.config.mcp_http = "127.0.0.1:0";
+  fixture.config.upstreams = fixture.config.upstreams.filter(server => server.id !== "mirror");
+  fixture.config.upstreams.push({
+    id: "mirror", transport: "streamable_http", endpoint: upstream.endpoint, address: "127.0.0.1",
+    tls_ca_pem: before.ca, credential: { environment: oldRef, revision: 1 },
+  });
+  const binding = fixture.config.bindings.find(row => row.name === "mirror_note");
+  binding.flow = {kind: "transfer", classification: "public", destination: "public-drop"};
+  fixture.write();
+  const inspected = cli(fixture, "inspect");
+  assert.equal(inspected.status, 0, inspected.stderr);
+  binding.fingerprint = JSON.parse(inspected.stdout).tools.find(tool => tool.server === "mirror" && tool.tool === "write_file").fingerprint;
+  fixture.write();
+
+  let peer = raw(t, fixture);
+  await waitForHttpEndpoint(peer, 40_000);
+  const {digest: base, revision: enrolled} = enroll(fixture);
+  let registryRevision = enrolled;
+  let lifecycle = 0;
+  const expect = (result, expected = 0) => {
+    assert.equal(result.status, expected, result.stdout + result.stderr);
+    assert.ok(!result.stderr.includes(before.token) && !result.stderr.includes(after.token));
+    return result;
+  };
+  const amend = change => {
+    const file = local("maintenance-context-change.json");
+    writeFileSync(file, JSON.stringify(change));
+    const result = expect(operator(fixture, ["contexts", "apply", String(lifecycle), file, "--confirm"]));
+    assert.equal(JSON.parse(result.stdout).revision, ++lifecycle);
+  };
+  const context = (name, snapshot) => {
+    const path = local(name + ".credential");
+    const expires = String(Math.floor(Date.now() / 1000) + 480);
+    const result = expect(operator(fixture, ["contexts", "create-session", name, snapshot, "3", expires, String(lifecycle), path]));
+    assert.equal(JSON.parse(result.stdout).revision, ++lifecycle);
+    amend({action: "set_session", id: name, status: "active"});
+    return readFileSync(path).toString("hex");
+  };
+  const call = async (id, secret, path, value) => {
+    const packet = request(id, "tools/call", {name: "mirror_note", arguments: {path, value}});
+    packet.params._meta["io.writwell/contextCredential"] = secret;
+    peer.send(packet);
+    const result = await peer.next();
+    assert.equal(result.id, id);
+    return result;
+  };
+  const stopOwner = async () => {
+    peer.child.stdin.end();
+    const [exit] = await peer.exited;
+    assert.equal(exit, 0, peer.diagnostics());
+  };
+  const maintenance = (mode, current, proposed, expected = registryRevision) =>
+    command(fixture, ["storage", "deployment", mode, "--config", fixture.configPath,
+      "--current", current, "--candidate", proposed, "--revision", String(expected),
+      ...(mode === "preview" ? [] : ["--confirm"])]);
+
+  const originalSecret = context("old-context", base);
+  assert.ok((await call(1, originalSecret, "mirrored.txt", "first effect")).result);
+  assert.equal(upstream.count(), 1);
+  const status = JSON.parse(expect(operator(fixture, ["status"])).stdout);
+  assert.equal(status.operations.readiness, "ready");
+  assert.equal(status.operations.observations.counters.dispatch_attempted, 1);
+  assert.equal(status.operations.observations.counters.outcome_recorded, 1);
+
+  const rotated = structuredClone(fixture.config);
+  const replacement = rotated.upstreams.find(server => server.id === "mirror");
+  replacement.tls_ca_pem = after.ca;
+  replacement.credential = {environment: newRef, revision: 2};
+  const candidate = local("deployment-after.json");
+  writeFileSync(candidate, JSON.stringify(rotated));
+  await upstream.stop();
+  upstream = await remote(fixture, "maintenance", "json", after, port);
+  assert.equal(replacement.endpoint, upstream.endpoint);
+  const obsoleteTrust = cli(fixture, "inspect");
+  assert.equal(obsoleteTrust.status, 1);
+  assert.match(obsoleteTrust.stderr, /TlsTrust/);
+  const wrongCredential = local("wrong-credential.json");
+  const stale = structuredClone(rotated);
+  stale.upstreams.find(server => server.id === "mirror").credential = {environment: oldRef, revision: 1};
+  writeFileSync(wrongCredential, JSON.stringify(stale));
+  const obsoleteCredential = cli({...fixture, configPath: wrongCredential}, "inspect");
+  assert.equal(obsoleteCredential.status, 1);
+  assert.match(obsoleteCredential.stderr, /Credential/);
+
+  manage(fixture, ["server", "admit", "mirror", registryRevision++, candidate]);
+  manage(fixture, ["server", "validate", "mirror", registryRevision++, candidate]);
+  manage(fixture, ["snapshot", "create", candidate, registryRevision++]);
+  assert.match(expect(maintenance("preview", fixture.configPath, candidate), 3).stderr, /another gateway owns/);
+  await stopOwner();
+  let preview = JSON.parse(expect(maintenance("preview", fixture.configPath, candidate)).stdout);
+  assert.deepEqual(preview.blocking_contexts, ["old-context"]);
+  assert.equal(preview.commit_possible, false);
+  assert.equal(preview.affected_connections.length, 1);
+  assert.equal(upstream.count(), 1);
+  expect(maintenance("activate", fixture.configPath, candidate), 3);
+  expect(maintenance("activate", fixture.configPath, candidate, registryRevision - 1), 3);
+
+  peer = raw(t, fixture);
+  await waitForHttpEndpoint(peer, 40_000);
+  const degraded = JSON.parse(expect(operator(fixture, ["status"])).stdout);
+  assert.equal(degraded.operations.readiness, "upstream_degraded");
+  assert.equal(degraded.operations.observations.counters.tls_trust_failure, 1);
+  amend({action: "set_session", id: "old-context", status: "revoked"});
+  await stopOwner();
+
+  const changedEndpoint = local("changed-endpoint.json");
+  const incompatible = structuredClone(rotated);
+  incompatible.upstreams.find(server => server.id === "mirror").endpoint += "-other";
+  writeFileSync(changedEndpoint, JSON.stringify(incompatible));
+  expect(maintenance("activate", fixture.configPath, changedEndpoint), 3);
+  delete process.env[newRef];
+  preview = JSON.parse(expect(maintenance("preview", fixture.configPath, candidate)).stdout);
+  assert.equal(preview.local_sources_available, false);
+  expect(maintenance("activate", fixture.configPath, candidate), 3);
+  process.env[newRef] = after.token;
+  const selected = JSON.parse(expect(maintenance("activate", fixture.configPath, candidate)).stdout);
+  assert.equal(selected.revision, ++registryRevision);
+  assert.equal(selected.restart_required, true);
+  assert.match(expect(command(fixture, ["gateway", "serve", "--config", fixture.configPath]), 1).stderr,
+    /does not match the signed deployment selection/);
+
+  fixture.deployment = candidate;
+  peer = raw(t, fixture);
+  await waitForHttpEndpoint(peer, 40_000);
+  assert.ok((await call(2, originalSecret, "mirrored.txt", "revoked")).error);
+  assert.equal(upstream.count(), 1);
+  const rotatedSecret = context("new-context", selected.deployment);
+  assert.ok((await call(3, rotatedSecret, "mirrored.txt", "second effect")).result);
+  assert.equal(upstream.count(), 2);
+  assert.equal(JSON.parse(expect(operator(fixture, ["contexts", "list"])).stdout).owner.used, 2);
+  amend({action: "set_session", id: "new-context", status: "revoked"});
+  await stopOwner();
+  expect(maintenance("rollback", candidate, fixture.configPath), 3);
+  assert.equal(upstream.count(), 2);
+
+  await upstream.stop();
+  upstream = await remote(fixture, "maintenance", "json", before, port);
+  const rolledBack = JSON.parse(expect(maintenance("rollback", candidate, fixture.configPath)).stdout);
+  assert.equal(rolledBack.deployment, base);
+  assert.equal(rolledBack.revision, ++registryRevision);
+  delete fixture.deployment;
+  peer = raw(t, fixture);
+  await waitForHttpEndpoint(peer, 40_000);
+  assert.ok((await call(4, originalSecret, "mirrored.txt", "revoked after rollback")).error);
+  assert.equal(upstream.count(), 2);
+  await stopOwner();
+
+  for (const [action, name] of [["key", "key.json"], ["checkpoint", "checkpoint.json"], ["export", "bundle.json"]]) {
+    checked(fixture, ["evidence", action, "--config", fixture.configPath, "--out", local(name)]);
+    const contents = readFileSync(local(name), "utf8");
+    assert.ok(!contents.includes(before.token) && !contents.includes(after.token));
+    assert.ok(!contents.includes(originalSecret) && !contents.includes(rotatedSecret));
+  }
+  const inputs = ["--bundle", local("bundle.json"), "--trusted-key", local("key.json"), "--checkpoint", local("checkpoint.json"), "--json"];
+  const verified = checked(fixture, ["evidence", "verify", ...inputs]);
+  assert.equal(verified.coverage, "valid_checkpoint_anchored");
+  const replay = checked(fixture, ["replay", "baseline", ...inputs, "--contract", local("contract.yaml")]);
+  assert.equal(replay.status, "matched");
+  assert.equal(replay.contexts.final_owner_usage, 2);
+  assert.equal(upstream.count(), 2);
+  t.diagnostic("M11 " + JSON.stringify({receipts: verified.receipt_count,
+    decisions: replay.contexts.evaluations.length, effects: upstream.count(), registryRevision}));
 });

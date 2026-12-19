@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-const [witness, responseMode, certificate, key] = process.argv.slice(2);
+const [witness, responseMode, certificate, key, port = "0"] = process.argv.slice(2);
 const bearer = process.env.M10_FIXTURE_TOKEN;
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: "writwell-synthetic-http", version: "1.0.0" });
@@ -56,4 +56,4 @@ async function serve(req, res) {
 const listener = certificate
   ? createTlsServer({ cert: readFileSync(certificate), key: readFileSync(key) }, serve)
   : createServer(serve);
-listener.listen(0, "127.0.0.1", () => process.stdout.write(String(listener.address().port) + "\n"));
+listener.listen(Number(port), "127.0.0.1", () => process.stdout.write(String(listener.address().port) + "\n"));

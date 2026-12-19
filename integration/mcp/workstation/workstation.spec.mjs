@@ -731,6 +731,11 @@ test("workstation presents an admitted HTTP route and its real lifecycle", async
     await page.getByRole("button", {name:"Connect workstation"}).click();
     await expect(page.getByText("Gateway ingress", {exact:true})).toBeVisible();
     await expect(page.getByText("stdio and http", {exact:true})).toBeVisible();
+    await expect(page.getByRole("heading", {name:"Gateway observations since startup"})).toBeVisible();
+    const observations = page.getByRole("table", {name:"Recent process observations"});
+    await expect(observations.getByRole("row").filter({hasText:"dispatch attempted"})).toHaveCount(1);
+    await expect(observations.getByRole("row").filter({hasText:"outcome recorded"})).toHaveCount(1);
+    await expect(page.getByText("Active contexts", {exact:true})).toBeVisible();
     const table = page.getByRole("table",{name:"Last observed upstream state"});
     await expect(table.getByRole("row").filter({hasText:"mirror"})).toContainText("streamable http");
     await fits(page, 390, 844);

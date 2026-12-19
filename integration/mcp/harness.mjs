@@ -161,7 +161,7 @@ function raw(_t, fixture, checkpoint) {
   const executable = checkpoint ? harness : (fixture.binary ?? binary);
   const args = checkpoint
     ? [fixture.configPath, checkpoint, join(fixture.root, "checkpoint")]
-    : ["gateway", "serve", "--config", fixture.configPath];
+    : ["gateway", "serve", "--config", fixture.configPath, ...(fixture.deployment ? ["--deployment", fixture.deployment] : [])];
   const child = spawn(executable, args, {
     cwd: fixture.root, stdio: ["pipe", "pipe", "pipe"],
   });

@@ -15,7 +15,7 @@ enum Transport {
     StreamableHttp,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct CredentialReference {
     environment: String,
@@ -40,6 +40,28 @@ pub(crate) struct HttpConfig {
 }
 
 impl HttpConfig {
+    pub(crate) fn compatible_maintenance(&self, next: &Self, forward: bool) -> bool {
+        self.id == next.id
+            && !self.allow_loopback_cleartext
+            && !next.allow_loopback_cleartext
+            && self.endpoint == next.endpoint
+            && self.address == next.address
+            && self.tls_ca_pem.is_some() == next.tls_ca_pem.is_some()
+            && match (&self.credential, &next.credential) {
+                (None, None) => true,
+                (Some(before), Some(after)) => {
+                    before == after || !forward || after.revision > before.revision
+                }
+                _ => false,
+            }
+    }
+
+    pub(crate) fn check_maintenance_sources(&self) -> Result<(), UpstreamError> {
+        self.endpoint()?;
+        self.authorization()?;
+        Ok(())
+    }
+
     pub(crate) fn evidence(
         &self,
     ) -> Result<writwell_evidence::management::RemoteTransport, String> {
@@ -158,7 +180,7 @@ impl HttpPeer {
         }
         if let Some(cert) = &config.tls_ca_pem {
             let cert = reqwest::Certificate::from_pem(cert.as_bytes())
-                .map_err(|_| UpstreamError::Endpoint)?;
+                .map_err(|_| UpstreamError::TlsTrust)?;
             builder = builder.tls_certs_only([cert]);
         }
         Ok(Self {
@@ -198,6 +220,12 @@ impl HttpPeer {
             request = request.header(header::AUTHORIZATION, credential.clone());
         }
         let mut response = request.send().await.map_err(transport_error)?;
+        if matches!(
+            response.status(),
+            reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+        ) {
+            return Err(UpstreamError::Credential);
+        }
         if response.status() != reqwest::StatusCode::OK
             || response
                 .content_length()
@@ -241,6 +269,21 @@ fn transport_error(error: reqwest::Error) -> UpstreamError {
     if error.is_timeout() {
         UpstreamError::Timeout
     } else {
+        let mut source = std::error::Error::source(&error);
+        while let Some(error) = source {
+            if matches!(
+                error.downcast_ref::<rustls::Error>(),
+                Some(rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented)
+            ) {
+                return UpstreamError::TlsTrust;
+            }
+            // I/O errors can wrap the TLS error without returning it from source().
+            source = error
+                .downcast_ref::<std::io::Error>()
+                .and_then(std::io::Error::get_ref)
+                .map(|inner| inner as &dyn std::error::Error)
+                .or_else(|| error.source());
+        }
         UpstreamError::Transport
     }
 }

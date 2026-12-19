@@ -228,6 +228,16 @@ impl Chain {
                 return Err(Error::Context);
             }
             if let Some(mut next) = self.registry.clone() {
+                if let Change::SelectDeployment { digest, .. } = change.as_ref() {
+                    let contexts = self.contexts.as_ref().ok_or(Error::Context)?;
+                    let affected = next.deployment_impact(*digest)?;
+                    if !contexts
+                        .deployment_blockers(&next, &affected, receipt.body.at)?
+                        .is_empty()
+                    {
+                        return Err(Error::Context);
+                    }
+                }
                 next.apply(revision.checked_sub(1).ok_or(Error::Continuity)?, change)?;
                 self.registry = Some(next);
             } else if let Change::Initialize { profile } = change.as_ref()

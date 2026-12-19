@@ -141,6 +141,14 @@ export function Overview({
   refresh: () => void;
 }) {
   const latest = object(runtime?.latest);
+  const operational = object(latest.operations);
+  const observations = object(operational.observations);
+  const counters = object(observations.counters);
+  const recent = records(observations.recent).map((row, index) => ({
+    category: row.category,
+    uptime_seconds: row.uptime_seconds,
+    index,
+  }));
   const session = object(latest.session);
   const evidence = object(latest.evidence);
   const head = numeric(object(evidence.head).sequence);
@@ -238,6 +246,14 @@ export function Overview({
                       ? "Quarantined"
                       : "Gateway-managed",
                   ],
+                  [
+                    "Gateway readiness",
+                    <Badge key="readiness" value={operational.readiness} />,
+                  ],
+                  [
+                    "Gateway uptime (seconds)",
+                    display(operational.uptime_seconds),
+                  ],
                   ["Gateway ingress", human(object(latest.deployment).ingress)],
                   [
                     "Configured stdio upstreams",
@@ -278,6 +294,20 @@ export function Overview({
             <Panel title="Authorization posture">
               <Details
                 items={[
+                  [
+                    "Active contexts",
+                    display(object(latest.context_counts).active_sessions),
+                  ],
+                  [
+                    "Active context workflows",
+                    display(object(latest.context_counts).active_workflows),
+                  ],
+                  [
+                    "Unexpired context approval requests",
+                    display(
+                      object(latest.context_counts).unexpired_pending_requests,
+                    ),
+                  ],
                   ["Observed successes", display(latest.observed_success)],
                   ["Rejected ledger records", display(latest.rejected_records)],
                   ["Unknown outcomes", display(session.unknown)],
@@ -306,6 +336,56 @@ export function Overview({
               )}
             </Panel>
           </div>
+          {operational.source === "process_local" && (
+            <Panel title="Gateway observations since startup">
+              <Details
+                items={[
+                  [
+                    "Dispatch attempts",
+                    display(counters.dispatch_attempted ?? 0),
+                  ],
+                  [
+                    "Approval requirements observed",
+                    display(counters.approval_required ?? 0),
+                  ],
+                  [
+                    "Policy or authority denials observed",
+                    display(counters.authorization_denied ?? 0),
+                  ],
+                  [
+                    "Budget limits observed",
+                    display(counters.budget_exhausted ?? 0),
+                  ],
+                  [
+                    "Ambiguous outcomes observed",
+                    display(counters.ambiguous_outcome ?? 0),
+                  ],
+                ]}
+              />
+              {(numeric(counters.ambiguous_outcome) ?? 0) > 0 && (
+                <Notice kind="pending">
+                  An attempt may have taken effect. Inspect the committed
+                  execution history and reconcile the upstream effect before
+                  deciding how to proceed.
+                </Notice>
+              )}
+              <Table
+                name="Recent process observations"
+                rows={recent.reverse()}
+                identity={(row) => display(row.index)}
+                columns={[
+                  {
+                    heading: "Observation",
+                    render: (row) => human(row.category),
+                  },
+                  {
+                    heading: "Seconds after startup",
+                    render: (row) => display(row.uptime_seconds),
+                  },
+                ]}
+              />
+            </Panel>
+          )}
           <Panel
             title="Recent committed activity"
             aside={<Link href="/evidence">All receipts</Link>}

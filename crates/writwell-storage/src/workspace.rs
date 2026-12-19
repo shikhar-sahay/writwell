@@ -80,11 +80,27 @@ impl Authority {
         } else {
             None
         };
+        let contexts = self.contexts.as_ref().map(|context| {
+            use writwell_evidence::contexts::{Lifecycle, Phase};
+            let active = |session: &writwell_evidence::contexts::Session| {
+                session.status == Lifecycle::Active && now < session.expires_at
+            };
+            let sessions = context.sessions.values().filter(|session| active(session)).count();
+            let workflows = context.workflows.values().filter(|workflow| {
+                workflow.status == Lifecycle::Active && context.sessions.get(&workflow.session).is_some_and(active)
+            }).count();
+            let pending = context.requests.values().filter(|request| {
+                request.phase == Phase::Pending && now < request.expires_at
+                    && context.sessions.get(&request.binding.session).is_some_and(active)
+            }).count();
+            json!({"active_sessions":sessions,"active_workflows":workflows,"unexpired_pending_requests":pending})
+        });
         Ok(json!({
             "session":session,
+            "context_counts":contexts,
             "first_confidential_reservation":first_confidential, "observed_success":observed, "rejected_records":rejected,
             "evidence":{"head":head,"chain":self.journal.id,"key":self.public_key(),"activation":first.event,"capture":self.journal.capture},
-            "storage":{"status":"ready","schema":4,"sqlite":crate::sqlite_version()},
+            "storage":{"status":"ready","schema":crate::database::VERSION,"sqlite":crate::sqlite_version()},
             "observed_at":now,
         }))
     }

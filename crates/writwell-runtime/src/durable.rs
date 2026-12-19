@@ -277,24 +277,39 @@ impl Config {
 
     /// Offline management holds the same exclusive owner lock as the live gateway.
     pub fn open_authority(&self) -> Result<Authority, String> {
-        let context = self.context()?;
-        let db = Database::open(&self.durable()?.database).map_err(|error| error.to_string())?;
+        self.open_authority_classified()
+            .map_err(|(_, message)| message)
+    }
+
+    pub(crate) fn open_authority_classified(
+        &self,
+    ) -> Result<Authority, (crate::operations::Category, String)> {
+        use crate::operations::Category;
+        let config_error = |message| (Category::InvalidConfiguration, message);
+        let storage_error =
+            |error: writwell_storage::StorageError| (Category::from(&error), error.to_string());
+        let context = self.context().map_err(config_error)?;
+        let db = Database::open(&self.durable().map_err(config_error)?.database)
+            .map_err(storage_error)?;
         let profile = self
             .settings
             .managed
             .then(|| self.management_profile())
-            .transpose()?;
+            .transpose()
+            .map_err(config_error)?;
         let authority = Authority::open_managed(
             db,
             context,
             self.settings.workflow.as_ref(),
             profile.as_ref(),
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(storage_error)?;
         if authority.context_authority().ok().map(|state| state.budget)
             != self.settings.context_budget
         {
-            return Err("context authority does not match configured owner mode".into());
+            return Err(config_error(
+                "context authority does not match configured owner mode".into(),
+            ));
         }
         Ok(authority)
     }

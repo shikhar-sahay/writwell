@@ -223,6 +223,9 @@ impl CatalogSource {
             Err(error) => {
                 report.status = match error {
                     UpstreamError::Timeout => "timeout",
+                    UpstreamError::TlsTrust => "tls_trust_failure",
+                    UpstreamError::Credential => "upstream_authentication_failure",
+                    UpstreamError::Endpoint => "endpoint_admission_failure",
                     UpstreamError::Protocol | UpstreamError::RemoteError => "protocol_incompatible",
                     UpstreamError::Startup => "startup_failure",
                     UpstreamError::ExecutableIdentity => "executable_identity_mismatch",

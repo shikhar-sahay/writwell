@@ -14,6 +14,7 @@ const HELP: &str = "Writwell local operator commands
 
   writwell storage init|migrate --config <path> [--capture-replay]
   writwell storage provision --config <new> --from <existing> [--capture-replay]
+  writwell storage deployment preview|activate|rollback --config <base> --current <current> --candidate <proposed> --revision <revision> [--confirm]
   writwell operator --config <path> registry inspect|profile
   writwell operator --config <path> registry server admit|validate <id> <revision> [trusted-config]
   writwell operator --config <path> registry server inspect <digest>
@@ -46,6 +47,9 @@ pub(crate) fn storage(args: Vec<OsString>) -> io::Result<ExitCode> {
     if help(&args) {
         return help_output();
     }
+    if args.first().is_some_and(|arg| arg == "deployment") {
+        return deployment(&args[1..]);
+    }
     let invalid = || Err("expected storage init|migrate --config <path> [--capture-replay]".into());
     let [command, flag, path, rest @ ..] = args.as_slice() else {
         return report(invalid(), 2);
@@ -76,6 +80,57 @@ pub(crate) fn storage(args: Vec<OsString>) -> io::Result<ExitCode> {
     let result = Config::load(Path::new(path))
         .map_err(|error| error.to_string())
         .and_then(|config| config.initialize_storage(capture, command == "migrate"));
+    report(result, 3)
+}
+
+fn deployment(args: &[OsString]) -> io::Result<ExitCode> {
+    use writwell_runtime::Maintenance;
+    let invalid = || {
+        report(
+            Err("invalid deployment maintenance arguments. See storage --help".into()),
+            2,
+        )
+    };
+    let [
+        mode,
+        base_flag,
+        base,
+        current_flag,
+        current,
+        candidate_flag,
+        candidate,
+        revision_flag,
+        revision,
+        confirm @ ..,
+    ] = args
+    else {
+        return invalid();
+    };
+    if base_flag != "--config"
+        || current_flag != "--current"
+        || candidate_flag != "--candidate"
+        || revision_flag != "--revision"
+    {
+        return invalid();
+    }
+    let mode = match (mode.to_str(), confirm) {
+        (Some("preview"), []) => Maintenance::Preview,
+        (Some("activate"), [flag]) if flag == "--confirm" => Maintenance::Activate,
+        (Some("rollback"), [flag]) if flag == "--confirm" => Maintenance::Rollback,
+        _ => return invalid(),
+    };
+    let Some(revision) = revision.to_str().and_then(|value| value.parse().ok()) else {
+        return invalid();
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let load = |path: &OsString| Config::load(Path::new(path)).map_err(|error| error.to_string());
+    let result = runtime.block_on(async {
+        load(base)?
+            .maintain_deployment(&load(current)?, &load(candidate)?, revision, mode)
+            .await
+    });
     report(result, 3)
 }
 

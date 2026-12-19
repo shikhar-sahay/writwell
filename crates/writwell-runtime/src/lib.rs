@@ -1,9 +1,12 @@
 //! Trusted tool binding and stdio gateway lifecycle.
 
 pub mod config;
+mod deployment;
+pub use deployment::Maintenance;
 mod durable;
 mod identity;
 mod management;
+mod operations;
 mod operator;
 pub use management::CatalogReport;
 pub use writwell_evidence::management as registry;

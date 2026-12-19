@@ -32,6 +32,7 @@ pub struct Config {
     pub(crate) settings: Settings,
     pub(crate) contract: Arc<CompiledContract>,
     source: String,
+    pub(crate) deployment: Option<Box<Config>>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -231,6 +232,7 @@ impl Config {
         let contract = compile(&bytes).map_err(|error| ConfigError(error.to_string()))?;
         Ok(Self {
             settings,
+            deployment: None,
             contract: Arc::new(contract),
             source: String::from_utf8(bytes)
                 .map_err(|_| ConfigError("contract must be UTF-8".into()))?,

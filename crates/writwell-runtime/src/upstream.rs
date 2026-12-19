@@ -21,6 +21,7 @@ pub enum UpstreamError {
     Startup,
     Endpoint,
     Credential,
+    TlsTrust,
     ExecutableIdentity,
     ExecutableInput,
     Exited,

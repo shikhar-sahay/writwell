@@ -10,16 +10,17 @@ import { waitFor } from "./harness.mjs";
 const sdkFixture = fileURLToPath(new URL("./fixtures/http-server.mjs", import.meta.url));
 const pythonFixture = fileURLToPath(new URL("./python_http.py", import.meta.url));
 export const python = process.env.WRITWELL_M10_PYTHON;
-export async function remote(fixture, name, mode, tls) {
+export async function remote(fixture, name, mode, tls, port = 0) {
   const witness = join(fixture.root, name + "-effects.jsonl");
   const child = (mode === "python")
     ? spawn(python, [pythonFixture, "serve", witness], { stdio: ["ignore", "pipe", "pipe"] })
-    : spawn(process.execPath, [sdkFixture, witness, mode, ...(tls ? [tls.certificate, tls.key] : [])], {
+    : spawn(process.execPath, [sdkFixture, witness, mode, ...(tls ? [tls.certificate, tls.key, String(port)] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
       env: tls ? {...process.env, M10_FIXTURE_TOKEN: tls.token} : process.env,
     });
   const ended = once(child, "exit");
-  fixture.cleanup.push(async () => { child.kill(); await ended; });
+  const stop = async () => { if (child.exitCode === null) child.kill(); await ended; };
+  fixture.cleanup.push(stop);
   let ready = "";
   child.stdout.on("data", chunk => { ready += chunk.toString().replaceAll("\r", ""); });
   let errors = "";
@@ -27,13 +28,14 @@ export async function remote(fixture, name, mode, tls) {
   await waitFor(() => /^[0-9]+\n$/.test(ready) || child.exitCode !== null, 10_000, "HTTP fixture did not report its bound address");
   assert.match(ready, /^[0-9]+\n$/, errors);
   return {
+    port: Number(ready), stop,
     endpoint: (tls ? "https://m10.test:" : "http://127.0.0.1:") + Number(ready) + "/mcp",
     count: () => existsSync(witness) ? readFileSync(witness, "utf8").trim().split("\n").length : 0,
   };
 }
 
-export function tlsMaterial(fixture) {
-  const local = name => join(fixture.root, name);
+export function tlsMaterial(fixture, label = "m10") {
+  const local = name => join(fixture.root, label + name);
   const rootPem = local("m10-ca.pem");
   const rootKey = local("m10-ca-key.pem");
   const request = local("m10-server.csr");

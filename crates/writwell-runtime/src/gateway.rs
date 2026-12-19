@@ -1,6 +1,7 @@
 use crate::{
     config::{Config, Limits, Logging},
     management::CatalogReport,
+    operations::Category,
     operator::{self, OperatorServer, RuntimeHealth, Shared},
     schema::{BoundTool, Candidate, CheckedCall, SchemaError},
     upstream::{Upstream, UpstreamError},
@@ -178,6 +179,7 @@ pub async fn serve_observed(
     }
     let limits = config.settings.limits;
     let owner = ready(config, checkpoint).await?;
+    owner.lock().await.event(Category::Ready);
     let outcome = Gateway::run(&owner, reader, writer, limits).await;
     let reaped = owner.lock().await.shutdown().await;
     outcome.and(reaped)
@@ -243,6 +245,11 @@ async fn serve_networked<R: AsyncBufRead + Unpin, W: AsyncWrite + Unpin>(
             .await
             .map_err(|_| GatewayError("cannot bind MCP HTTP listener".into()))?;
         operator::http_ready(&health, dual).map_err(GatewayError)?;
+        {
+            let gateway = owner.lock().await;
+            gateway.event(Category::ListenerBound);
+            gateway.event(Category::Ready);
+        }
         let console = async {
             if let Some((reader, writer)) = stdio {
                 Gateway::run(&owner, reader, writer, limits).await
@@ -278,13 +285,37 @@ async fn shutdown_signal() -> Result<(), GatewayError> {
 }
 
 async fn establish(
-    config: Config,
+    mut config: Config,
     checkpoint: fn(Checkpoint),
 ) -> Result<(Gateway, Result<(), GatewayError>), GatewayError> {
     let clock =
         Clock::start().ok_or_else(|| GatewayError("trusted runtime clock unavailable".into()))?;
     let digest = config.contract.digest();
-    let authority = Arc::new(Mutex::new(config.open_authority().map_err(GatewayError)?));
+    let health = operator::configure_health(&config.settings);
+    let diagnostics = diagnostics(config.settings.logging);
+    operational_event(&health, diagnostics.as_ref(), Category::Starting, 1);
+    let authority = config
+        .open_authority_classified()
+        .map_err(|(category, error)| {
+            operational_event(&health, diagnostics.as_ref(), category, 1);
+            GatewayError(error)
+        })?;
+    config
+        .verify_launch_deployment(&authority)
+        .map_err(|error| {
+            operational_event(
+                &health,
+                diagnostics.as_ref(),
+                Category::InvalidConfiguration,
+                1,
+            );
+            GatewayError(error)
+        })?;
+    let authority = Arc::new(Mutex::new(authority));
+    if let Some(deployment) = config.deployment.take() {
+        config = *deployment;
+    }
+    operational_event(&health, diagnostics.as_ref(), Category::AuthorityOpened, 1);
     let profile = config
         .settings
         .managed
@@ -303,7 +334,6 @@ async fn establish(
     prefix[2..].copy_from_slice(&entropy[..6]);
     let generation_base = u64::from_be_bytes(prefix) << 4;
     let settings = config.settings;
-    let health = operator::configure_health(&settings);
     let mut gateway = Gateway {
         authority,
         operator: None,
@@ -318,7 +348,7 @@ async fn establish(
         upstreams: BTreeMap::new(),
         bindings: BTreeMap::new(),
         limits: settings.limits,
-        diagnostics: diagnostics(settings.logging),
+        diagnostics,
     };
     let result = timeout(settings.limits.startup(), async {
         let mut catalogs = BTreeMap::new();
@@ -338,6 +368,9 @@ async fn establish(
                 }
                 Err(error) => Err(error),
             };
+            if let Err(error) = &catalog {
+                gateway.event((*error).into());
+            }
             if let Some(profile) = &profile {
                 let revision = profile
                     .servers
@@ -356,6 +389,9 @@ async fn establish(
                 operator::observe(&gateway.health, server.id(), report.status, clock);
                 observations.insert(server.id().clone(), report);
                 if !ready {
+                    if report_is_schema_issue(&observations, server.id()) {
+                        gateway.event(Category::SchemaMismatch);
+                    }
                     if let Some(mut process) = gateway.upstreams.remove(server.id()) {
                         process
                             .shutdown()
@@ -424,12 +460,23 @@ async fn establish(
         let now = clock
             .now()
             .ok_or_else(|| GatewayError("trusted runtime clock unavailable".into()))?;
-        gateway
+        let recovered = gateway
             .authority
             .lock()
             .map_err(|_| GatewayError("durable session unavailable".into()))?
             .recover(now)
-            .map_err(|error| GatewayError(error.to_string()))?;
+            .map_err(|error| {
+                gateway.event(Category::from(&error));
+                GatewayError(error.to_string())
+            })?;
+        if recovered > 0 {
+            operational_event(
+                &gateway.health,
+                gateway.diagnostics.as_ref(),
+                Category::RecoveredUnknown,
+                u32::try_from(recovered).unwrap_or(u32::MAX),
+            );
+        }
         let security = settings
             .security
             .as_ref()
@@ -452,7 +499,17 @@ async fn establish(
     Ok((gateway, result))
 }
 
+fn report_is_schema_issue(reports: &BTreeMap<ServerId, CatalogReport>, id: &ServerId) -> bool {
+    reports
+        .get(id)
+        .is_some_and(|report| report.status == "schema_mismatch")
+}
+
 impl Gateway {
+    fn event(&self, category: Category) {
+        operational_event(&self.health, self.diagnostics.as_ref(), category, 1);
+    }
+
     fn list(&self) -> Object {
         Object::from_iter([
             (
@@ -470,12 +527,21 @@ impl Gateway {
     }
 
     pub(crate) fn context_active(&self, credential: &writwell_mcp::ContextCredential) -> bool {
-        !self.storage_failed
-            && self.clock.now().is_some_and(|now| {
-                self.authority.lock().is_ok_and(|authority| {
-                    authority.context_credential_active(writwell_evidence::Bytes(credential.0), now)
-                })
-            })
+        if self.storage_failed {
+            return false;
+        }
+        let admitted = self.clock.now().and_then(|now| {
+            let authority = self.authority.lock().ok()?;
+            Some(authority.context_credential_active(writwell_evidence::Bytes(credential.0), now))
+        });
+        match admitted {
+            Some(true) => true,
+            Some(false) => {
+                self.event(Category::AuthenticationRequired);
+                false
+            }
+            None => false,
+        }
     }
 
     pub(crate) async fn http_request(
@@ -611,6 +677,7 @@ impl Gateway {
         ingress: Ingress,
     ) -> Result<Object, Fault> {
         if self.scoped != credential.is_some() {
+            self.event(Category::AuthenticationRequired);
             return Err(Fault::new(
                 -32032,
                 "Context authentication is required or unsupported",
@@ -631,13 +698,20 @@ impl Gateway {
             return Err(Fault::new(-32602, "Unknown tool"));
         };
         let Some(call) = binding.check(request_id, arguments) else {
+            self.event(Category::SchemaMismatch);
             return Err(Fault::new(-32602, "Tool arguments rejected"));
         };
+        let event =
+            |category| operational_event(&self.health, self.diagnostics.as_ref(), category, 1);
         let process = self
             .upstreams
             .get_mut(&call.request.selector.server)
-            .ok_or_else(|| Fault::new(-32034, "Upstream unavailable"))?;
-        if process.check_binding(&call).is_err() {
+            .ok_or_else(|| {
+                event(Category::UpstreamConnectionFailure);
+                Fault::new(-32034, "Upstream unavailable")
+            })?;
+        if let Err(error) = process.check_binding(&call) {
+            event(error.into());
             operator::observe(
                 &self.health,
                 &call.request.selector.server,
@@ -648,6 +722,7 @@ impl Gateway {
             return Err(Fault::new(-32034, "Upstream unavailable"));
         }
         if !process.fits_request(&call) {
+            event(Category::ResourceLimit);
             return Err(Fault::new(
                 -32602,
                 "Normalized tool request exceeds byte limit",
@@ -678,11 +753,15 @@ impl Gateway {
                 }
                 None => authority.authorize(input, at),
             }
-            .map_err(|_| session_fault())?
+            .map_err(|error| {
+                event(Category::from(&error));
+                session_fault()
+            })?
         };
         let reservation = match decision {
             Authorization::Reserved(reservation) => reservation,
             Authorization::Pending { id, expires } => {
+                event(Category::ApprovalRequired);
                 let mut fault = Fault::new(
                     -32031,
                     "Approval required; resubmit the exact call after operator approval",
@@ -691,21 +770,29 @@ impl Gateway {
                 return Err(fault);
             }
             Authorization::ManagementDenied => {
+                event(Category::AuthorizationDenied);
                 return Err(Fault::new(
                     -32032,
                     "Managed configuration denies this server",
                 ));
             }
             Authorization::WorkflowInactive(status) => {
+                event(Category::AuthorizationDenied);
                 let mut fault = Fault::new(-32032, "Workflow is inactive");
                 fault.data = Some(json!({"workflow_status":status}));
                 return Err(fault);
             }
             Authorization::Denied(reason) => {
+                event(if reason == ReasonCode::BudgetExhausted {
+                    Category::BudgetExhausted
+                } else {
+                    Category::AuthorizationDenied
+                });
                 trace.write("rejected_before_reservation", Some(reason), None);
                 return Err(deny(reason));
             }
             Authorization::ApprovalUnavailable | Authorization::Duplicate => {
+                event(Category::AuthorizationDenied);
                 return Err(Fault::new(
                     -32030,
                     "Request is terminal or has already reserved execution",
@@ -714,10 +801,12 @@ impl Gateway {
         };
         let id = reservation.id().to_owned();
         let used = Some(reservation.consumed());
+        event(Category::ReservationCommitted);
         trace.write("reserved", None, used);
         (self.checkpoint)(Checkpoint::ReservationCommitted);
         let now = self.clock.now().ok_or_else(session_fault)?;
-        if process.check_binding(&call).is_err() {
+        if let Err(error) = process.check_binding(&call) {
+            event(error.into());
             operator::observe(
                 &self.health,
                 &call.request.selector.server,
@@ -733,7 +822,8 @@ impl Gateway {
             .lock()
             .map_err(|_| session_fault())?
             .attempt(&reservation, now);
-        if attempted.is_err() {
+        if let Err(error) = attempted {
+            event(Category::from(&error));
             let _ = finish(&self.authority, &id, Outcome::StoppedBeforeSend, now);
             return Err(session_fault());
         }
@@ -742,6 +832,7 @@ impl Gateway {
             call,
             _reservation: reservation,
         };
+        event(Category::DispatchAttempted);
         trace.write("dispatch_attempted", None, used);
         let mut guard = PendingOutcome {
             authority: &self.authority,
@@ -749,19 +840,27 @@ impl Gateway {
             clock: self.clock,
             finished: false,
         };
+        let started = Instant::now();
         let dispatched = process.dispatch(permit).await;
+        operator::record_dispatch_duration(&self.health, started);
+        if let Err(error) = &dispatched {
+            event((*error).into());
+        }
         let (reply, outcome, label, retire) = match dispatched {
             Ok(raw) => match binding.checked_result(raw) {
                 Some(result) if result.get("isError") == Some(&json!(true)) => {
                     (Ok(result), Outcome::ToolError, "upstream_tool_error", false)
                 }
                 Some(result) => (Ok(result), Outcome::Success, "upstream_success", false),
-                None => (
-                    Err(Fault::unknown("Invalid upstream result")),
-                    Outcome::ProtocolError,
-                    "invalid_upstream_result",
-                    true,
-                ),
+                None => {
+                    event(Category::ResponseValidationFailure);
+                    (
+                        Err(Fault::unknown("Invalid upstream result")),
+                        Outcome::ProtocolError,
+                        "invalid_upstream_result",
+                        true,
+                    )
+                }
             },
             Err(UpstreamError::Timeout) => (
                 Err(Fault::unknown("Upstream request timed out")),
@@ -790,11 +889,14 @@ impl Gateway {
         };
         (self.checkpoint)(Checkpoint::OutcomeObserved);
         guard.finished = true;
-        if self
+        let stored = self
             .clock
             .now()
-            .is_none_or(|time| finish(&self.authority, &id, outcome, time).is_err())
-        {
+            .ok_or(writwell_storage::StorageError::Clock)
+            .and_then(|time| finish(&self.authority, &id, outcome, time));
+        if let Err(error) = stored {
+            event(Category::from(&error));
+            event(Category::AmbiguousOutcome);
             self.storage_failed = true;
             operator::quarantine(&self.health);
             operator::observe(&self.health, &trace.server, "unavailable", self.clock);
@@ -804,6 +906,10 @@ impl Gateway {
             ));
         }
         (self.checkpoint)(Checkpoint::OutcomeCommitted);
+        event(Category::OutcomeRecorded);
+        if retire {
+            event(Category::AmbiguousOutcome);
+        }
         trace.write(label, None, used);
         if retire {
             operator::observe(&self.health, &trace.server, "unavailable", self.clock);
@@ -815,16 +921,19 @@ impl Gateway {
     }
 
     async fn shutdown(&mut self) -> Result<(), GatewayError> {
+        self.event(Category::Draining);
         self.operator.take();
         let mut failed = false;
         for upstream in self.upstreams.values_mut() {
             failed |= upstream.shutdown().await.is_err();
         }
         if failed {
+            self.event(Category::ShutdownFailure);
             Err(GatewayError(
                 "unable to reap upstream process within its shutdown deadline".into(),
             ))
         } else {
+            self.event(Category::Stopped);
             Ok(())
         }
     }
@@ -858,6 +967,21 @@ async fn send(
     .await
     .map_err(|_| GatewayError("downstream output timed out".into()))?
     .map_err(|_| GatewayError("downstream output failed".into()))
+}
+
+fn operational_event(
+    health: &RuntimeHealth,
+    sender: Option<&mpsc::SyncSender<Value>>,
+    category: Category,
+    count: u32,
+) {
+    if let Some(event) = operator::record(health, category, count)
+        && let Some(sender) = sender
+    {
+        let _ = sender.try_send(
+            json!({"format":"writwell.operational-event/v1","event":event,"count":count}),
+        );
+    }
 }
 
 fn diagnostics(logging: Logging) -> Option<mpsc::SyncSender<Value>> {

@@ -70,6 +70,9 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 ## Release and preview status
 
+- [Operational maintenance](specifications/operational-maintenance.md) covers readiness, redacted support diagnostics and restart-only deployment changes.
+- [Proposed initial release scope](release/initial-scope.md) records capability classifications and deployment boundaries.
+
 - [Technical readiness](release/readiness.md) and the [release assurance review](release/review/README.md) document the current release boundary.
 - [Packaging and provenance](release/packaging.md), [candidate verification](release/preview/candidates.md), and the [M9 candidate registry](release/preview/ww-m9-01-verified.json) identify verified private engineering archives.
 - [Private preview overview](release/preview/README.md) links the [synthetic toolkit](release/preview/toolkit.md), [evaluator rehearsal](release/preview/evaluator-start.md), [diagnostics](release/preview/diagnostics.md), and [local issue triage](release/preview/triage.md). The [owner authorization record](release/preview/authorization.md) remains **HOLD**.
