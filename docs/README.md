@@ -35,6 +35,8 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 ## Operators and administration
 
+- [M10 Streamable HTTP design](specifications/streamable-http.md) defines the deployment and transport boundaries under implementation.
+
 - [Gateway configuration](specifications/gateway-configuration.md) covers initialization, tool bindings, and launch pins. [Managed configuration](specifications/managed-configuration.md) covers server and policy revisions, snapshots, and activation.
 - [Durable authorization](specifications/durable-authorization.md), [approval authority](specifications/approval-authority.md), and [execution recovery](specifications/execution-recovery.md) describe what commits and what survives restart.
 - [Workstation workflows](workstation.md#workflows), [CLI reference](specifications/cli.md), and [Operator API](specifications/operator-api.md) describe the operator interfaces. [OpenAPI schema](specifications/operator-api.openapi.json)

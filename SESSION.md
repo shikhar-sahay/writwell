@@ -2,9 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Task | Repository and documentation polish |
+| Task | WW-M10-01 deployment and Streamable HTTP |
 | Updated | 2026-12-19 IST |
 | Branch | main |
+
+## WW-M10-01 acceptance matrix
+
+Started at clean private main `04b481efa933ee81768d1d379cd3eb8162320374`, tracking 0/0. Git advertisement and authenticated branch API agreed. The authenticated [M9 run](https://github.com/shikhar-sahay/writwell/actions/runs/50377155991) passed 12 of 12 jobs on `e5bcd57f47ecc2a4096a10d7467f46af550afab8`. Existing Windows toolchain is Cargo 1.100.1, Node 22.17.0 and pnpm 10.12.4. The Docker client is present and the local Linux daemon named pipe was unavailable. Use hosted container acceptance if the local daemon remains unavailable.
+
+| Area | Verification required | State |
+| --- | --- | --- |
+| Design and M9 baseline | Bind transport adapters to one gateway and durable attempt path. Confirm protocol, exact M9 CI and owner boundary. | Design recorded |
+| HTTP upstream | Explicit destination, TLS, separate credentials, per-generation inventory, strict JSON/SSE and no retry. | Pending |
+| HTTP ingress | Modern MCP headers and fresh per-request context authentication, bounded requests, separate operator interface. | Pending |
+| Durable security and evidence | Generation checks, revocation, shared budget, clearance, interruption and restart, historical compatibility and anchored verification. | Pending |
+| Offline policy analysis | Transport-aware baseline and hypothetical replay, finite counterexample and insufficient bounds. | Pending |
+| Operations | Native and container readiness, persistence and shutdown, scoped workstation observations. | Pending |
+| Interoperability and delivery | Independent mixed transports, witnesses, benchmarks, reliability, native packages, container, final hosted CI and private candidates. | Pending |
+| Owner authorization | Preserve HOLD and historical artifact registry. | In effect |
+
+Next checkpoint is the upstream interface with a reusable exchange and catalog path. See [Streamable HTTP design](docs/specifications/streamable-http.md).
 
 ## Repository and documentation polish
 
