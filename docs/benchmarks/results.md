@@ -109,3 +109,23 @@ and 109.45 ms p95 across twenty samples after three warmups. Its 91,011,912
 interpreter bytes were checked on each iteration. Catalog timings include
 child startup and MCP discovery in addition to load checks. These bounded
 workloads characterize this host only.
+
+## M10 Windows mixed-transport campaign
+
+Five optimized, isolated evaluations passed. Every run verified 55 anchored receipts, matched ten baseline decisions, released the listener on shutdown and left the four independent counters at `[1,2,2,1]` during offline analysis. No fixture failure, extra effect or accounting mismatch was observed in this bounded campaign. There was no long-running resource-leak instrument. The raw report identifies source `55735cb18fc2a895e149660985eb85d791d96fde`, whose runtime matches the later packaging correction. [Raw mixed-transport samples](ww-m10-01-windows.json)
+
+| Workload | Samples | Median (ms) | p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Cold owner startup | 5 | 1085.43 | 1132.06 |
+| Authenticated HTTP tool listing | 5 | 12.34 | 15.56 |
+| Stdio to stdio | 5 | 22.57 | 187.80 |
+| Stdio to authenticated TLS HTTP | 5 | 22.78 | 351.12 |
+| HTTP to HTTP SSE | 5 | 58.10 | 210.62 |
+| HTTP to stdio with a one-use grant | 5 | 25.65 | 527.69 |
+| Owner restart to readiness | 5 | 839.96 | 920.23 |
+| Anchored verification CLI | 5 | 29.57 | 37.87 |
+| Baseline replay CLI | 5 | 34.72 | 43.48 |
+
+At five samples, each reported p95 is the longest observation. These tail timings include local scheduling and concurrent engineering test activity. They characterize this workload and provide no estimate of public-network latency.
+
+The matched stdio benchmark on the optimized M10 executable measured 20.52/25.66 ms median/p95 for legacy managed signed dispatch and 23.07/28.79 ms for scoped signed dispatch. The isolated WAL FULL benchmark recorded 100 samples per rule count. For the smallest policy, signed authorization commit was 3.74/4.61 ms, dispatch intent 3.51/4.64 ms and outcome 3.52/4.12 ms. No transport runs in the isolated storage measurement. [Raw stdio comparison](ww-m10-01-stdio.json) · [Raw signed transaction stages](ww-m10-01-isolated-stages.json)

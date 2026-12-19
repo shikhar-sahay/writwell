@@ -53,3 +53,7 @@ The [commit-bound M9 registry](ww-m9-01-verified.json) preserves historical
 identities and records the independently verified Windows and Ubuntu archive
 and manifest digests. Both packages remain engineering-only. The
 [owner authorization](authorization.md) remains HOLD.
+
+## M10 verified engineering archives
+
+The [M10 registry](ww-m10-01-verified.json) preserves historical entries and identifies the independently checked Windows and Ubuntu archives for `48c950c90aabd3456018aac5c086aeb464768fb2`. The [handoff](../../engineering/handoffs/WW-M10-01.md#private-artifacts) records the producer jobs, wrapper checks, native archive and manifest digests, and private container acceptance. M10 supports the MCP 2026-07-28 tool subset across stdio and Streamable HTTP with authenticated IPv4-loopback ingress. The packages remain engineering-only, and the [owner authorization](authorization.md) stays on HOLD.

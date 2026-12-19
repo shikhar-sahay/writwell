@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Task | WW-M10-01 deployment and Streamable HTTP |
-| Updated | 2026-12-19 IST |
+| Updated | 2026-12-20 IST |
 | Branch | main |
 
 ## WW-M10-01 acceptance matrix
@@ -13,15 +13,27 @@ Started at clean private main `04b481efa933ee81768d1d379cd3eb8162320374`, tracki
 | Area | Verification required | State |
 | --- | --- | --- |
 | Design and M9 baseline | Bind transport adapters to one gateway and durable attempt path. Confirm protocol, exact M9 CI and owner boundary. | Design recorded |
-| HTTP upstream | Explicit destination, TLS, separate credentials, per-generation inventory, strict JSON/SSE and no retry. | Implemented. Admission and SSE unit tests passed. Live HTTP and TLS checks pending. |
-| HTTP ingress | Modern MCP headers and fresh per-request context authentication, bounded requests, separate operator interface. | Implemented. Header unit test passed. Live context and parity checks pending. |
-| Durable security and evidence | Generation checks, revocation, shared budget, clearance, interruption and restart, historical compatibility and anchored verification. | Local. 55 TypeScript and 56 Python anchored receipts in separate trials. Actual M9 Windows coverage grew from 23 to 26 receipts with the same key and SQLite v5. |
-| Offline policy analysis | Transport-aware baseline and hypothetical replay, finite counterexample and insufficient bounds. | Local. All four transport pairs passed. Model explored 811 states and 5,348 transitions and reproduced the five-step stale-generation counterexample. One-state bound returned inconclusive. |
-| Operations | Native and container readiness, persistence and shutdown, scoped workstation observations. | Native observed and Chromium HTTP route passed. Container added for hosted verification. |
-| Interoperability and delivery | Independent mixed transports, witnesses, benchmarks, reliability, native packages, container, final hosted CI and private candidates. | Pending |
+| HTTP upstream | Explicit destination, TLS, separate credentials, per-generation inventory, strict JSON/SSE and no retry. | Verified. All four pairings and the TLS trust failure and success controls passed. |
+| HTTP ingress | Modern MCP headers and fresh per-request context authentication, bounded requests, separate operator interface. | Verified. Per-request context authorization, transport header validation and restart passed. |
+| Durable security and evidence | Generation checks, revocation, shared budget, clearance, interruption and restart, historical compatibility and anchored verification. | Verified. 55 TypeScript and 56 Python anchored receipts in separate trials. Actual M9 Windows coverage grew from 23 to 26 receipts with the same key and SQLite v5. |
+| Offline policy analysis | Transport-aware baseline and hypothetical replay, finite counterexample and insufficient bounds. | Verified. All four transport pairs passed. Model explored 811 states and 5,348 transitions and reproduced the five-step stale-generation counterexample. One-state bound returned inconclusive. |
+| Operations | Native and container readiness, persistence and shutdown, scoped workstation observations. | Verified. Native and container readiness, restart, listener release and mixed-transport Chromium passed. |
+| Interoperability and delivery | Independent mixed transports, witnesses, benchmarks, reliability, native packages, container, final hosted CI and private candidates. | Verified on the exact implementation. |
 | Owner authorization | Preserve HOLD and historical artifact registry. | In effect |
 
-The shared upstream exchange, native HTTP listener and dual stdio plus HTTP mode are implemented. Strict workspace Clippy and 101 locked Rust tests passed on Windows. Native acceptance now covers independent TypeScript and Python MCP, endpoint certificate identity, response loss, durable revocation and historical evidence. Five optimized Windows mixed-transport runs passed. The first package verification exposed an incompatible scope declaration. The verifier now recognizes both historical stdio and an explicit HTTP scope requiring the three deployment files. Its 36 Python tests and checks of both historical and M10 archives passed. Hosted verification uses the corrected build commit. See [Streamable HTTP design](docs/specifications/streamable-http.md).
+The shared upstream exchange, native HTTP listener and dual stdio plus HTTP mode are implemented. Strict workspace Clippy and 101 locked Rust tests passed on Windows. Native acceptance now covers independent TypeScript and Python MCP, endpoint certificate identity, response loss, durable revocation and historical evidence. Five optimized Windows mixed-transport runs passed. The first package verification exposed an incompatible scope declaration. The verifier now recognizes both historical stdio and an explicit HTTP scope requiring the three deployment files. Its 36 Python tests and checks of both historical and M10 archives passed. The intermediate implementation was `92980e570a272012007662333f7e758f8034f95f`. [Exact hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50519178662) was superseded by the readiness fix. The previous run at `6dcd78efcf0eaa0dcb0d180e0724a86c774d1fe7` passed the Ubuntu extracted package and container checks before failing the independent Python branch because `realpath` followed the environment interpreter symlink. The CI-only correction keeps the venv path and uses a native absolute path on Windows. No recipient contact or distribution occurred.
+
+Windows full source acceptance passed 52 MCP/defensive test entries and six Chromium cases. The corrected locally built archive verified, ran the installed smoke and mixed HTTP suite and passed the packaged mixed-transport Chromium case. A second extraction outside the repository passed four packaged preview iterations with zero failures or fixture timeouts and the mixed transport smoke. HTTP-only readiness separately rejected a second owner, released the port and restarted with one preserved effect. Local Windows archive SHA-256 `a67b5ec0a49e415c6e1d4a9869dab926161bc22ac230262814f959d99d0a2ece` identifies the local build only. Six frontend tests and 36 Python tooling tests passed. Local M9 migration and independent Python HTTP tests passed. [Windows measurements](docs/benchmarks/results.md#m10-windows-mixed-transport-campaign)
+
+### Final acceptance continuation
+
+Recovered private main and its tracking ref at `92980e570a272012007662333f7e758f8034f95f` with an empty index. Retained the unfinished handoff and three raw benchmark reports. [Run 50519178662](https://github.com/shikhar-sahay/writwell/actions/runs/50519178662) completed with eleven successful jobs. Both package jobs, Ubuntu container execution and independent Python HTTP completed. The Windows MCP job passed 31 cases and failed the mixed-transport restart because it treated a partial stderr prefix as a complete listener announcement.
+
+The correction waits for the complete loopback URL and terminating newline in the HTTP, migration and Chromium fixtures. A regression supplies the prefix, partial URL, URL completion and CRLF separately. Runtime code, authorization assertions, deadlines and the Python environment fix stay unchanged. The readiness correction `48c950c90aabd3456018aac5c086aeb464768fb2` passed the focused Windows HTTP and Chromium runs and was pushed to private main. [Replacement hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50545220610) passed all twelve jobs. Both final archives and the Ubuntu container identity were independently checked against the exact source.
+
+Final implementation and package source `48c950c90aabd3456018aac5c086aeb464768fb2`. The documentation-only successor records the [handoff](docs/engineering/handoffs/WW-M10-01.md) and [verified engineering registry](docs/release/preview/ww-m10-01-verified.json). Hosted CI applies to the implementation commit. The owner record remains HOLD.
+
+See the [Streamable HTTP specification](docs/specifications/streamable-http.md).
 
 ## Repository and documentation polish
 

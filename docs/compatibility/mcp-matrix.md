@@ -23,6 +23,19 @@ On Windows use `target\python-interop\Scripts\python.exe` for both commands. Bui
 
 M7 workflow mode retains the same MCP 2026-07-28 stdio surface. It binds one configured session for the connection, with no client workflow selector. [Workflow security model](../specifications/workflow-security-model.md)
 
+## M10 Streamable HTTP
+
+The supported MCP version is `2026-07-28`. HTTP ingress uses authenticated sessionless POST requests and JSON replies. HTTP upstreams can return JSON or bounded request-scoped SSE. The version and method headers must agree with the request. Initialization, legacy sessions, resumed streams and arbitrary resources are outside this surface. [Transport specification](../specifications/streamable-http.md)
+
+| Ingress | Upstream | Observed synthetic operation |
+| --- | --- | --- |
+| Stdio | Stdio | Authorized local write under the context owner |
+| Stdio | HTTP | Write to a TLS-admitted endpoint after independent catalog and schema validation |
+| HTTP | Stdio | Scoped challenge, approval and one accepted resubmission to a local writer |
+| HTTP | HTTP | Authenticated remote write with a bounded SSE response |
+
+The workflow checks discovery and schema pins, scoped authentication, denial without effect, authority reuse, signed receipts, response-loss uncertainty and restart. It exercises TypeScript SDK 2.4.0 and pinned Python MCP 2.2.0 client and server combinations. [M10 evidence](../engineering/handoffs/WW-M10-01.md#verified-checkpoints)
+
 ## Managed server inventory
 
 Managed configuration retains MCP 2026-07-28 and stdio. Synthetic acceptance uses three distinct configured processes and overlapping tool names pinned by stable server ID. Existing TypeScript and Python interoperable surfaces are unchanged. See [managed configuration](../specifications/managed-configuration.md).

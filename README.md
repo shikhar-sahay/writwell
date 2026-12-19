@@ -101,7 +101,7 @@ If a call is interrupted after dispatch may have begun, its outcome can remain u
 
 ## Project status
 
-Engineering acceptance through M9 is complete. M10 adds Streamable HTTP support for the **MCP 2026-07-28 tools subset**. See the [HTTP deployment guide](docs/release/http-deployment.md) for current transport behavior. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M9 acceptance](docs/engineering/handoffs/WW-M9-01.md) Â· [Private installation guide](docs/release/install.md) Â· [Package verification](docs/release/preview/candidates.md)
+Engineering acceptance through M10 is complete. Writwell supports stdio and Streamable HTTP for the **MCP 2026-07-28 tools subset**. See the [HTTP deployment guide](docs/release/http-deployment.md) for current transport behavior. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M10 acceptance](docs/engineering/handoffs/WW-M10-01.md) Â· [Private installation guide](docs/release/install.md) Â· [Package verification](docs/release/preview/candidates.md)
 
 The private preview remains **HOLD**. Public release and external access require [explicit owner authorization](docs/release/preview/authorization.md).
 

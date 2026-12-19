@@ -4,6 +4,7 @@
 
 - Added shared stdio and authenticated loopback HTTP ingress, admitted HTTP upstreams, signed transport metadata and transport-aware replay.
 - Added a finite transport-generation test model, mixed-transport operator observations and private container and package acceptance tooling.
+- Verified all twelve hosted gates and recorded exact-source Windows and Ubuntu engineering candidates and the private container execution.
 
 ## Unreleased
 

@@ -16,7 +16,6 @@
 | P1 | WW-M7-01 Durable multi-tool workflow authorization | WW-M6-01 | Engineering complete, cohort on hold | Retain the verified engineering evidence and keep distribution at the owner gate. |
 | P1 | WW-M8-01 Trusted multi-server and policy management | WW-M7-01 | Engineering complete, cohort on hold | Preserve the [exact private candidates](docs/release/preview/ww-m8-01-verified.json) and the unchanged authorization gate. |
 | P1 | WW-M9-01 Multi-context authority | WW-M8-01 | Engineering complete, cohort on hold | Preserve the [verified private candidates](docs/release/preview/ww-m9-01-verified.json) and the owner HOLD. |
-
-| P1 | WW-M10-01 Streamable HTTP and single-owner deployment | WW-M9-01 | Implementation under verification | Deliver mixed-transport tests, private Windows and Ubuntu packages, and the accepted container. Keep the owner gate closed. |
+| P1 | WW-M10-01 Streamable HTTP and single-owner deployment | WW-M9-01 | Engineering complete, cohort on hold | Deliver mixed-transport tests, private Windows and Ubuntu packages, and the accepted container. Keep the owner gate closed. |
 
 WW-PREVIEW-01 verification and owner-controlled follow-up are tracked in the [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md).

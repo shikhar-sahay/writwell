@@ -28,3 +28,9 @@ baseline replay. Dispatch includes reservation, commitment and the upstream
 round trip. Catalog inspection includes launching and discovering the real
 process. Store the raw samples and environment through the dedicated
 WRITWELL_BENCH_REPORT output and record the binary digest and source commit.
+
+## M10 mixed transports and reliability
+
+Use Node.js 24.23.0 and OpenSSL 3. Build the CLI with `cargo build --locked --release -p writwell-cli`. Point `WRITWELL_BINARY` to that absolute executable and set `WRITWELL_BENCHMARK_SOURCE` to the source commit. Run `node integration/mcp/http-campaign.mjs 5 target/m10-windows-campaign.json`. This is five isolated, fully authorized scenarios. Each run includes one observation for each listed operation, real independent effect witnesses, a gateway restart, port release and restart-safe offline analysis. For the mixed transport rows, the client arguments and authorization stages are fixture-specific. In particular the HTTP-to-stdio row includes one-use approval consumption. These are warm owner measurements with separate per-request HTTP connections. Cold owner readiness includes launch, SQLite recovery and discovery. The authenticated catalog timer includes request decoding and list construction. The verification and replay timers include CLI startup and input decoding.
+
+The isolated M10 stage benchmark uses the existing WAL FULL workload. The legacy and scoped workloads reuse the [M9 comparison method](#m9-context-measurements) with the optimized M10 binary. Each has two warmups and ten iterations. See [measured M10 results](results.md#m10-windows-mixed-transport-campaign) for raw reports and exact scope.

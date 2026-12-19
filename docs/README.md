@@ -6,7 +6,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 - [Run the synthetic gateway demonstration](../README.md#run-the-real-gateway-demonstration) from a private checkout.
 - [Start the local workstation](workstation.md#launch) with a configured gateway.
-- [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64.
+- [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64. [M10 package records](release/preview/ww-m10-01-verified.json)
 
 ## Architecture
 

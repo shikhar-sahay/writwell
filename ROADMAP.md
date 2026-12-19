@@ -12,8 +12,7 @@
 | M7 Durable multi-tool workflow authorization | Complete, private engineering only | Verify durable lifecycle and cross-tool clearance, evidence and replay, browser and package acceptance on Windows and Ubuntu. |
 | M8 Trusted configuration and policy lifecycle | Complete, private engineering only | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
 | M9 Multi-context authorization and scoped revocation | Complete, private engineering only | Verify shared accounting, scope and identity on both private engineering packages and preserve the owner gate. |
-
-| M10 Streamable HTTP and private deployment | Implementation under verification | Verify mixed-transport authority, signed transport evidence, native packages, a non-root container and the exact private hosted run. |
+| M10 Streamable HTTP and private deployment | Engineering complete, cohort on hold | Verify mixed-transport authority, signed transport evidence, native packages, a non-root container and the exact private hosted run. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 
