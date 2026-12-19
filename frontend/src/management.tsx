@@ -149,7 +149,18 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
                               <code>{digest}</code>{" "}
                               {object(row).validated
                                 ? "validated"
-                                : "registered"}
+                                : "registered"}{" "}
+                              {object(object(row).record).remote ? (
+                                <span>
+                                  · Streamable HTTP ·{" "}
+                                  {human(
+                                    object(object(object(row).record).remote)
+                                      .trust,
+                                  )}
+                                </span>
+                              ) : (
+                                <span>· Stdio</span>
+                              )}
                             </li>
                           ))}
                       </ul>

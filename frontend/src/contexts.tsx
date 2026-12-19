@@ -344,6 +344,13 @@ export function Contexts({
                       ["Request", id],
                       ["Workflow", display(row.workflow)],
                       ["Server", display(row.server)],
+                      ["Ingress", human(row.ingress)],
+                      ["Upstream transport", human(row.upstream)],
+                      ["Generation", display(row.generation)],
+                      [
+                        "Snapshot",
+                        <Digest key="snapshot" value={row.snapshot} />,
+                      ],
                       ["Action", display(row.action)],
                       [
                         "Request commitment",

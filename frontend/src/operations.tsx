@@ -238,6 +238,19 @@ export function Overview({
                       ? "Quarantined"
                       : "Gateway-managed",
                   ],
+                  ["Gateway ingress", human(object(latest.deployment).ingress)],
+                  [
+                    "Configured stdio upstreams",
+                    display(
+                      object(latest.deployment).configured_stdio_upstreams,
+                    ),
+                  ],
+                  [
+                    "Configured HTTP upstreams",
+                    display(
+                      object(latest.deployment).configured_http_upstreams,
+                    ),
+                  ],
                   ["Last successful observation", time(latest.observed_at)],
                 ]}
               />
@@ -249,6 +262,10 @@ export function Overview({
                   {
                     heading: "Upstream",
                     render: (row) => <code>{text(row.server)}</code>,
+                  },
+                  {
+                    heading: "Transport",
+                    render: (row) => human(row.transport),
                   },
                   {
                     heading: "Last observed",
