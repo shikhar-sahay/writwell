@@ -2,9 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-M10-01 deployment and Streamable HTTP |
+| Task | WW-M11-01 operational hardening and initial release scope |
 | Updated | 2026-12-20 IST |
 | Branch | main |
+
+## WW-M11-01 acceptance matrix
+
+Recovered clean private main at `0f954ce11768ea8e83aed6c5c8c9510c7296a926`. Local HEAD, tracking ref, Git advertisement and authenticated GitHub branch matched. The exact [M10 implementation run](https://github.com/shikhar-sahay/writwell/actions/runs/50545220610) passed 12 jobs on `48c950c90aabd3456018aac5c086aeb464768fb2`. Historical artifacts are recorded in the [M10 registry](docs/release/preview/ww-m10-01-verified.json). Rust and Cargo 1.100.1, Node 22.17.0, pnpm 10.12.4 and Python 3.13.5 are available. The local Windows Docker daemon is unavailable. Container acceptance requires a hosted run.
+
+| Area | Verification required | State |
+| --- | --- | --- |
+| Baseline and initial release scope | Reconcile source, authenticated hosted results, historical artifacts and owner decisions. Classify existing capabilities. | Baseline verified. [Draft scope](docs/release/initial-scope.md) recorded. |
+| Operational visibility and diagnostics | Exercise typed local events, readiness, scoped observations and redacted support output with synthetic failures. | Pending |
+| Configuration maintenance | Validate, preview, activate and roll back compatible revisions without changing pinned authority or durable state. | Pending |
+| Credential and TLS maintenance | Verify fail-closed rotation, generation invalidation, and recovery without redispatch. | Pending |
+| Workstation | Inspect live operational status, connection diagnostics and maintenance through scoped operator authority. | Pending |
+| Demonstration and characterization | Record witnessed mixed transport effects, evidence, offline analysis, optimized latency and bounded reliability. | Pending |
+| Native and container acceptance | Run Windows and Ubuntu package and hosted container gates. Independently verify private engineering artifacts. | Pending |
+| Feature freeze and handoff | Reconcile verified scope and risks, document engineering artifacts and owner decisions, synchronize private main. | Pending. Distribution HOLD remains in effect. |
+
+Implementation starts with bounded typed observations at existing owner and dispatch boundaries. Maintenance must reuse the signed configuration registry and preserve pinned snapshots, durable accounting and evidence. Package acceptance and measurements will use the resulting implementation.
 
 ## WW-M10-01 acceptance matrix
 
