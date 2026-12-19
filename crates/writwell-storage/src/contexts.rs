@@ -12,7 +12,7 @@ use writwell_contract::{
 use writwell_core::{DataFlow, Timestamp};
 use writwell_evidence::{
     Bytes, Capture, Event, Execution, MAX_RECEIPT_BYTES, Receipt, RequestEvidence, canonical,
-    contexts::{Actor, Change, Decision, Phase, State, Transition, credential_digest},
+    contexts::{Actor, Change, Decision, Lifecycle, Phase, State, Transition, credential_digest},
     decode, hash,
 };
 
@@ -230,6 +230,20 @@ impl Authority {
             },
             at,
         )
+    }
+
+    /// Authenticate the current session for context-scoped discovery and request admission.
+    /// An invocation still requires the transactional checks for its exact server and workflow.
+    pub fn context_credential_active(&self, credential: Bytes<32>, at: Timestamp) -> bool {
+        let verifier = credential_digest(credential);
+        self.context_authority().is_ok_and(|state| {
+            state.sessions.values().any(|record| {
+                record.verifier == verifier
+                    && record.status == Lifecycle::Active
+                    && at >= record.created_at
+                    && at < record.expires_at
+            })
+        })
     }
 
     pub fn context_authorize(

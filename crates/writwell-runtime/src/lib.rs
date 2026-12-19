@@ -17,11 +17,13 @@ pub use writwell_contract::WorkflowAction;
 pub use writwell_evidence::contexts;
 pub use writwell_storage::{Capture, Entries, EventKind, ReceiptQuery, ReviewAction};
 mod gateway;
+mod http_ingress;
+mod http_upstream;
 mod schema;
 mod upstream;
 
 #[cfg(feature = "test-checkpoints")]
 pub use gateway::{Checkpoint, serve_observed};
-pub use gateway::{GatewayError, inspect, serve};
+pub use gateway::{GatewayError, inspect, serve, serve_http};
 
 pub use writwell_mcp::strict_json as strict_operator_json;

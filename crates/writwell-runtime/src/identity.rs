@@ -1,4 +1,4 @@
-use crate::{config::UpstreamConfig, upstream::UpstreamError};
+use crate::{config::StdioConfig, upstream::UpstreamError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -35,7 +35,7 @@ pub(crate) struct LocalInput {
 }
 
 impl Integrity {
-    pub(crate) fn validate(&self, config: &UpstreamConfig) -> Result<(), String> {
+    pub(crate) fn validate(&self, config: &StdioConfig) -> Result<(), String> {
         if !local_path(&config.executable) {
             return Err("pinned executable requires an absolute local path".into());
         }
@@ -61,7 +61,7 @@ impl Integrity {
         Ok(())
     }
 
-    fn matches(&self, config: &UpstreamConfig) -> io::Result<bool> {
+    fn matches(&self, config: &StdioConfig) -> io::Result<bool> {
         match self {
             Self::Native { sha256 } => Ok(digest(&config.executable, EXECUTABLE_BYTES)? == *sha256),
             Self::Script {
@@ -87,7 +87,7 @@ impl Integrity {
     }
 }
 
-impl UpstreamConfig {
+impl StdioConfig {
     pub(crate) fn verify_identity(&self) -> Result<(), UpstreamError> {
         match self.integrity.as_ref().map(|pin| pin.matches(self)) {
             None | Some(Ok(true)) => Ok(()),

@@ -13,15 +13,15 @@ Started at clean private main `04b481efa933ee81768d1d379cd3eb8162320374`, tracki
 | Area | Verification required | State |
 | --- | --- | --- |
 | Design and M9 baseline | Bind transport adapters to one gateway and durable attempt path. Confirm protocol, exact M9 CI and owner boundary. | Design recorded |
-| HTTP upstream | Explicit destination, TLS, separate credentials, per-generation inventory, strict JSON/SSE and no retry. | Pending |
-| HTTP ingress | Modern MCP headers and fresh per-request context authentication, bounded requests, separate operator interface. | Pending |
+| HTTP upstream | Explicit destination, TLS, separate credentials, per-generation inventory, strict JSON/SSE and no retry. | Implemented. Admission and SSE unit tests passed. Live HTTP and TLS checks pending. |
+| HTTP ingress | Modern MCP headers and fresh per-request context authentication, bounded requests, separate operator interface. | Implemented. Header unit test passed. Live context and parity checks pending. |
 | Durable security and evidence | Generation checks, revocation, shared budget, clearance, interruption and restart, historical compatibility and anchored verification. | Pending |
 | Offline policy analysis | Transport-aware baseline and hypothetical replay, finite counterexample and insufficient bounds. | Pending |
 | Operations | Native and container readiness, persistence and shutdown, scoped workstation observations. | Pending |
 | Interoperability and delivery | Independent mixed transports, witnesses, benchmarks, reliability, native packages, container, final hosted CI and private candidates. | Pending |
 | Owner authorization | Preserve HOLD and historical artifact registry. | In effect |
 
-Next checkpoint is the upstream interface with a reusable exchange and catalog path. See [Streamable HTTP design](docs/specifications/streamable-http.md).
+The shared upstream exchange, native HTTP listener and dual stdio plus HTTP mode are implemented. Strict workspace Clippy and 100 locked Rust tests passed on Windows. Next checkpoint is live independent SDK interoperability and signed transport metadata. See [Streamable HTTP design](docs/specifications/streamable-http.md).
 
 ## Repository and documentation polish
 

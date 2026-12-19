@@ -4,17 +4,19 @@ use std::{
     path::Path,
     process::ExitCode,
 };
-use writwell_runtime::{config::Config, inspect, serve};
+use writwell_runtime::{config::Config, inspect, serve, serve_http};
 
-const HELP: &str = "Run the MCP 2026-07-28 tools gateway on stdio.
+const HELP: &str = "Run the MCP 2026-07-28 tools gateway on stdio or loopback HTTP.
 
 Usage:
   writwell gateway validate --config <path>
   writwell gateway inspect --config <path>
   writwell gateway serve --config <path>
+  writwell gateway serve-http --config <path>
 
 validate checks local configuration and contract without starting processes.
 inspect starts operator-configured processes to discover candidate fingerprints.
+serve-http starts the configured loopback HTTP listener without attaching stdio.
 serve requires explicitly initialized durable state and commits authorization before forwarding tool calls.";
 
 pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
@@ -25,7 +27,7 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
     let [command, flag, path] = args.as_slice() else {
         return usage();
     };
-    let Some(command @ ("validate" | "inspect" | "serve")) = command.to_str() else {
+    let Some(command @ ("validate" | "inspect" | "serve" | "serve-http")) = command.to_str() else {
         return usage();
     };
     if flag != "--config" {
@@ -65,6 +67,8 @@ pub(crate) fn run(args: Vec<OsString>) -> io::Result<ExitCode> {
             }
             Err(error) => Err(error),
         }
+    } else if command == "serve-http" {
+        runtime.block_on(serve_http(config))
     } else {
         runtime.block_on(serve(
             config,

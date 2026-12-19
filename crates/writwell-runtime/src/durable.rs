@@ -118,6 +118,9 @@ impl Config {
         );
 
         for upstream in &self.settings.upstreams {
+            let crate::config::UpstreamConfig::Stdio(upstream) = upstream else {
+                continue;
+            };
             for name in &upstream.inherit_environment {
                 let value = std::env::var_os(name);
                 identity.update([u8::from(value.is_some())]);

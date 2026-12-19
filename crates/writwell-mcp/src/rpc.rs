@@ -41,8 +41,7 @@ impl std::fmt::Debug for ContextCredential {
     }
 }
 
-fn context_credential(value: &Value) -> Option<ContextCredential> {
-    let text = value.as_str()?;
+pub fn context_credential(text: &str) -> Option<ContextCredential> {
     if text.len() != 64
         || !text
             .bytes()
@@ -102,6 +101,10 @@ pub fn tool_name(name: &str) -> bool {
 
 pub fn parse_client(frame: &[u8]) -> Result<Incoming, RpcError> {
     let value = strict_json(frame).map_err(|_| RpcError::new(None, -32700, "Parse error"))?;
+    parse_client_value(value)
+}
+
+pub fn parse_client_value(value: Value) -> Result<Incoming, RpcError> {
     let mut envelope = match value {
         Value::Object(object) => object,
         _ => return Err(RpcError::new(None, -32600, "Invalid Request")),
@@ -211,7 +214,10 @@ pub fn parse_client(frame: &[u8]) -> Result<Incoming, RpcError> {
                 Method::ScopedCall {
                     name,
                     arguments,
-                    credential: context_credential(value).ok_or_else(bad_params)?,
+                    credential: value
+                        .as_str()
+                        .and_then(context_credential)
+                        .ok_or_else(bad_params)?,
                 }
             } else {
                 Method::Call { name, arguments }

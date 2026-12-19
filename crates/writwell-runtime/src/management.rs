@@ -19,22 +19,30 @@ impl Config {
             .settings
             .upstreams
             .iter()
-            .find(|server| &server.id == id)
+            .find(|server| server.id() == id)
             .ok_or("server is not configured")?;
         let mut launch = Sha256::new();
         launch.update(b"writwell.trusted-launch.v1\0");
-        launch.update(
-            canonical(&(upstream, self.settings.limits, VERSION, "stdio"))
-                .map_err(|error| error.to_string())?,
-        );
-        for name in &upstream.inherit_environment {
-            let value = std::env::var_os(name);
-            launch.update([u8::from(value.is_some())]);
-            if let Some(value) = value {
-                let bytes = value.as_encoded_bytes();
-                launch.update((bytes.len() as u64).to_be_bytes());
-                launch.update(bytes);
+        match upstream {
+            UpstreamConfig::Stdio(config) => {
+                launch.update(
+                    canonical(&(config, self.settings.limits, VERSION, "stdio"))
+                        .map_err(|error| error.to_string())?,
+                );
+                for name in &config.inherit_environment {
+                    let value = std::env::var_os(name);
+                    launch.update([u8::from(value.is_some())]);
+                    if let Some(value) = value {
+                        let bytes = value.as_encoded_bytes();
+                        launch.update((bytes.len() as u64).to_be_bytes());
+                        launch.update(bytes);
+                    }
+                }
             }
+            UpstreamConfig::Http(config) => launch.update(
+                canonical(&(config, self.settings.limits, VERSION, "streamable_http"))
+                    .map_err(|error| error.to_string())?,
+            ),
         }
         let mut pins = self
             .settings
@@ -69,7 +77,7 @@ impl Config {
         self.settings
             .upstreams
             .iter()
-            .find(|server| &server.id == id)
+            .find(|server| server.id() == id)
             .ok_or("server is not configured")?
             .verify_identity()
             .map_err(|error| error.to_string())
@@ -113,7 +121,7 @@ impl Config {
             .iter()
             .map(|server| {
                 (
-                    server.id.clone(),
+                    server.id().clone(),
                     CatalogSource {
                         upstream: server.clone(),
                         limits: self.settings.limits,
@@ -121,7 +129,7 @@ impl Config {
                             .settings
                             .bindings
                             .iter()
-                            .filter(|pin| pin.server == server.id)
+                            .filter(|pin| &pin.server == server.id())
                             .cloned()
                             .collect(),
                     },
@@ -221,7 +229,7 @@ impl CatalogSource {
             }
         };
         for tool in &tools {
-            let Ok(candidate) = Candidate::from_tool(&self.upstream.id, tool.clone()) else {
+            let Ok(candidate) = Candidate::from_tool(self.upstream.id(), tool.clone()) else {
                 report.status = "schema_mismatch";
                 return report;
             };
@@ -240,7 +248,7 @@ impl CatalogSource {
                 .iter()
                 .find(|tool| tool.get("name").and_then(serde_json::Value::as_str) == Some(&name))
             {
-                if Candidate::from_tool(&self.upstream.id, tool.clone())
+                if Candidate::from_tool(self.upstream.id(), tool.clone())
                     .ok()
                     .and_then(|candidate| BoundTool::new(pin.clone(), candidate, 1).ok())
                     .is_none()

@@ -1,4 +1,7 @@
-use crate::config::{Limits, UpstreamConfig};
+use crate::{
+    config::{Limits, StdioConfig, UpstreamConfig},
+    http_upstream::HttpPeer,
+};
 use serde_json::{Value, json};
 use std::{error::Error, fmt, process::Stdio, time::Duration};
 use tokio::{
@@ -16,6 +19,8 @@ use writwell_mcp::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UpstreamError {
     Startup,
+    Endpoint,
+    Credential,
     ExecutableIdentity,
     ExecutableInput,
     Exited,
@@ -35,12 +40,21 @@ impl fmt::Display for UpstreamError {
 
 impl Error for UpstreamError {}
 
-pub struct Upstream {
+enum Peer {
+    Stdio(Box<StdioPeer>),
+    Http(HttpPeer),
+}
+
+struct StdioPeer {
     child: Child,
     stdin: Option<ChildStdin>,
     frames: mpsc::Receiver<Result<Vec<u8>, UpstreamError>>,
     stdout_task: JoinHandle<()>,
     stderr_task: JoinHandle<()>,
+}
+
+pub struct Upstream {
+    peer: Peer,
     next_id: u64,
     generation: u64,
     server: writwell_core::ServerId,
@@ -49,12 +63,8 @@ pub struct Upstream {
     healthy: bool,
 }
 
-impl Upstream {
-    pub fn start(
-        config: &UpstreamConfig,
-        generation: u64,
-        limits: Limits,
-    ) -> Result<Self, UpstreamError> {
+impl StdioPeer {
+    fn start(config: &StdioConfig, limits: Limits) -> Result<Self, UpstreamError> {
         config.verify_identity()?;
         let mut command = Command::new(&config.executable);
         command
@@ -101,9 +111,73 @@ impl Upstream {
             frames,
             stdout_task,
             stderr_task,
+        })
+    }
+
+    fn available(&mut self) -> Result<(), UpstreamError> {
+        if !matches!(self.child.try_wait(), Ok(None)) {
+            return Err(UpstreamError::Exited);
+        }
+        match self.frames.try_recv() {
+            Err(mpsc::error::TryRecvError::Empty) => Ok(()),
+            Ok(Err(error)) => Err(error),
+            _ => Err(UpstreamError::Protocol),
+        }
+    }
+
+    async fn exchange(&mut self, message: &Value, limit: usize) -> Result<Vec<u8>, UpstreamError> {
+        let stdin = self.stdin.as_mut().ok_or(UpstreamError::Exited)?;
+        write_frame(stdin, message, limit)
+            .await
+            .map_err(|_| UpstreamError::Transport)?;
+        self.frames.recv().await.ok_or(UpstreamError::Exited)?
+    }
+
+    async fn shutdown(&mut self, limit: Duration) -> Result<(), UpstreamError> {
+        self.stdin.take();
+        let deadline = Instant::now() + limit;
+        let graceful = (limit / 2).min(Duration::from_millis(250));
+        let exited = matches!(timeout(graceful, self.child.wait()).await, Ok(Ok(_)));
+        let result = if exited {
+            Ok(())
+        } else {
+            let _ = self.child.start_kill();
+            timeout_at(deadline, self.child.wait())
+                .await
+                .map_err(|_| UpstreamError::Shutdown)
+                .and_then(|result| result.map_err(|_| UpstreamError::Shutdown))
+                .map(|_| ())
+        };
+        self.stdout_task.abort();
+        self.stderr_task.abort();
+        result
+    }
+}
+
+impl Drop for StdioPeer {
+    fn drop(&mut self) {
+        self.stdout_task.abort();
+        self.stderr_task.abort();
+    }
+}
+
+impl Upstream {
+    pub fn start(
+        config: &UpstreamConfig,
+        generation: u64,
+        limits: Limits,
+    ) -> Result<Self, UpstreamError> {
+        let peer = match config {
+            UpstreamConfig::Stdio(process) => {
+                Peer::Stdio(Box::new(StdioPeer::start(process, limits)?))
+            }
+            UpstreamConfig::Http(remote) => Peer::Http(HttpPeer::start(remote, limits)?),
+        };
+        Ok(Self {
+            peer,
             next_id: 0,
             generation,
-            server: config.id.clone(),
+            server: config.id().clone(),
             pins: std::collections::BTreeMap::new(),
             limits,
             healthy: true,
@@ -115,21 +189,15 @@ impl Upstream {
     }
 
     pub fn available(&mut self) -> Result<(), UpstreamError> {
-        if !self.healthy || !matches!(self.child.try_wait(), Ok(None)) {
-            self.healthy = false;
+        if !self.healthy {
             return Err(UpstreamError::Exited);
         }
-        match self.frames.try_recv() {
-            Err(mpsc::error::TryRecvError::Empty) => Ok(()),
-            Ok(Err(error)) => {
-                self.healthy = false;
-                Err(error)
-            }
-            _ => {
-                self.healthy = false;
-                Err(UpstreamError::Protocol)
-            }
-        }
+        let result = match &mut self.peer {
+            Peer::Stdio(peer) => peer.available(),
+            Peer::Http(_) => Ok(()),
+        };
+        self.healthy = result.is_ok();
+        result
     }
 
     pub(crate) fn pin(&mut self, tool: writwell_core::ToolId, fingerprint: String) {
@@ -265,12 +333,11 @@ impl Upstream {
         self.next_id = self.next_id.checked_add(1).ok_or(UpstreamError::Protocol)?;
         let id = self.next_id;
         let message = upstream_request(id, method, params);
-        let stdin = self.stdin.as_mut().ok_or(UpstreamError::Exited)?;
         let exchange = async {
-            write_frame(stdin, &message, self.limits.request_bytes)
-                .await
-                .map_err(|_| UpstreamError::Transport)?;
-            let frame = self.frames.recv().await.ok_or(UpstreamError::Exited)??;
+            let frame = match &mut self.peer {
+                Peer::Stdio(peer) => peer.exchange(&message, self.limits.request_bytes).await?,
+                Peer::Http(peer) => peer.exchange(&message, id, self.limits).await?,
+            };
             parse_upstream(&frame, id).map_err(|error| match error {
                 ResponseError::Invalid => UpstreamError::Protocol,
                 ResponseError::Remote => UpstreamError::RemoteError,
@@ -294,24 +361,13 @@ impl Upstream {
 
     pub async fn shutdown(&mut self) -> Result<(), UpstreamError> {
         self.healthy = false;
-        self.stdin.take();
-        let limit = self.limits.shutdown();
-        let deadline = Instant::now() + limit;
-        let graceful = (limit / 2).min(Duration::from_millis(250));
-        let exited = matches!(timeout(graceful, self.child.wait()).await, Ok(Ok(_)));
-        let result = if exited {
-            Ok(())
-        } else {
-            let _ = self.child.start_kill();
-            timeout_at(deadline, self.child.wait())
-                .await
-                .map_err(|_| UpstreamError::Shutdown)
-                .and_then(|result| result.map_err(|_| UpstreamError::Shutdown))
-                .map(|_| ())
-        };
-        self.stdout_task.abort();
-        self.stderr_task.abort();
-        result
+        match &mut self.peer {
+            Peer::Stdio(peer) => peer.shutdown(self.limits.shutdown()).await,
+            Peer::Http(peer) => {
+                peer.shutdown();
+                Ok(())
+            }
+        }
     }
 }
 
@@ -320,11 +376,4 @@ fn tool_params(tool: &writwell_core::ToolId, arguments: Value) -> Object {
         ("name".into(), json!(tool)),
         ("arguments".into(), arguments),
     ])
-}
-
-impl Drop for Upstream {
-    fn drop(&mut self) {
-        self.stdout_task.abort();
-        self.stderr_task.abort();
-    }
 }

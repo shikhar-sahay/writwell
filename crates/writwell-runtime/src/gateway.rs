@@ -27,7 +27,7 @@ use writwell_mcp::{
 use writwell_storage::{Authorization, Input, Outcome, Reservation};
 
 #[derive(Debug)]
-pub struct GatewayError(String);
+pub struct GatewayError(pub(crate) String);
 
 impl fmt::Display for GatewayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -86,7 +86,7 @@ impl Fault {
     }
 }
 
-struct Gateway {
+pub(crate) struct Gateway {
     authority: Shared,
     operator: Option<OperatorServer>,
     storage_failed: bool,
@@ -143,15 +143,15 @@ pub async fn inspect(config: &Config) -> Result<Value, GatewayError> {
     let mut candidates = Vec::new();
     for server in &config.settings.upstreams {
         let mut process = Upstream::start(server, 1, config.settings.limits)
-            .map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
+            .map_err(|error| GatewayError(format!("{}: {error}", server.id())))?;
         let discovered = process.catalog().await;
         process
             .shutdown()
             .await
-            .map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
-        for tool in discovered.map_err(|error| GatewayError(format!("{}: {error}", server.id)))? {
-            let candidate = Candidate::from_tool(&server.id, tool)
-                .map_err(|_| GatewayError(format!("{}: cannot fingerprint tool", server.id)))?;
+            .map_err(|error| GatewayError(format!("{}: {error}", server.id())))?;
+        for tool in discovered.map_err(|error| GatewayError(format!("{}: {error}", server.id())))? {
+            let candidate = Candidate::from_tool(server.id(), tool)
+                .map_err(|_| GatewayError(format!("{}: cannot fingerprint tool", server.id())))?;
             candidates.push(candidate);
         }
     }
@@ -172,14 +172,78 @@ pub async fn serve_observed(
     writer: impl AsyncWrite + Unpin,
     checkpoint: fn(Checkpoint),
 ) -> Result<(), GatewayError> {
+    if config.settings.mcp_http.is_some() {
+        return serve_networked(config, Some((reader, writer)), checkpoint).await;
+    }
+    let limits = config.settings.limits;
+    let owner = ready(config, checkpoint).await?;
+    let outcome = Gateway::run(&owner, reader, writer, limits).await;
+    let reaped = owner.lock().await.shutdown().await;
+    outcome.and(reaped)
+}
+
+pub async fn serve_http(config: Config) -> Result<(), GatewayError> {
+    serve_networked::<tokio::io::Empty, tokio::io::Sink>(config, None, |_| {}).await
+}
+
+async fn ready(
+    config: Config,
+    checkpoint: fn(Checkpoint),
+) -> Result<Arc<tokio::sync::Mutex<Gateway>>, GatewayError> {
     let (mut gateway, result) = establish(config, checkpoint).await?;
     if let Err(error) = result {
         let _ = gateway.shutdown().await;
         return Err(error);
     }
-    let outcome = gateway.run(reader, writer).await;
-    let reaped = gateway.shutdown().await;
+    Ok(Arc::new(tokio::sync::Mutex::new(gateway)))
+}
+
+async fn serve_networked<R: AsyncBufRead + Unpin, W: AsyncWrite + Unpin>(
+    config: Config,
+    stdio: Option<(R, W)>,
+    checkpoint: fn(Checkpoint),
+) -> Result<(), GatewayError> {
+    let address = config.settings.mcp_http.ok_or_else(|| {
+        GatewayError("configure a loopback mcp_http listener before serving HTTP".into())
+    })?;
+    let limits = config.settings.limits;
+    let owner = ready(config, checkpoint).await?;
+    let outcome = async {
+        let listener = tokio::net::TcpListener::bind(address)
+            .await
+            .map_err(|_| GatewayError("cannot bind MCP HTTP listener".into()))?;
+        let console = async {
+            if let Some((reader, writer)) = stdio {
+                Gateway::run(&owner, reader, writer, limits).await
+            } else {
+                std::future::pending().await
+            }
+        };
+        tokio::select! {
+            result = crate::http_ingress::run(listener, owner.clone(), limits) => result,
+            result = console => result,
+            result = shutdown_signal() => result,
+        }
+    }
+    .await;
+    let reaped = owner.lock().await.shutdown().await;
     outcome.and(reaped)
+}
+
+async fn shutdown_signal() -> Result<(), GatewayError> {
+    #[cfg(unix)]
+    let result = {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())
+            .map_err(|_| GatewayError("cannot monitor shutdown signal".into()))?;
+        tokio::select! {
+            _ = terminate.recv() => Ok(()),
+            result = tokio::signal::ctrl_c() => result,
+        }
+    };
+    #[cfg(not(unix))]
+    let result = tokio::signal::ctrl_c().await;
+    result.map_err(|_| GatewayError("cannot monitor shutdown signal".into()))
 }
 
 async fn establish(
@@ -229,13 +293,13 @@ async fn establish(
         let mut observations = BTreeMap::<ServerId, CatalogReport>::new();
         for (index, server) in settings.upstreams.iter().enumerate() {
             let generation = generation_base + index as u64 + 1;
-            operator::observe(&gateway.health, &server.id, "starting", clock);
+            operator::observe(&gateway.health, server.id(), "starting", clock);
             let spawned = Upstream::start(server, generation, settings.limits);
             let catalog = match spawned {
                 Ok(process) => {
                     gateway
                         .upstreams
-                        .entry(server.id.clone())
+                        .entry(server.id().clone())
                         .or_insert(process)
                         .catalog()
                         .await
@@ -245,22 +309,22 @@ async fn establish(
             if let Some(profile) = &profile {
                 let revision = profile
                     .servers
-                    .get(&server.id)
+                    .get(server.id())
                     .ok_or_else(|| GatewayError("missing managed server".into()))?;
                 let source = catalog_sources
-                    .get(&server.id)
+                    .get(server.id())
                     .ok_or_else(|| GatewayError("missing catalog source".into()))?;
                 let mut report = source.compare(*revision, catalog.clone());
                 report.generation = gateway
                     .upstreams
-                    .contains_key(&server.id)
+                    .contains_key(server.id())
                     .then_some(generation);
                 report.observed_at = clock.now();
                 let ready = report.valid();
-                operator::observe(&gateway.health, &server.id, report.status, clock);
-                observations.insert(server.id.clone(), report);
+                operator::observe(&gateway.health, server.id(), report.status, clock);
+                observations.insert(server.id().clone(), report);
                 if !ready {
-                    if let Some(mut process) = gateway.upstreams.remove(&server.id) {
+                    if let Some(mut process) = gateway.upstreams.remove(server.id()) {
                         process
                             .shutdown()
                             .await
@@ -270,9 +334,9 @@ async fn establish(
                 }
             }
             let catalog =
-                catalog.map_err(|error| GatewayError(format!("{}: {error}", server.id)))?;
-            catalogs.insert(server.id.clone(), catalog);
-            operator::observe(&gateway.health, &server.id, "catalog_verified", clock);
+                catalog.map_err(|error| GatewayError(format!("{}: {error}", server.id())))?;
+            catalogs.insert(server.id().clone(), catalog);
+            operator::observe(&gateway.health, server.id(), "catalog_verified", clock);
         }
         for binding in settings.bindings {
             if profile.is_some() && !catalogs.contains_key(&binding.server) {
@@ -373,12 +437,56 @@ impl Gateway {
         ])
     }
 
-    async fn run(
+    pub(crate) fn context_active(&self, credential: &writwell_mcp::ContextCredential) -> bool {
+        !self.storage_failed
+            && self.clock.now().is_some_and(|now| {
+                self.authority.lock().is_ok_and(|authority| {
+                    authority.context_credential_active(writwell_evidence::Bytes(credential.0), now)
+                })
+            })
+    }
+
+    pub(crate) async fn http_request(
         &mut self,
+        id: Value,
+        method: Method,
+        credential: writwell_mcp::ContextCredential,
+    ) -> Value {
+        match method {
+            Method::Discover => server_result(id, discovery()),
+            Method::List => server_result(id, self.list()),
+            Method::Call { name, arguments } => match self
+                .call(
+                    &name,
+                    arguments,
+                    Some(writwell_evidence::Bytes(credential.0)),
+                )
+                .await
+            {
+                Ok(result) => {
+                    let result = server_result(id.clone(), result);
+                    if serde_json::to_vec(&result)
+                        .is_ok_and(|body| body.len() <= self.limits.response_bytes)
+                    {
+                        result
+                    } else {
+                        Fault::unknown("Response exceeded output limit").message(id)
+                    }
+                }
+                Err(error) => error.message(id),
+            },
+            Method::ScopedCall { .. } => {
+                Fault::new(-32602, "Invalid HTTP context metadata").message(id)
+            }
+        }
+    }
+
+    async fn run(
+        owner: &tokio::sync::Mutex<Self>,
         reader: impl AsyncBufRead + Unpin,
         mut writer: impl AsyncWrite + Unpin,
+        limits: Limits,
     ) -> Result<(), GatewayError> {
-        let limits = self.limits;
         let mut reader = FrameReader::new(reader, limits.request_bytes);
         while let Some(frame) = next_frame(&mut reader).await? {
             let (id, method) = match parse_client(&frame) {
@@ -391,7 +499,10 @@ impl Gateway {
             };
             let response = match method {
                 Method::Discover => server_result(id, discovery()),
-                Method::List => server_result(id, self.list()),
+                Method::List => match owner.try_lock() {
+                    Ok(gateway) => server_result(id, gateway.list()),
+                    Err(_) => Fault::new(-32036, "Gateway busy").message(id),
+                },
                 call @ (Method::Call { .. } | Method::ScopedCall { .. }) => {
                     let (name, arguments, credential) = match call {
                         Method::Call { name, arguments } => (name, arguments, None),
@@ -406,7 +517,16 @@ impl Gateway {
                         ),
                         _ => unreachable!("match restricts tool calls"),
                     };
-                    let active = self.call(&name, arguments, credential);
+                    let Ok(mut gateway) = owner.try_lock() else {
+                        send(
+                            &mut writer,
+                            Fault::new(-32036, "Gateway busy").message(id),
+                            limits,
+                        )
+                        .await?;
+                        continue;
+                    };
+                    let active = gateway.call(&name, arguments, credential);
                     tokio::pin!(active);
                     let mut overlapping = 0;
                     loop {

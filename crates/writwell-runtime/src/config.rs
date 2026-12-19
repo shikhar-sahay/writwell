@@ -46,6 +46,8 @@ pub(crate) struct Settings {
     pub(crate) managed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) context_budget: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mcp_http: Option<std::net::SocketAddrV4>,
     pub(crate) upstreams: Vec<UpstreamConfig>,
     pub(crate) bindings: Vec<BindingConfig>,
     pub(crate) limits: Limits,
@@ -60,8 +62,38 @@ enum ConfigVersion {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(untagged)]
+pub(crate) enum UpstreamConfig {
+    Stdio(StdioConfig),
+    Http(crate::http_upstream::HttpConfig),
+}
+
+impl UpstreamConfig {
+    pub(crate) fn id(&self) -> &ServerId {
+        match self {
+            Self::Stdio(config) => &config.id,
+            Self::Http(config) => &config.id,
+        }
+    }
+
+    pub(crate) fn pinned(&self) -> bool {
+        match self {
+            Self::Stdio(config) => config.integrity.is_some(),
+            Self::Http(_) => true,
+        }
+    }
+
+    pub(crate) fn verify_identity(&self) -> Result<(), crate::upstream::UpstreamError> {
+        match self {
+            Self::Stdio(config) => config.verify_identity(),
+            Self::Http(config) => config.endpoint().map(|_| ()),
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct UpstreamConfig {
+pub(crate) struct StdioConfig {
     pub(crate) id: ServerId,
     pub(crate) executable: PathBuf,
     pub(crate) args: Vec<String>,
@@ -161,15 +193,32 @@ impl Config {
         let mut settings: Settings =
             serde_json::from_value(tree).map_err(|error| ConfigError(error.to_string()))?;
         settings.validate()?;
+        let has_http = settings
+            .upstreams
+            .iter()
+            .any(|server| matches!(server, UpstreamConfig::Http(_)));
+        if let Some(listener) = settings.mcp_http
+            && (*listener.ip() != std::net::Ipv4Addr::LOCALHOST
+                || settings
+                    .security
+                    .as_ref()
+                    .is_some_and(|security| listener.port() != 0 && listener == security.endpoint))
+        {
+            return Err(ConfigError(
+                "MCP HTTP requires a separate IPv4 loopback listener".into(),
+            ));
+        }
+        if (has_http || settings.mcp_http.is_some()) && settings.context_budget.is_none() {
+            return Err(ConfigError(
+                "MCP HTTP requires durable managed multi-context mode".into(),
+            ));
+        }
         if let Some(budget) = settings.context_budget
             && (!settings.managed
                 || settings.workflow.is_some()
                 || settings.security.is_none()
                 || !(1..=writwell_evidence::contexts::MAX_BUDGET).contains(&budget)
-                || settings
-                    .upstreams
-                    .iter()
-                    .any(|server| server.integrity.is_none()))
+                || settings.upstreams.iter().any(|server| !server.pinned()))
         {
             return Err(ConfigError("multi-context mode requires managed profiles, pinned upstreams and a valid owner budget".into()));
         }
@@ -202,7 +251,7 @@ impl Config {
     }
 
     pub fn configured_upstreams(&self) -> impl Iterator<Item = &ServerId> {
-        self.settings.upstreams.iter().map(|upstream| &upstream.id)
+        self.settings.upstreams.iter().map(UpstreamConfig::id)
     }
 
     pub fn binding_count(&self) -> usize {
@@ -252,8 +301,14 @@ impl Settings {
         }
         let mut servers = BTreeSet::new();
         for upstream in &mut self.upstreams {
-            validate_process(upstream)?;
-            if !servers.insert(&upstream.id) {
+            match upstream {
+                UpstreamConfig::Stdio(process) => validate_process(process)?,
+                UpstreamConfig::Http(remote) => remote
+                    .endpoint()
+                    .map_err(|error| ConfigError(error.to_string()))
+                    .map(|_| ())?,
+            }
+            if !servers.insert(upstream.id().clone()) {
                 return Err(ConfigError("duplicate upstream identity".into()));
             }
         }
@@ -265,6 +320,10 @@ impl Settings {
                 || !tool_name(&binding.resource_argument)
                 || !servers.contains(&binding.server)
                 || !valid_fingerprint(&binding.fingerprint)
+                || (!matches!(binding.flow, Flow::Transfer { .. })
+                    && self.upstreams.iter().any(|server| {
+                        server.id() == &binding.server && matches!(server, UpstreamConfig::Http(_))
+                    }))
             {
                 return Err(ConfigError("invalid or duplicate tool binding".into()));
             }
@@ -273,7 +332,7 @@ impl Settings {
     }
 }
 
-fn validate_process(upstream: &mut UpstreamConfig) -> Result<(), ConfigError> {
+fn validate_process(upstream: &mut StdioConfig) -> Result<(), ConfigError> {
     if !upstream.executable.is_absolute() || !upstream.working_directory.is_absolute() {
         return Err(ConfigError(
             "upstream executable and working directory must be absolute".into(),
@@ -319,6 +378,9 @@ fn validate_process(upstream: &mut UpstreamConfig) -> Result<(), ConfigError> {
                 || !name
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                || name
+                    .to_ascii_uppercase()
+                    .starts_with(crate::http_upstream::SECRET_PREFIX)
                 || !environment.insert(name.to_ascii_uppercase())
         })
     {
