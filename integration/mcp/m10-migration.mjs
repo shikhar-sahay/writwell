@@ -4,7 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { contextFixture } from "./contexts.mjs";
-import { operator, raw, request, revision, waitFor } from "./harness.mjs";
+import { operator, raw, request, revision, waitForHttpEndpoint } from "./harness.mjs";
 import { checked, enroll } from "./management.mjs";
 
 test("the independently verified M9 candidate can hand a populated v5 owner to M10", { timeout: 120_000 }, async t => {
@@ -46,8 +46,7 @@ test("the independently verified M9 candidate can hand a populated v5 owner to M
   fixture.config.mcp_http = "127.0.0.1:0";
   fixture.write();
   const current = raw(t, fixture);
-  await waitFor(() => current.diagnostics().includes("MCP HTTP listening"), 40_000);
-  const endpoint = current.diagnostics().match(/MCP HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)/)[1];
+  const endpoint = await waitForHttpEndpoint(current, 40_000);
   const outcome = await fetch(endpoint, {
     method:"POST", signal:AbortSignal.timeout(15_000),
     headers:{accept:"application/json, text/event-stream","content-type":"application/json",

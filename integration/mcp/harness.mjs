@@ -201,4 +201,13 @@ async function waitFor(check, timeout = 2_000, message = "timed out waiting for 
   assert.ok(check(), message);
 }
 
-export { binary, contract, entry, revision, cli, command, connect, initialize, operator, raw, request, setup, tool, waitFor };
+async function waitForHttpEndpoint(peer, timeout) {
+  let endpoint;
+  await waitFor(() => {
+    endpoint = /^writwell MCP HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)\r?\n/m.exec(peer.diagnostics())?.[1];
+    return endpoint;
+  }, timeout, "timed out waiting for the complete MCP HTTP listener announcement");
+  return endpoint;
+}
+
+export { waitForHttpEndpoint, binary, contract, entry, revision, cli, command, connect, initialize, operator, raw, request, setup, tool, waitFor };

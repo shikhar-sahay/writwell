@@ -5,12 +5,23 @@ import { test } from "node:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { cli, operator, raw, request, revision, waitFor } from "./harness.mjs";
+import { cli, operator, raw, request, revision, waitForHttpEndpoint } from "./harness.mjs";
 import { checked, enroll } from "./management.mjs";
 import { contextFixture } from "./contexts.mjs";
 import { python, remote, tlsMaterial } from "./http-fixture.mjs";
 const pythonFixture = fileURLToPath(new URL("./python_http.py", import.meta.url));
 
+
+test("HTTP readiness waits for a complete listener announcement on stderr", async () => {
+  const url = "http://127.0.0.1:49152/mcp";
+  const prefix = "writwell MCP HTTP listening";
+  const chunks = [prefix, " on " + url.slice(0, -2), url.slice(-2), "\r\n"];
+  let stderr = "startup diagnostic\r\n";
+  let read = 0;
+  const peer = { diagnostics: () => stderr += chunks[read++] ?? "" };
+  assert.equal(await waitForHttpEndpoint(peer, 2_000), url);
+  assert.equal(read, chunks.length);
+});
 
 test("one owner mediates all four stdio and HTTP paths with durable response loss", { timeout: 120_000 }, async t => {
   const { fixture, allCounts } = contextFixture(t);
@@ -76,11 +87,7 @@ test("one owner mediates all four stdio and HTTP paths with durable response los
   };
   const coldStart = performance.now();
   let peer = raw(t, fixture);
-  async function getEndpoint() {
-    await waitFor(() => peer.diagnostics().includes("MCP HTTP listening"), 40_000);
-    return peer.diagnostics().match(/MCP HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)/)[1];
-  }
-  let endpoint = await getEndpoint();
+  let endpoint = await waitForHttpEndpoint(peer, 40_000);
   timingsMs.coldOwnerReady = performance.now() - coldStart;
   assert.equal((await fetch(endpoint.replace("/mcp", "/healthz"))).status, 204);
   const { digest: snapshot } = enroll(fixture, ["fixture", "vault", "mirror", "remote"]);
@@ -177,7 +184,7 @@ test("one owner mediates all four stdio and HTTP paths with durable response los
   await assert.rejects(fetch(endpoint.replace("/mcp", "/healthz"), {signal:AbortSignal.timeout(3_000)}));
   const restart = performance.now();
   peer = raw(t, fixture);
-  endpoint = await getEndpoint();
+  endpoint = await waitForHttpEndpoint(peer, 40_000);
   timingsMs.restartOwnerReady = performance.now() - restart;
   assert.equal((await http(12, "write_note", { path: "second.txt", value: "still revoked" })).status, 401);
   const durable = control(["list"]);

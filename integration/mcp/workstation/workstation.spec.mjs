@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { binary, cli, connect, contract, initialize, operator, raw, request, setup, tool, waitFor } from "../harness.mjs";
+import { binary, cli, connect, contract, initialize, operator, raw, request, setup, tool, waitFor, waitForHttpEndpoint } from "../harness.mjs";
 
 import { lifecycle, readConfidential, workflowFixture, workflowId } from "../workflow.mjs";
 
@@ -706,8 +706,7 @@ test("workstation presents an admitted HTTP route and its real lifecycle", async
     tool.fingerprint = JSON.parse(observed.stdout).tools.find(item => item.server === "mirror").fingerprint;
     fixture.write();
     const owner = raw(null, fixture);
-    await waitFor(() => owner.diagnostics().includes("MCP HTTP listening"), 45_000);
-    const endpoint = owner.diagnostics().match(/MCP HTTP listening on (http:\/\/127\.0\.0\.1:\d+\/mcp)/)[1];
+    const endpoint = await waitForHttpEndpoint(owner, 45_000);
     const { digest } = enroll(fixture);
     const credential = join(fixture.root,"browser-context.credential");
     const expiration = Math.floor(Date.now()/1000)+120;
