@@ -832,7 +832,10 @@ test("an evidence insert failure in the live gateway prevents upstream dispatch 
       arguments: { path: "allowed.txt", value: "never dispatched" } }));
     assert.equal((await peer.next()).error.code, -32032);
     assert.equal(fixture.invocations().length, 0);
-    assert.equal(checkedOperator(fixture, ["status"]).consumed, 0);
+    const status = checkedOperator(fixture, ["status"]);
+    assert.equal(status.consumed, 0);
+    assert.equal(status.operations.observations.counters.evidence_failure, 1);
+    assert.equal(status.operations.observations.counters.dispatch_attempted, undefined);
     assert.equal(fixture.exists("allowed.txt"), false);
     database.exec("DROP TRIGGER injected_receipt_failure");
   } finally {

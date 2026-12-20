@@ -80,7 +80,7 @@ impl From<&StorageError> for Category {
             StorageError::UnsafePath => Self::StatePermissions,
             StorageError::Incompatible => Self::InvalidConfiguration,
             StorageError::Signing => Self::SigningFailure,
-            StorageError::Evidence(_) => Self::EvidenceFailure,
+            StorageError::Evidence(_) | StorageError::EvidencePersistence => Self::EvidenceFailure,
             StorageError::Limits => Self::ResourceLimit,
             StorageError::Io(_)
             | StorageError::Sql(_)

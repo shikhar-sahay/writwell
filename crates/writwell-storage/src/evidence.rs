@@ -145,18 +145,21 @@ impl Journal {
         tx.execute(
             "INSERT INTO evidence_receipts VALUES (?1,?2)",
             params![sequence, canonical(&receipt)?],
-        )?;
-        crate::request::change_one(tx.execute(
-            "UPDATE evidence_head SET sequence=?1,commitment=?2
+        )
+        .map_err(|_| StorageError::EvidencePersistence)?;
+        let changed = tx
+            .execute(
+                "UPDATE evidence_head SET sequence=?1,commitment=?2
                WHERE singleton=1 AND sequence=?3 AND commitment=?4",
-            params![
-                sequence,
-                commitment.0.as_slice(),
-                sequence - 1,
-                head.commitment.0.as_slice()
-            ],
-        )?)?;
-        Ok(())
+                params![
+                    sequence,
+                    commitment.0.as_slice(),
+                    sequence - 1,
+                    head.commitment.0.as_slice()
+                ],
+            )
+            .map_err(|_| StorageError::EvidencePersistence)?;
+        crate::request::change_one(changed).map_err(|_| StorageError::EvidencePersistence)
     }
 
     pub(crate) fn public(&self) -> TrustedKey {

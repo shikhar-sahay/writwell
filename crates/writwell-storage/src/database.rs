@@ -40,6 +40,7 @@ pub enum StorageError {
     State,
     Signing,
     Evidence(writwell_evidence::Error),
+    EvidencePersistence,
 }
 
 impl fmt::Display for StorageError {
@@ -59,6 +60,7 @@ impl fmt::Display for StorageError {
             Self::State => "durable authorization transition is not available",
             Self::Signing => "required evidence signing identity is missing or invalid",
             Self::Evidence(_) => "signed evidence is unavailable or inconsistent",
+            Self::EvidencePersistence => "required signed evidence could not be persisted",
         })
     }
 }
