@@ -2,9 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-EVAL-01 frozen candidate evaluation preparation |
+| Task | WT-01 technical mastery preparation and first lesson |
 | Updated | 2026-12-20 IST |
 | Branch | main |
+
+## WT-01 technical mastery
+
+Entry was clean, synchronized private main at `4815b825e341a5a418739070785728f9846e2343`. M0–M11 engineering and WW-EVAL-01 preparation are complete. The initial release scope is frozen at `f661e41df739d17ca876fdd0ff0af87cea8ee1cb`. The prospective v0.1.0 requires separate owner approval. No M12 is planned.
+
+WW-HOLD-01 preserved both exact reviewed native archives, hosted wrappers and verification and acceptance records in the owner-local `writwell-archive/WW-M11-01` directory outside the checkout. The archives were independently verified against the [candidate registry](docs/release/preview/ww-m11-01-verified.json) before and after copying. [Preparation handoff](docs/engineering/handoffs/WT-01.md)
+
+The [learning programme](docs/learning/README.md) follows four owner-led study phases and reuses the existing isolated synthetic tooling. The owner's next action is to answer Session 1 questions. Practical execution and assessment are pending the owner's participation. External evaluation and distribution remain on HOLD. Release stabilization depends on actual evaluation findings.
 
 ## WW-EVAL-01 preparation
 

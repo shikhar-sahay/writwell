@@ -27,6 +27,10 @@ WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/ha
 
 M9 passed [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix) on Windows and Ubuntu. Each database still has one exclusive gateway owner.
 
+## Owner technical learning
+
+The [technical mastery programme](docs/learning/README.md) is owner-led study of the frozen product. WT-01 through WT-04 are learning phases. Independent evaluation and distribution remain on HOLD, and stabilization depends on actual evaluation findings.
+
 ## Initial release path
 
 M0–M10 established the runtime and deployment surface. M11 is the final planned feature-development milestone. The [initial release scope](docs/release/initial-scope.md) sets the boundaries for independent synthetic technical evaluation and a proposed `v0.1.0`. After engineering acceptance, the owner decides whether to authorize the evaluation and exact candidate. Stabilization addresses concrete security, correctness, reliability, installation, supported compatibility, material usability and documentation findings. Publication requires its own release decision. Deferred features carry no release requirement.

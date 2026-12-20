@@ -1,5 +1,9 @@
 # Changelog
 
+## Owner technical learning
+
+- Preserve the two frozen M11 packages and acceptance records outside source control and add a [source-grounded learning programme](docs/learning/README.md) for the owner.
+
 ## WW-M11-01 Operational hardening
 
 - Add bounded local gateway observations and an explicitly selected, redacted support projection.

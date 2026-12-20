@@ -8,6 +8,10 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 - [Start the local workstation](workstation.md#launch) with a configured gateway.
 - [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64. [M11 package records](release/preview/ww-m11-01-verified.json)
 
+## Owner learning
+
+- [Technical mastery programme](learning/README.md), [repository reading map](learning/repository-map.md) and [WT-01 sessions](learning/WT-01.md) for personal study of the frozen implementation.
+
 ## Architecture
 
 - [System architecture](architecture/overview.md) explains the dispatch path, SQLite ownership, and live and offline interfaces.
