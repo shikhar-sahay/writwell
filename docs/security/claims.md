@@ -13,3 +13,7 @@
 | C-08 | Response loss after a committed attempt preserves its charge and can leave its result unknown. | The remote fixture reports an effect, drops its reply and shows unchanged counts on owner restart and offline analysis. | An upstream can complete a side effect before the connection is interrupted. |
 
 These are internal engineering claims with evidence traceable to [the evaluation](adversarial-evaluation.md), [the threat model](threat-model.md) and the [workstation security model](workstation.md).
+
+## Controlled HTTPS maintenance
+
+The local owner can select a previously admitted HTTPS revision with the same endpoint, trust mode and tool pins after closing the affected contexts. Signed selection and rollback reuse the authoritative database. Credential revision and explicit CA changes require a fresh gateway generation. Rollback preserves terminal revocation and accounting. The supported sequence applies to mediated operations on a trusted host and confers no control over direct upstream access. [Operational specification](../specifications/operational-maintenance.md) · [Acceptance evidence](../engineering/handoffs/WW-M11-01.md)

@@ -14,3 +14,7 @@ Without `--output`, the command prints sanitized JSON. With it, the command crea
 Environment, installation, authentication, authorization, protocol, upstream, durability, evidence, replay, bounded verification and cleanup failures have separate categories. A generic timeout or I/O error keeps its observed phase and stays an unknown cause. The `--previous-report` comparison describes agreement between the two selected summaries. Matching observations cannot establish that the reports came from independent executions.
 
 If a run was interrupted, inspect its phase and any durable uncertainty before considering a repro. Use offline `resume` only for retained evidence. Start a fresh synthetic fixture for a new execution test. A retained workspace may still contain private synthetic credentials, a database and evidence. Keep those files local and use guarded cleanup when finished. [Toolkit guide](toolkit.md) · [Local triage](triage.md)
+
+## Optional M11 runtime observations
+
+An authenticated owner can save the JSON from `writwell operator --config gateway.json status` and add `--runtime-status owner-status.json` to the existing synthetic `diagnose` command. Store this input locally with the other protected fixture artifacts. The diagnostic exporter includes only fixed categories, bounded counts, elapsed seconds and deployment mode. The raw owner status and full logs remain local. [Operational maintenance](../../specifications/operational-maintenance.md)

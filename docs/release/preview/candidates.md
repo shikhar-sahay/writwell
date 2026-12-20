@@ -57,3 +57,7 @@ and manifest digests. Both packages remain engineering-only. The
 ## M10 verified engineering archives
 
 The [M10 registry](ww-m10-01-verified.json) preserves historical entries and identifies the independently checked Windows and Ubuntu archives for `48c950c90aabd3456018aac5c086aeb464768fb2`. The [handoff](../../engineering/handoffs/WW-M10-01.md#private-artifacts) records the producer jobs, wrapper checks, native archive and manifest digests, and private container acceptance. M10 supports the MCP 2026-07-28 tool subset across stdio and Streamable HTTP with authenticated IPv4-loopback ingress. The packages remain engineering-only, and the [owner authorization](authorization.md) stays on HOLD.
+
+## M11 verified engineering archives
+
+The [commit-bound registry](ww-m11-01-verified.json) records both independent Windows and Ubuntu archives for `f661e41df739d17ca876fdd0ff0af87cea8ee1cb`. It retains the earlier M11 pairs as superseded and preserves all previous records. The [handoff](../../engineering/handoffs/WW-M11-01.md#verified-native-candidates) records producer jobs, wrapper hashes, manifests and packaged checks. The [evaluation decision](m11-evaluation-decision.md) remains HOLD.

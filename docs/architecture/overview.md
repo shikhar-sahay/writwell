@@ -95,3 +95,5 @@ The SQLite owner persists an immutable revision catalog, reusable snapshot descr
 
 The [M9 authority](../specifications/multi-context-authority.md) resolves
 each session's capability, scoped operator roles, and hierarchical accounting under one exclusive SQLite lock. Multiple sessions and workflows share that owner. The gateway admits one governed operation at a time, with independent policy and lifecycle checks for each request. Reservations and final attempts use the same signed transaction and dispatch boundary.
+
+[Operational maintenance](../specifications/operational-maintenance.md) uses the same exclusive owner and records deployment selections with signed registry transitions. HTTPS changes require a restart and a matching launch configuration. The immutable bootstrap remains bound to the database. Contexts affected by replacement trust must close before selection. Process observations support diagnosis alongside the authoritative ledger.

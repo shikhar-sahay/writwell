@@ -15,6 +15,7 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-M8-01 trusted server and policy management](WW-M8-01.md)
 - [WW-M9-01 multi-context authority](WW-M9-01.md)
 - [WW-M10-01 Streamable HTTP and deployment](WW-M10-01.md)
+- [WW-M11-01 operational hardening and initial release scope](WW-M11-01.md)
 
 ## Release and preview reviews
 

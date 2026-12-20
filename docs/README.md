@@ -6,7 +6,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 - [Run the synthetic gateway demonstration](../README.md#run-the-real-gateway-demonstration) from a private checkout.
 - [Start the local workstation](workstation.md#launch) with a configured gateway.
-- [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64. [M10 package records](release/preview/ww-m10-01-verified.json)
+- [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64. [M11 package records](release/preview/ww-m11-01-verified.json)
 
 ## Architecture
 
@@ -71,7 +71,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 ## Release and preview status
 
 - [Operational maintenance](specifications/operational-maintenance.md) covers readiness, redacted support diagnostics and restart-only deployment changes.
-- [Proposed initial release scope](release/initial-scope.md) records capability classifications and deployment boundaries.
+- [Initial release feature scope](release/initial-scope.md) records capability classifications and deployment boundaries.
 
 - [Technical readiness](release/readiness.md) and the [release assurance review](release/review/README.md) document the current release boundary.
 - [Packaging and provenance](release/packaging.md), [candidate verification](release/preview/candidates.md), and the [M9 candidate registry](release/preview/ww-m9-01-verified.json) identify verified private engineering archives.

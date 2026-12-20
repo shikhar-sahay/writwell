@@ -34,3 +34,18 @@ WRITWELL_BENCH_REPORT output and record the binary digest and source commit.
 Use Node.js 24.23.0 and OpenSSL 3. Build the CLI with `cargo build --locked --release -p writwell-cli`. Point `WRITWELL_BINARY` to that absolute executable and set `WRITWELL_BENCHMARK_SOURCE` to the source commit. Run `node integration/mcp/http-campaign.mjs 5 target/m10-windows-campaign.json`. This is five isolated, fully authorized scenarios. Each run includes one observation for each listed operation, real independent effect witnesses, a gateway restart, port release and restart-safe offline analysis. For the mixed transport rows, the client arguments and authorization stages are fixture-specific. In particular the HTTP-to-stdio row includes one-use approval consumption. These are warm owner measurements with separate per-request HTTP connections. Cold owner readiness includes launch, SQLite recovery and discovery. The authenticated catalog timer includes request decoding and list construction. The verification and replay timers include CLI startup and input decoding.
 
 The isolated M10 stage benchmark uses the existing WAL FULL workload. The legacy and scoped workloads reuse the [M9 comparison method](#m9-context-measurements) with the optimized M10 binary. Each has two warmups and ten iterations. See [measured M10 results](results.md#m10-windows-mixed-transport-campaign) for raw reports and exact scope.
+
+## M11 operational campaigns
+
+Use Node 24.23.0 and OpenSSL 3. Build an optimized, locked CLI. Set `WRITWELL_BINARY` to the absolute path of the release executable and `WRITWELL_BENCHMARK_SOURCE` to its full source commit. Run these from the repository root with fresh output paths.
+
+```text
+cargo build --locked --release -p writwell-cli
+node integration/mcp/operational-benchmark.mjs target/m11-windows-optimized.json 9
+node integration/mcp/http-campaign.mjs 10 target/m11-windows-reliability.json
+cargo run --locked --release -p writwell-storage --example measure_stages
+```
+
+The optimized campaign rotates six pairing orders across nine independently provisioned owners. Each pairing discards two warmups and measures twelve serial calls per owner. Each sample goes through a real normalized policy decision, signed reservation, signed attempt, tool invocation and observed outcome. Stdio uses distinct files in a temporary directory and HTTP fixtures record independent effects. HTTP ingress uses a live loopback listener and HTTPS egress uses configured trust and an authenticated fixture. JSON and SSE are separate workloads. All end-to-end timings include protocol and persistence costs. The measured p95 is the sorted nearest rank `ceil(0.95 × n)`. Report the middle pair average, maximum and range of round medians. Do not compare the earlier M10 five-sample tail statistics directly.
+
+The lifecycle runner retains observed witness counters, readiness and offline analysis outcomes from the existing mixed-transport and M11 HTTPS maintenance regression. It runs a bounded sequence of isolated fixtures and aborts on the first violated assertion. Windows target-process working set and CPU time are sampled with the host process API. SQLite size is the database plus live WAL at two checkpoints. Evidence size is the exported JSON bundle size. Text logs and secrets are excluded from exported measurement data.

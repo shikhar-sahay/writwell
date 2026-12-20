@@ -46,3 +46,7 @@ For opted-in M9 profiles, the gateway adds the local session capability field
 described in the [context authority specification](../specifications/multi-context-authority.md).
 The upstream MCP protocol remains 2026-07-28. The mediated connector must
 supply the capability under the exact supported metadata field.
+
+## M11 maintenance acceptance
+
+M11 retains the M10 MCP 2026-07-28 tools surface and independent TypeScript and Python clients and servers. The supported restart-only maintenance workflow changes HTTPS credential references or an explicit CA at the existing admitted endpoint. Affected contexts must close before selection. HTTP pooling, live trust migration and extra optional MCP methods are outside this scope. [Operational maintenance](../specifications/operational-maintenance.md) · [M11 acceptance](../engineering/handoffs/WW-M11-01.md)

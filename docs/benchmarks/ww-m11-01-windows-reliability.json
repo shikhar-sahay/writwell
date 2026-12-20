@@ -1,0 +1,651 @@
+{
+  "format": "writwell.m11-reliability-campaign/v1",
+  "environment": {
+    "os": "win32",
+    "architecture": "x64",
+    "kernel": "10.0.26300",
+    "node": "v24.23.0"
+  },
+  "build": "32d73b93db1b506ad18c1d4499363f339cb05d50",
+  "completed": 10,
+  "duration_ms": 227312.373,
+  "statistics": {
+    "coldOwnerReady": {
+      "samples": 10,
+      "median": 965.5153499999997,
+      "p95": 1346.3243999999995
+    },
+    "authenticatedHttpList": {
+      "samples": 10,
+      "median": 10.186749999999392,
+      "p95": 13.140900000000329
+    },
+    "stdioToStdio": {
+      "samples": 10,
+      "median": 22.712500000000546,
+      "p95": 24.171000000000276
+    },
+    "stdioToTls": {
+      "samples": 10,
+      "median": 22.99980000000005,
+      "p95": 28.135199999999713
+    },
+    "httpToHttp": {
+      "samples": 10,
+      "median": 43.40864999999985,
+      "p95": 74.05400000000009
+    },
+    "httpToStdioWithGrant": {
+      "samples": 10,
+      "median": 19.39579999999978,
+      "p95": 172.59419999999955
+    },
+    "restartOwnerReady": {
+      "samples": 10,
+      "median": 757.3778000000002,
+      "p95": 797.0005999999994
+    },
+    "anchoredVerificationCli": {
+      "samples": 10,
+      "median": 23.638950000000477,
+      "p95": 32.99279999999999
+    },
+    "baselineReplayCli": {
+      "samples": 10,
+      "median": 29.459099999999125,
+      "p95": 49.94540000000052
+    }
+  },
+  "samples": [
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 1346.3243999999995,
+        "authenticatedHttpList": 9.810699999999997,
+        "stdioToStdio": 23.813200000000506,
+        "stdioToTls": 25.673399999999674,
+        "httpToHttp": 41.45669999999882,
+        "httpToStdioWithGrant": 17.980400000000373,
+        "restartOwnerReady": 757.4107999999997,
+        "anchoredVerificationCli": 18.079100000000835,
+        "baselineReplayCli": 23.418000000001484
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 25239.5509
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 904.0760999999993,
+        "authenticatedHttpList": 13.140900000000329,
+        "stdioToStdio": 22.7484000000004,
+        "stdioToTls": 28.135199999999713,
+        "httpToHttp": 36.07380000000012,
+        "httpToStdioWithGrant": 18.299699999999575,
+        "restartOwnerReady": 776.6084999999994,
+        "anchoredVerificationCli": 21.685699999999997,
+        "baselineReplayCli": 27.137100000001737
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22163.410399999997
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 924.4719999999998,
+        "authenticatedHttpList": 12.03269999999975,
+        "stdioToStdio": 24.171000000000276,
+        "stdioToTls": 23.04370000000017,
+        "httpToHttp": 37.34680000000026,
+        "httpToStdioWithGrant": 16.95349999999962,
+        "restartOwnerReady": 724.6934999999994,
+        "anchoredVerificationCli": 17.573500000000422,
+        "baselineReplayCli": 49.86130000000048
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22081.715399999994
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 1003.5312999999996,
+        "authenticatedHttpList": 9.70430000000033,
+        "stdioToStdio": 22.67660000000069,
+        "stdioToTls": 21.307800000000498,
+        "httpToHttp": 63.52470000000085,
+        "httpToStdioWithGrant": 172.59419999999955,
+        "restartOwnerReady": 797.0005999999994,
+        "anchoredVerificationCli": 23.46060000000034,
+        "baselineReplayCli": 30.741400000000795
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22331.473700000002
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 1061.4840999999997,
+        "authenticatedHttpList": 10.251900000000205,
+        "stdioToStdio": 22.782199999999648,
+        "stdioToTls": 22.95589999999993,
+        "httpToHttp": 59.30510000000049,
+        "httpToStdioWithGrant": 20.612100000000282,
+        "restartOwnerReady": 757.3448000000008,
+        "anchoredVerificationCli": 23.817300000000614,
+        "baselineReplayCli": 29.207099999999627
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22874.074299999993
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 911.0962,
+        "authenticatedHttpList": 9.60609999999997,
+        "stdioToStdio": 22.1304999999993,
+        "stdioToTls": 21.96849999999995,
+        "httpToHttp": 39.804700000000594,
+        "httpToStdioWithGrant": 20.060199999999895,
+        "restartOwnerReady": 738.3405000000002,
+        "anchoredVerificationCli": 28.000500000000102,
+        "baselineReplayCli": 31.977600000000166
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22617.545599999998
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 1012.2239,
+        "authenticatedHttpList": 10.12159999999858,
+        "stdioToStdio": 17.649100000000544,
+        "stdioToTls": 27.642799999999625,
+        "httpToHttp": 74.05400000000009,
+        "httpToStdioWithGrant": 25.500700000000506,
+        "restartOwnerReady": 777.3132999999998,
+        "anchoredVerificationCli": 17.67950000000019,
+        "baselineReplayCli": 24.17950000000019
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22891.2537
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 945.5082000000002,
+        "authenticatedHttpList": 9.18369999999959,
+        "stdioToStdio": 19.98239999999987,
+        "stdioToTls": 21.05410000000029,
+        "httpToHttp": 61.27520000000004,
+        "httpToStdioWithGrant": 21.923900000000685,
+        "restartOwnerReady": 709.6121000000003,
+        "anchoredVerificationCli": 24.939800000000105,
+        "baselineReplayCli": 29.711099999998623
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22141.7402
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 985.4501999999993,
+        "authenticatedHttpList": 10.668500000000677,
+        "stdioToStdio": 23.34230000000025,
+        "stdioToTls": 24.037599999999657,
+        "httpToHttp": 43.44579999999951,
+        "httpToStdioWithGrant": 18.731399999999667,
+        "restartOwnerReady": 729.0936999999994,
+        "anchoredVerificationCli": 32.99279999999999,
+        "baselineReplayCli": 49.94540000000052
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22661.435300000012
+    },
+    {
+      "receipts": 55,
+      "decisions": 10,
+      "firstDivergence": 40,
+      "matrix": [
+        "stdio → stdio",
+        "stdio → streamable_http",
+        "streamable_http → streamable_http",
+        "streamable_http → stdio"
+      ],
+      "restrictive": {
+        "status": "no_counterexample_within_bounds",
+        "scenario": "3ed0f4ef7b219e13840b8bc5e51987863bd9cf73b37d2a8dbf7e73a1421c990e",
+        "reached_states": 811,
+        "attempted_transitions": 5348,
+        "counterexample": null,
+        "limitations": "Two sessions share a synthetic owner. Fixed trusted verdicts and logical attempts exercise the production context reducer. Time, SQLite, cryptography, processes and host effects are outside the model."
+      },
+      "counterexample": [
+        "challenge_a",
+        "review_a",
+        "reserve_a",
+        "replace_transport",
+        "attempt_a"
+      ],
+      "limited": "inconclusive_resource_limit",
+      "upstreamSdk": "typescript",
+      "beforeOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "afterOffline": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "releasedListener": true,
+      "timingsMs": {
+        "coldOwnerReady": 945.5805,
+        "authenticatedHttpList": 10.493399999999383,
+        "stdioToStdio": 20.442000000000007,
+        "stdioToTls": 19.7467000000006,
+        "httpToHttp": 43.3715000000002,
+        "httpToStdioWithGrant": 18.573500000000422,
+        "restartOwnerReady": 790.7300999999998,
+        "anchoredVerificationCli": 30.54780000000028,
+        "baselineReplayCli": 25.10909999999967
+      },
+      "maintenance": {
+        "receipts": 37,
+        "decisions": 4,
+        "effects": 2,
+        "registryRevision": 19
+      },
+      "duration_ms": 22309.855899999995
+    }
+  ]
+}

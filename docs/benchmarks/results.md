@@ -129,3 +129,30 @@ Five optimized, isolated evaluations passed. Every run verified 55 anchored rece
 At five samples, each reported p95 is the longest observation. These tail timings include local scheduling and concurrent engineering test activity. They characterize this workload and provide no estimate of public-network latency.
 
 The matched stdio benchmark on the optimized M10 executable measured 20.52/25.66 ms median/p95 for legacy managed signed dispatch and 23.07/28.79 ms for scoped signed dispatch. The isolated WAL FULL benchmark recorded 100 samples per rule count. For the smallest policy, signed authorization commit was 3.74/4.61 ms, dispatch intent 3.51/4.64 ms and outcome 3.52/4.12 ms. No transport runs in the isolated storage measurement. [Raw stdio comparison](ww-m10-01-stdio.json) · [Raw signed transaction stages](ww-m10-01-isolated-stages.json)
+
+## M11 Windows operational measurements
+
+Measured optimized runtime source `32d73b93db1b506ad18c1d4499363f339cb05d50` and executable SHA-256 `bb8431a29cacc8399b84594b20aa28f65e84b631eff8c89375ecf5f079427774`. Later acceptance commits add tests and the packaged guide. The final runtime correction gives evidence write errors a specific category while retaining the successful authorization, durability and transport paths measured here. The recorded timings describe the named executable. Windows x86-64 build 26300, Intel Core i5-13420H with 12 logical processors, Node 24.23.0 and the locked Cargo release profile. SQLite WAL FULL, scoped authorization and signed receipts remained enabled.
+
+| Pairing | Timed calls | Median (ms) | p95 (ms) | Maximum (ms) | Round medians (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stdio to stdio | 108 | 21.40 | 31.08 | 127.96 | 19.25–25.97 |
+| Stdio to HTTPS JSON | 108 | 29.91 | 49.41 | 159.99 | 18.98–35.97 |
+| HTTP to stdio | 108 | 25.13 | 37.79 | 42.50 | 18.56–37.71 |
+| HTTP to HTTPS JSON | 108 | 31.29 | 53.83 | 129.50 | 27.99–35.70 |
+| Stdio to HTTP SSE | 108 | 27.50 | 44.10 | 47.79 | 19.57–32.53 |
+| HTTP to HTTP SSE | 108 | 28.70 | 48.06 | 157.03 | 20.61–30.97 |
+
+Nine fresh rounds discarded two initial calls per pairing and kept 12 timed calls per pairing. The nine successful rounds each witnessed 84 fixture effects, 275 signed receipts and a successful baseline replay. Listener release and unchanged offline witnesses passed in every round. The first exploratory round reused an output path held under exclusive creation by the stdio fixture. The harness was corrected to use distinct admitted paths and the failed round was excluded. All 648 timed calls in the final campaign succeeded. The largest outliers occurred on both stdio and HTTP. The measurements do not attribute individual outliers to connection setup, scheduling or storage.
+
+Windows working set before the workload was 16.1 MB and after it ranged from 17.6 to 18.0 MB. The median gateway CPU delta was 1000 ms across 84 serial calls. Those are two process snapshots per round. Median live database plus WAL size grew from 493,736 to 4,886,560 bytes before shutdown. The exported JSON bundle was about 327.5 kB. The dataset includes one stdio writer, a separate stdio vault, one HTTPS JSON peer and one cleartext loopback SSE peer, with sequential requests. It does not measure peak memory, durable database size after compaction or production capacity.
+
+Median time from gateway spawn to listener announcement was 820.41 ms. Checkpoint-anchored verification and baseline replay of 275 receipts took 58.02 and 92.26 ms median. In the separate 10-run lifecycle campaign, the median authenticated list was 10.19 ms, and the one-use grant dispatch through HTTP ingress to stdio was 19.40 ms. Approval issuance itself was outside that timed dispatch. The HTTP egress policy creates fresh connections. TLS setup is included in HTTPS dispatch and was not timed separately.
+
+The 227.31-second repeated lifecycle campaign completed ten isolated mixed-transport and credential/CA maintenance scenarios. Each iteration witnessed six effects in the mixed-transport scenario and two in maintenance, including one effect whose response was lost. It exercised 40 gateway restarts across the two scenarios, ten signed activations, ten signed rollbacks, and rejection of obsolete trust and credentials. The scripted rejection controls assert eleven no-effect mixed-transport responses and two no-effect revoked-context responses per round. A separate pending approval also has no effect before exact resubmission. Offline checks added no effects. The ten rounds had no fixture timeout, unexpected duplicate effect, accounting mismatch or evidence verification failure. The campaign complements the 756 witnessed effects in the separate performance run. It provides bounded repeated scenario coverage with process and listener checks. It does not measure uninterrupted soak behavior.
+
+[Raw warm dispatch and resource samples](ww-m11-01-windows-optimized.json) · [Raw lifecycle rounds](ww-m11-01-windows-reliability.json) · [Methodology](methodology.md#m11-operational-campaigns)
+
+### Isolated M11 signed SQLite stages
+
+On the same Windows host, the optimized storage example from `d615aed273a78917281b752a5118bfc12fb15a5e` measured 100 samples per stage after five warmups for each of three policy sizes. For the one-rule workload, signed reservation was 4.20/5.35 ms median/p95, signed attempt was 3.74/4.34 ms and signed outcome was 3.79/4.59 ms. The attempt stage had one 79.69 ms maximum without any MCP exchange. This demonstrates that runtime-visible spikes can originate in local work. The measurement does not attribute the individual end-to-end outliers. SQLite was 3.54.1 with WAL FULL. [Raw stage samples](ww-m11-01-windows-stages.json)

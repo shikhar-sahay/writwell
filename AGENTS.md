@@ -49,6 +49,7 @@ Use relative links and stable task IDs. Update the owner document when architect
 - Route each ingress through the existing durable attempt and dispatch permit. Only a trusted configuration revision may select an egress address. Keep ingress credentials and upstream credential references independent and preserve conservative recovery across transport loss.
 - Bind workflow context through trusted gateway configuration. Keep workflow lifecycle, reservations and signed receipts under the existing SQLite owner.
 - Keep managed configuration under the existing SQLite owner. A bound snapshot is immutable for the life of its context. Treat activation as a choice for future contexts and administrative restrictions as reductions in authority.
+- Keep HTTPS deployment maintenance restart-only. Verify the signed launch selection before discovery and preserve the original bootstrap identity. Close affected contexts before selecting replacement trust or credentials. Keep process diagnostics scoped to the authenticated owner and separate from signed evidence.
 - Limit guarantees to mediated operations and state explicit assumptions for evidence and verification.
 - Use strict TypeScript, Cargo formatting and Clippy. Prefer clear domain types, narrow interfaces and existing dependencies. Document a material dependency addition and keep lockfiles reproducible.
 - Never commit secrets, private runtime data, raw conversations or private evidence. Use fabricated fixtures with explicit labels for tests.

@@ -1,5 +1,11 @@
 # Changelog
 
+## WW-M11-01 Operational hardening
+
+- Add bounded local gateway observations and an explicitly selected, redacted support projection.
+- Verify owner-only HTTPS credential and explicit CA maintenance through signed restart-only selection and rollback.
+- Verify exact Windows and Ubuntu engineering packages and freeze the [initial release feature scope](docs/release/initial-scope.md). Owner authorization remains HOLD.
+
 ## WW-M10-01 Streamable HTTP and deployment
 
 - Added shared stdio and authenticated loopback HTTP ingress, admitted HTTP upstreams, signed transport metadata and transport-aware replay.

@@ -35,3 +35,7 @@ The acceptance script builds a local image and tests it in an isolated network n
 The isolated acceptance scenario exercises loopback readiness, mixed-transport dispatch through the exclusive owner, restart with the same state volume, and listener release on gateway shutdown. It exports and verifies evidence offline. Disposable TLS and signing material live in the bounded test state. The runtime image audit checks its configured user, read-only application files and absence of upstream credential variables. [M10 container evidence](../engineering/handoffs/WW-M10-01.md#verified-checkpoints)
 
 The deployment supports one SQLite owner. Network filesystems, clustered owners, public-facing ingress and externally reachable operator administration are out of scope. A configured HTTP port is local to the host or container network namespace. Dockerfile image identity and package integrity are separate checks. The build makes no independently reproducible native or container build claim.
+
+## Operational maintenance
+
+Use the [restart-only maintenance guide](../specifications/operational-maintenance.md) to preview a change, close affected contexts, select an admitted HTTPS revision and restart with the matching configuration. The initial-release package also includes this guide as `examples/operational-maintenance.md`. Keep the immutable bootstrap and database in the same protected owner volume. Owner-only local diagnostics distinguish unavailable authority, degraded upstream observations and ambiguous results.

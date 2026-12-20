@@ -8,6 +8,10 @@ Windows and Linux hosted package smoke and browser acceptance passed. The final 
 
 WW-RC-01 independently rechecked the original artifact bytes and selected runtime guarantees, identified an upstream notice gap in the original archives and documented the remaining decisions. See the [review index](review/README.md) and [readiness scorecard](review/final-verdict.md).
 
+## Initial release feature freeze
+
+The [scope and deployment boundaries](initial-scope.md) classify the planned initial release. The [M11 handoff](../engineering/handoffs/WW-M11-01.md) records verified operational hardening, exact package acceptance and the feature freeze. The [evaluation decision](preview/m11-evaluation-decision.md) records the exact engineering candidate for explicit owner consideration. The next release decisions concern concrete evaluation findings, artifact trust, legal readiness and the approved publication channel.
+
 ## Owner checklist
 
 - Choose a project license and review dependency notice and redistribution obligations.

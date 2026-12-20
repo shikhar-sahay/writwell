@@ -1,6 +1,6 @@
 # CLI reference
 
-Run `writwell --help` for the command groups. See the [project quickstart](../../README.md#run-the-real-gateway-demonstration) for a runnable real MCP workflow. Only `gateway serve` proxies tool requests. `gateway inspect` performs schema discovery, which may start configured upstreams.
+Run `writwell --help` for the command groups. See the [project quickstart](../../README.md#run-the-real-gateway-demonstration) for a runnable real MCP workflow. The `gateway serve` and `gateway serve-http` commands proxy governed tool requests. `gateway inspect` performs schema discovery, which may start configured upstreams.
 
 ## Operator workstation
 
@@ -57,3 +57,7 @@ shows owner provisioning, confirmed context mutations, scoped operator login
 and workstation startup commands. The context-check and context-reproduce
 subcommands use a bounded declarative scenario and local artifacts. Exit 4
 reports resource exhaustion and exit 5 reports a discovered counterexample.
+
+## Offline deployment maintenance
+
+Use `storage deployment preview|activate|rollback --config <base> --current <current> --candidate <proposed> --revision <revision>` for a managed HTTPS deployment. Activation and rollback require `--confirm`. Start the gateway with the selected file supplied using `--deployment <path>` after `--config`. See the [maintenance workflow](operational-maintenance.md).

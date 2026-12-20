@@ -72,3 +72,9 @@ The host must protect path components and code between validation and launch.
 Ungoverned tools, shared external resources and previously committed attempts
 retain the existing host trust boundary. See the
 [context authority specification](../specifications/multi-context-authority.md).
+
+### Maintenance and local diagnostics
+
+The trusted operator selects admitted HTTPS credential or explicit CA changes using the exclusive local owner. Affected contexts must close first. Startup requires the signed selection and matching launch configuration, and the fresh transport generation does not carry prior permits. Rollback appends an administrative event and cannot restore a previous database, revoke a revocation or replay an external effect. Rotation does not validate host administration or the identity of a remote executable. [Operational maintenance](../specifications/operational-maintenance.md)
+
+Process observations indicate readiness, last observed upstream status and bounded failure categories to the owner. Durability and evidence come from the authoritative ledger. A process-local observation cannot establish the disposition of a remote operation whose response was lost. Synthetic support exports are explicitly projected from allowed fields. Keep raw operational state, signing keys, configuration and full logs within the trusted boundary.

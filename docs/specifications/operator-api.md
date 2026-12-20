@@ -29,7 +29,7 @@ Workflow mutations use the current workflow revision and the authenticated opera
 
 ## Updates and jobs
 
-Authenticated SSE sends committed sequence and revision changes, connection state, and heartbeats. Reconnect refreshes bounded durable reads. An event notification carries no full arguments or results. Observed upstream health is timestamped from catalog discovery and later traffic. Idle processes can change after the last observation.
+Authenticated SSE sends committed sequence and revision changes, connection state, and heartbeats. Reconnect refreshes bounded durable reads. An event notification carries no full arguments or results. Observed upstream health is timestamped from catalog discovery and later traffic. Idle processes can change after the last observation. Owner-authenticated `GET /runtime` includes `latest.operations` when connected. Its `writwell.runtime-observations/v1` model includes uptime, readiness, fixed process counters and the latest 32 observations. It is separate from durable context counts and the evidence chain. The scoped context API does not return these owner observations. [Operational maintenance](operational-maintenance.md)
 
 Uploads are limited to 8 MiB including JSON framing. The service admits 12 active requests and four streams. Six analysis records and two blocking workers bound analysis. Completed records are retained for up to ten minutes and may be evicted sooner. Queued jobs can be cancelled. A running computation continues to its bound and its result is discarded if cancelled. Analysis jobs are session-scoped and have no upstream dispatch interface.
 

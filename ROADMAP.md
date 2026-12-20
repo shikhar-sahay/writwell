@@ -13,6 +13,7 @@
 | M8 Trusted configuration and policy lifecycle | Complete, private engineering only | Verify immutable bindings, signed management, safe rollback, real three-server acceptance and exact private Windows and Ubuntu artifacts. |
 | M9 Multi-context authorization and scoped revocation | Complete, private engineering only | Verify shared accounting, scope and identity on both private engineering packages and preserve the owner gate. |
 | M10 Streamable HTTP and private deployment | Engineering complete, cohort on hold | Verify mixed-transport authority, signed transport evidence, native packages, a non-root container and the exact private hosted run. |
+| M11 Operational hardening and initial release scope | Engineering accepted, feature scope frozen, cohort on HOLD | Verify owner diagnostics, controlled HTTPS maintenance, bounded reliability, fresh packages and authenticated hosted acceptance. |
 
 Milestones require explicit task authorization. Licensing, public distribution and deployment remain owner decisions.
 
@@ -25,3 +26,7 @@ WW-PREVIEW-02 adds [candidate trust and local preview operations](docs/engineeri
 WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/handoffs/WW-PREVIEW-03.md) and prepared the first cohort decision. Distribution remains owner-controlled.
 
 M9 passed [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix) on Windows and Ubuntu. Each database still has one exclusive gateway owner.
+
+## Initial release path
+
+M0–M10 established the runtime and deployment surface. M11 is the final planned feature-development milestone. The [initial release scope](docs/release/initial-scope.md) sets the boundaries for independent synthetic technical evaluation and a proposed `v0.1.0`. After engineering acceptance, the owner decides whether to authorize the evaluation and exact candidate. Stabilization addresses concrete security, correctness, reliability, installation, supported compatibility, material usability and documentation findings. Publication requires its own release decision. Deferred features carry no release requirement.
