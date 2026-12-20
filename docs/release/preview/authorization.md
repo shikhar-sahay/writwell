@@ -1,10 +1,10 @@
 # Owner decision for the private preview
 
-The [WW-PREVIEW-03 decision package](launch-decision.md) identifies the proposed WW-PREVIEW-03 engineering candidate and its verification evidence. The frozen WW-RC-02 reference below identifies the earlier review. Use this form to record the selected per-platform archive digests and all separate authorizations.
+The [WW-EVAL-01 owner decision package](m11-evaluation-decision.md) identifies the proposed frozen M11 engineering candidate and its verification evidence. The [WW-PREVIEW-03 decision package](launch-decision.md) remains a historical proposal. The frozen WW-RC-02 reference below identifies the earlier review. Use this form to record the selected per-platform archive digests and all separate authorizations.
 
 **Current decision is HOLD.** External access and feedback collection require the owner’s explicit authorization. Complete a copy of this form in the approved private system. Keep names, contact details and acknowledgements out of Git.
 
-The proposed scope is one or two named evaluators using the bundled synthetic fixture, the packaged MCP client and a trusted local browser. The historic frozen WW-RC-02 binary source is `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` from run `49557027452`. The current engineering recommendation has its own verified source and checksums in the [launch decision](launch-decision.md). Verify the exact selected platform archive and independent inner SHA-256 immediately before an approved handoff. A replacement binary requires a fresh verification cycle.
+The proposed scope is one or two named evaluators using the bundled synthetic fixture, the packaged MCP client and a trusted local browser. The historic frozen WW-RC-02 binary source is `40cd623695e8f3a7c3bb2cbad84549a7134fa4a9` from run `49557027452`. The current engineering recommendation has its own verified source and checksums in the [M11 evaluation decision](m11-evaluation-decision.md). Verify the exact selected platform archive and independent inner SHA-256 immediately before an approved handoff. A replacement binary requires a fresh verification cycle.
 
 Use the [candidate registry](candidates.md) to record and independently verify the exact platform digest selected for an owner decision. Engineering verification and CI records do not fill in this form.
 

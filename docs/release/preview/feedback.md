@@ -34,4 +34,23 @@ Send ordinary usability, setup and installation issues to the named coordinator.
 
 The fixture generates notes, invocation counts, a local contract, SQLite state, session credentials, a signing identity and verification reports. Keep raw state, keys, terminal output, evidence bundles and browser session data in the local evaluation workspace. After checking for private information, only the approved redacted report, minimal observations or a local issue draft are eligible for manual sharing. Redaction is allowlisted and cannot establish that a manually edited report is safe. No consent is inferred from preparing this form.
 
-The owner chooses permitted archival and evidence retention options, dates, local deletion requirements and the approved contact before start. Preserve only necessary evidence for an incident within that scope and report it via the escalation route. Verify that each retained synthetic workspace is gone after guarded cleanup, then record authorized retention or deletion of the installation, archive and reports. [Support playbook](support-playbook.md) · [Owner decision](launch-decision.md)
+The owner chooses permitted archival and evidence retention options, dates, local deletion requirements and the approved contact before start. Preserve only necessary evidence for an incident within that scope and report it via the escalation route. Verify that each retained synthetic workspace is gone after guarded cleanup, then record authorized retention or deletion of the installation, archive and reports. [Support playbook](support-playbook.md) · [Owner decision](m11-evaluation-decision.md)
+
+## WW-EVAL-01 reviewer questions
+
+Answer in a few lines each. Record assisted steps candidly. The coordinator uses the [exit scorecard](exit.md) and keeps completed responses out of Git.
+
+1. What did you expect Writwell to do before installation?
+2. Was installation straightforward?
+3. Where did you become confused or blocked?
+4. Could you understand and adapt the execution policy without help?
+5. Were authorization decisions understandable?
+6. Was the operator workstation useful?
+7. Did signed evidence add value? How?
+8. Could you explain offline replay and distinguish its results from observed execution?
+9. Which capability was most valuable?
+10. Which limitation mattered most?
+11. What would prevent adoption?
+12. Did you observe unexpected behavior? Record the synthetic step and effect count if applicable.
+13. Would you use Writwell in a relevant project? What for?
+14. What is the single most important improvement you would recommend?

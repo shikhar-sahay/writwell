@@ -1,6 +1,6 @@
 # Synthetic preview diagnostics
 
-Keep a failed synthetic run with `--keep`, or select the JSON report emitted by an earlier run. Run diagnosis locally from a verified WW-PREVIEW-02 package.
+Keep a failed synthetic run with `--keep`, or select the JSON report emitted by an earlier run. Run diagnosis locally from the verified M11 evaluation package or an earlier verified package that includes the preview diagnostics command.
 
 ```text
 python examples/preview.py diagnose --run <retained-run> --output <new-directory>

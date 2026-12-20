@@ -2,9 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-M11-01 operational hardening and initial release scope |
+| Task | WW-EVAL-01 frozen candidate evaluation preparation |
 | Updated | 2026-12-20 IST |
 | Branch | main |
+
+## WW-EVAL-01 preparation
+
+M0–M11 engineering is complete. The initial release scope is frozen at `f661e41df739d17ca876fdd0ff0af87cea8ee1cb`, accepted in all twelve hosted jobs. The documentation-only M11 baseline was `d0d82276742c990dd160db2a463c1018fa3c7f62`. Authenticated private main and its Git-advertised ref matched on entry, with a clean worktree.
+
+The [M11 candidate registry](docs/release/preview/ww-m11-01-verified.json) binds Windows artifact 17349494753 and Ubuntu artifact 17349453190 to the exact reviewed archive and manifest digests. Both were available on December 20, 2026 and their retained bytes verified. The hosted expirations and decision checklist are in the [single owner package](docs/release/preview/m11-evaluation-decision.md). The existing evaluator guides now target M11 and include a bounded live tour, offline policy task, scorecard and diagnostic instructions. The rewritten Windows install, diagnosis and cleanup instructions passed a focused rehearsal on the exact extracted archive. A separate retained synthetic run verified 21 checkpoint-anchored receipts, matched nine baseline decisions, and produced all three independently prescribed policy dispositions with three upstream effects before and after analysis. Ubuntu execution evidence remains from the frozen source's hosted rehearsal. Preparation is internal. Independent evaluation has not occurred and external distribution remains HOLD.
+
+The owner must select and authorize any cohort, scopes, platforms, channels, terms, dates, data handling, and support. Stabilization depends on concrete findings. The prospective v0.1.0 publication requires a separate owner decision.
 
 ## WW-M11-01 acceptance matrix
 

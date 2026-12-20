@@ -2,7 +2,7 @@
 
 This guide applies to an engineering package that contains `examples/preview.py`. The original WW-RC-02 archives have their own installation instructions and frozen identities. Use the engineering package only for local synthetic testing until the owner authorizes a specific package and cohort.
 
-For the proposed WW-PREVIEW-02 cohort, obtain the separate evaluator start guide and independently staged verification files from the authorized coordinator. The commands below also support installation of a known engineering archive after its identity is verified.
+For WW-EVAL-01, obtain the [M11 evaluator start guide](evaluator-start.md) and independently staged verification files from the authorized coordinator. Use the exact approved platform and candidate record. The commands below also support installation of a known engineering archive after its identity is verified.
 
 ## Verify and run
 

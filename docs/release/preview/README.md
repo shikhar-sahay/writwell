@@ -1,6 +1,6 @@
 # Private preview documentation
 
-The proposed next cohort is on hold. Start with the [owner launch decision](launch-decision.md), the [prospective distribution runbook](distribution-runbook.md) and the [evaluator start](evaluator-start.md). Use the [session guide](evaluator-session.md), [expected-results reference](expected-results.md), [support playbook](support-playbook.md), [friction register](friction-register.md), and [local feedback form](feedback.md) together.
+The proposed next cohort is on hold. For WW-EVAL-01, start with the [M11 owner evaluation decision](m11-evaluation-decision.md), the [prospective distribution runbook](distribution-runbook.md) and the [evaluator start](evaluator-start.md). Use the [session guide](evaluator-session.md), [expected-results reference](expected-results.md), [support playbook](support-playbook.md), [friction register](friction-register.md), and [local feedback form](feedback.md) together.
 
 ## Historical WW-RC-02 readiness
 
