@@ -183,6 +183,7 @@ def build(args):
         "examples/triage.md": ROOT / "docs/release/preview/triage.md",
         "examples/sensitive-transfer.json": ROOT / "verification/examples/sensitive-transfer.json",
         "examples/http-deployment.md": ROOT / "docs/release/http-deployment.md",
+        "examples/operational-maintenance.md": ROOT / "docs/specifications/operational-maintenance.md",
         "examples/gateway-http.json": ROOT / "deployment/gateway-http.json",
     }.items():
         entries[name] = (source_file(path, commit, dirty), 0o644)

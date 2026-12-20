@@ -181,6 +181,7 @@ jobs:
             read -r digest _ < "$checksum"
             install=$(python scripts/candidate.py verify "$archive" --commit "$GITHUB_SHA" --sha256 "$digest" --extract "$RUNNER_TEMP")
             install=$(printf '%s' "$install" | tr -d '\r')
+            test -s "$install/examples/operational-maintenance.md"
             python "$install/examples/demo.py" --smoke
             python scripts/test_packaged_preview.py "$install" "$archive" "$GITHUB_SHA" "$digest" --runs 4
             command="$install/writwell"
