@@ -27,6 +27,10 @@ WW-PREVIEW-03 verified the corrected [engineering candidate](docs/engineering/ha
 
 M9 passed [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix) on Windows and Ubuntu. Each database still has one exclusive gateway owner.
 
+## Workstation review
+
+[WW-UI-01](docs/engineering/handoffs/WW-UI-01.md) is the owner-authorized frontend presentation and interaction exception to the product freeze. Its private engineering artifacts are separate from the frozen M11 packages. External evaluation and distribution remain on HOLD.
+
 ## Owner technical learning
 
 The [technical mastery programme](docs/learning/README.md) is owner-led study of the frozen product. WT-01 through WT-04 are learning phases. Independent evaluation and distribution remain on HOLD, and stabilization depends on actual evaluation findings.

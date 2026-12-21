@@ -1,5 +1,10 @@
 # Changelog
 
+## WW-UI-01 Workstation presentation
+
+- Redesign the local workstation around grouped navigation, a keyboard command palette, committed activity, and approval and evidence inspectors.
+- Add dark, light and system appearance preferences and adapt the workspaces to compact screens. Preserve existing operator commands and scope.
+
 ## Owner technical learning
 
 - Preserve the two frozen M11 packages and acceptance records outside source control and add a [source-grounded learning programme](docs/learning/README.md) for the owner.

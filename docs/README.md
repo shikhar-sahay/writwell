@@ -65,7 +65,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 - [Contributing](../CONTRIBUTING.md) lists pinned toolchains, focused checks, and full quality gates. [CI workflow](../.github/workflows/ci.yml)
 - [Benchmark methodology](benchmarks/methodology.md) Â· [Measured results](benchmarks/results.md)
-- [Brand identity](brand/identity.md) Â· [Workstation design system](brand/workstation.md)
+- [Brand identity](brand/identity.md) Â· [Workstation design system](design/design-system.md)
 
 ## Engineering history
 

@@ -191,9 +191,9 @@ jobs:
             WRITWELL_BINARY="$command" WRITWELL_SECURITY_REPORT=target/m6/security-evaluation.json node --test integration/mcp/adversarial.test.mjs
             platform=ubuntu
             if [ "$RUNNER_OS" = Windows ]; then platform=windows; fi
-            id="m11-$platform-${GITHUB_SHA:0:12}"
+            id="ui01-$platform-${GITHUB_SHA:0:12}"
             metadata="$archive.registry.json"
-            python scripts/candidate_registry.py --registry docs/release/preview/ww-m10-01-verified.json --json record "$id" "$archive" --sha256 "$digest" --commit "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --ci-attempt "$GITHUB_RUN_ATTEMPT" --supersedes "m10-$platform-48c950c90aab" --reason preview-workflow-improvement --output "$metadata"
+            python scripts/candidate_registry.py --registry docs/release/preview/ww-m11-01-verified.json --json record "$id" "$archive" --sha256 "$digest" --commit "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --ci-attempt "$GITHUB_RUN_ATTEMPT" --output "$metadata"
             python scripts/candidate_registry.py --registry "$metadata" --json verify "$id" "$archive"
             python scripts/test_evaluator_rehearsal.py "$archive" --registry "$metadata" --candidate "$id"
             if [ "$RUNNER_OS" = Linux ]; then
@@ -228,7 +228,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: engineering-m11-${{ matrix.os }}-${{ github.sha }}
+          name: engineering-ui01-${{ matrix.os }}-${{ github.sha }}
           path: target/candidate/
           if-no-files-found: error
           retention-days: 14

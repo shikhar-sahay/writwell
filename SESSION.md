@@ -2,9 +2,20 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WT-01 technical mastery preparation and first lesson |
+| Task | WW-UI-01 operator workstation redesign |
 | Updated | 2026-12-20 IST |
 | Branch | main |
+
+## WW-UI-01 operator workstation redesign
+
+Entry was clean private main at `c8ab5f46f02fe1c2fff515832b34804e16e30bdd`. The owner authorized the presentation, interaction and frontend testing exception. M11 runtime behavior and external HOLD stay in scope as constraints. See the [audit and handoff](docs/engineering/handoffs/WW-UI-01.md).
+
+| Acceptance | Status |
+| --- | --- |
+| Source audit and baseline | Baseline six real Chromium scenarios passed. Local browser captures preserved separately. |
+| Workstation design and interaction | Implemented all authenticated routes and pairing, keyboard launcher, responsive panes, and three appearance choices. |
+| Local acceptance | Baseline and redesigned browser workflows reviewed. Final candidate and hosted status tracked below after package verification. |
+| Distribution | Owner review only. Frozen M11 records and authorization HOLD remain unchanged. |
 
 ## WT-01 technical mastery
 

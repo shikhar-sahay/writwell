@@ -17,6 +17,10 @@ Archive a handoff after completing a significant task or before transferring unf
 - [WW-M10-01 Streamable HTTP and deployment](WW-M10-01.md)
 - [WW-M11-01 operational hardening and initial release scope](WW-M11-01.md)
 
+## Workstation design
+
+- [WW-UI-01 workstation redesign and private acceptance](WW-UI-01.md)
+
 ## Owner technical learning
 
 - [WT-01 frozen archive preservation and technical mastery preparation](WT-01.md)

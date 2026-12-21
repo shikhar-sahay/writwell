@@ -17,6 +17,7 @@
 | P1 | WW-M8-01 Trusted multi-server and policy management | WW-M7-01 | Engineering complete, cohort on hold | Preserve the [exact private candidates](docs/release/preview/ww-m8-01-verified.json) and the unchanged authorization gate. |
 | P1 | WW-M9-01 Multi-context authority | WW-M8-01 | Engineering complete, cohort on hold | Preserve the [verified private candidates](docs/release/preview/ww-m9-01-verified.json) and the owner HOLD. |
 | P1 | WW-M10-01 Streamable HTTP and single-owner deployment | WW-M9-01 | Engineering complete, cohort on hold | Deliver mixed-transport tests, private Windows and Ubuntu packages, and the accepted container. Keep the owner gate closed. |
+| P1 | WW-UI-01 Operator workstation redesign | WW-M11-01 | Owner review pending | Verify distinct private packages and hosted acceptance. Preserve the frozen artifacts and HOLD. [Handoff](docs/engineering/handoffs/WW-UI-01.md) |
 | P1 | WW-M11-01 Operational hardening | WW-M10-01 | Engineering accepted, feature scope frozen | Preserve the [reviewed M11 archives](docs/release/preview/ww-m11-01-verified.json). Record an owner decision before independent evaluation. |
 
 WW-PREVIEW-01 verification and owner-controlled follow-up are tracked in the [preview handoff](docs/engineering/handoffs/WW-PREVIEW-01.md).

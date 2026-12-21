@@ -28,6 +28,12 @@ Open the printed numeric loopback URL and enter the one-use code. If the code ex
 
 For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. Restart the HTTP process when its trusted asset snapshot changes.
 
+## Navigation and appearance
+
+Use the Operations, Authority and Investigation groups to move between workspaces. Press Ctrl+K on Windows or Linux, or Cmd+K on macOS, to open the command palette. Use the arrow keys and Enter to move to a visible workspace. Escape closes the palette. The sidebar can collapse on desktop. On a compact screen, open it with Toggle navigation.
+
+Settings provides Dark, Light and System appearance and a compact-sidebar preference. Dark is the default. These preferences are local to the browser. Approval, management and other protected actions stay in their review screens and require the existing confirmations. [Design system](design/design-system.md)
+
 ## Workflows
 
 | Page | Workflow |
@@ -44,7 +50,7 @@ For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. 
 
 ## Browser captures
 
-Captured from the actual isolated fixture. [Overview](images/workstation/overview.png) · [Bound approval confirmation](images/workstation/approval-confirmation.png) · [Modeled counterexample](images/workstation/counterexample.png) · [Mobile overview](images/workstation/mobile.png)
+Historical M11 browser captures from the isolated fixture. [Overview](images/workstation/overview.png) · [Bound approval confirmation](images/workstation/approval-confirmation.png) · [Modeled counterexample](images/workstation/counterexample.png) · [Mobile overview](images/workstation/mobile.png)
 
 ## Real browser demonstration
 
