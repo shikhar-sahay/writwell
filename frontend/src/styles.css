@@ -763,7 +763,7 @@ input::file-selector-button {
   padding: 10px var(--pad);
   color: var(--muted);
 }
-.raw[open] > summary {
+:where(.raw[open]) > summary {
   margin-block-end: 8px;
 }
 .approval-strip {
@@ -906,7 +906,7 @@ input::file-selector-button {
 .verification-workspace:not(:has(> .inspector)) > .analysis-input {
   grid-column: 1 / -1;
 }
-.analysis-input:only-child .form-stack {
+:where(.analysis-input:only-child) .form-stack {
   max-width: 100%;
 }
 .replay-workspace .analysis-input .columns {
@@ -933,20 +933,89 @@ input::file-selector-button {
   grid-column: 1;
   grid-row: 1;
 }
-.administration-workspace,
+.administration-workspace {
+  grid-template-columns: minmax(245px, 1fr) minmax(0, 1.9fr);
+}
 .authority-workspace {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.administration-workspace > *,
-.authority-workspace > * {
+.workflow-workspace {
+  grid-template-columns: minmax(270px, 1fr) minmax(0, 1.7fr);
+}
+.authority-summary,
+.registry-snapshots,
+.registry-result,
+.context-principals,
+.authority-workspace > .notice,
+.administration-workspace > .notice,
+.workflow-workspace > .notice {
   grid-column: 1 / -1;
 }
-.administration-workspace > .panel:first-of-type,
-.authority-workspace > .panel:first-of-type {
+.authority-summary {
   border-inline-start: 2px solid var(--accent);
 }
-.workflow-workspace > .panel:first-of-type {
-  border-inline-start: 2px solid var(--accent);
+.authority-summary .details {
+  columns: 2;
+  column-gap: var(--gap);
+}
+.authority-summary .details > div {
+  break-inside: avoid;
+}
+.registry-list {
+  background: var(--rail);
+}
+:where(
+    .registry-list,
+    .registry-editor,
+    .registry-snapshots,
+    .context-list,
+    .context-activity,
+    .context-principals
+  )
+  > details {
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--pad) 0 0;
+  margin-inline-start: var(--pad);
+}
+:where(
+    .registry-list,
+    .registry-editor,
+    .registry-snapshots,
+    .context-list,
+    .context-activity,
+    .context-principals
+  )
+  > details
+  > summary {
+  padding-block: 7px;
+  min-height: 32px;
+}
+:where(
+    .registry-list,
+    .registry-editor,
+    .registry-snapshots,
+    .context-list,
+    .context-activity,
+    .context-principals
+  )
+  > details[open] {
+  padding-block-end: 10px;
+}
+:where(.registry-editor, .registry-snapshots) > label {
+  margin: 8px var(--pad);
+}
+.registry-editor textarea {
+  min-height: 140px;
+}
+.registry-editor > .button {
+  margin: 3px var(--pad) 9px;
+}
+.context-list .form-stack,
+.context-principals .form-stack {
+  border-top: 1px solid var(--line);
+}
+:where(.context-list, .context-principals) .form-stack > button {
+  justify-self: start;
 }
 .preferences {
   background: var(--surface);
@@ -1180,6 +1249,9 @@ dialog form .actions {
   .workspace {
     grid-template-columns: 190px minmax(0, 1fr);
   }
+  .administration-workspace,
+  .authority-workspace,
+  .workflow-workspace,
   .record-workspace,
   .evidence-workspace,
   .receipt-workspace,
@@ -1283,6 +1355,9 @@ dialog form .actions {
   }
 }
 @media (max-width: 580px) {
+  .authority-summary .details {
+    columns: 1;
+  }
   .columns,
   .three-fields {
     grid-template-columns: minmax(0, 1fr);

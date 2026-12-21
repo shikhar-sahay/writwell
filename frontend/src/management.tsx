@@ -97,7 +97,10 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
             setPending({ title, phrase, change, revision: current });
           return (
             <>
-              <Panel title="Committed configuration">
+              <Panel
+                title="Committed configuration"
+                className="authority-summary"
+              >
                 <Details
                   items={[
                     ["Management revision", display(current)],
@@ -115,9 +118,11 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
                   Activation and rollback select a default for future contexts.
                   This workflow keeps its bound snapshot and accounting.
                 </p>
-                <Link href="/workflow">Inspect workflow</Link>
+                <div className="panel-actions">
+                  <Link href="/workflow">Inspect workflow</Link>
+                </div>
               </Panel>
-              <Panel title="Trusted servers">
+              <Panel title="Trusted servers" className="registry-list">
                 {servers.length === 0 && (
                   <Notice>
                     Admit a server revision from the trusted local operator CLI.
@@ -230,7 +235,7 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
                   );
                 })}
               </Panel>
-              <Panel title="Policy revisions">
+              <Panel title="Policy revisions" className="registry-editor">
                 <label>
                   Policy source
                   <textarea
@@ -365,7 +370,7 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
                   </button>
                 </div>
               </Panel>
-              <Panel title="Snapshot proposals">
+              <Panel title="Snapshot proposals" className="registry-snapshots">
                 <p>
                   Transport launch selection requires the offline owner
                   maintenance command and a gateway restart. The controls below
@@ -501,7 +506,7 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
               </Panel>
               {failure && <Notice kind="error">{failure}</Notice>}
               {result && (
-                <Panel title="Management result">
+                <Panel title="Management result" className="registry-result">
                   <JsonView value={result} />
                 </Panel>
               )}

@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { ResourceState, type WorkspaceProps } from "./operations";
 import {
+  Badge,
   Confirmation,
   Details,
   Digest,
@@ -91,11 +92,14 @@ export function Workflow({ epoch, session, changed }: WorkspaceProps) {
           const witness = text(data.first_confidential_reservation, "");
           return (
             <>
-              <Panel title="Committed workflow">
+              <Panel
+                title="Committed workflow"
+                className="inspector"
+                aside={<Badge value={status} />}
+              >
                 <Details
                   items={[
                     ["Workflow ID", workflowId],
-                    ["Lifecycle", human(status)],
                     ...(object(info.management).bound
                       ? ([
                           [
@@ -151,7 +155,7 @@ export function Workflow({ epoch, session, changed }: WorkspaceProps) {
                 />
                 {error && <Notice kind="error">{error}</Notice>}
                 {action && revision !== undefined && (
-                  <div className="actions">
+                  <div className="panel-actions">
                     <button
                       type="button"
                       className="button"
@@ -177,7 +181,10 @@ export function Workflow({ epoch, session, changed }: WorkspaceProps) {
                   </div>
                 )}
               </Panel>
-              <Panel title="Confidentiality and recent requests">
+              <Panel
+                title="Confidentiality and recent requests"
+                className="workflow-ledger"
+              >
                 {witness && (
                   <Notice>
                     Reservation{" "}

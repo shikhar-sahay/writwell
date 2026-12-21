@@ -185,7 +185,7 @@ export function Contexts({
       {state.error && <Notice kind="error">{state.error}</Notice>}
       {revision !== undefined && !state.error && (
         <>
-          <Panel title="Current authority">
+          <Panel title="Current authority" className="authority-summary">
             <Details
               items={[
                 [
@@ -216,7 +216,7 @@ export function Contexts({
               ]}
             />
           </Panel>
-          <Panel title="Sessions">
+          <Panel title="Sessions" className="context-list">
             {!sessions.length && <Notice>No sessions are visible.</Notice>}
             {sessions.map((row) => {
               const id = text(row.id);
@@ -245,7 +245,7 @@ export function Contexts({
               );
             })}
           </Panel>
-          <Panel title="Workflows">
+          <Panel title="Workflows" className="context-list">
             {!workflows.length && <Notice>No workflows are visible.</Notice>}
             {workflows.map((row) => {
               const id = text(row.id);
@@ -284,7 +284,7 @@ export function Contexts({
               );
             })}
             {sessions.some((item) => item.can_operate) && (
-              <form onSubmit={createWorkflow}>
+              <form className="form-stack" onSubmit={createWorkflow}>
                 <label>
                   Parent session
                   <select
@@ -327,7 +327,7 @@ export function Contexts({
               </form>
             )}
           </Panel>
-          <Panel title="Approvals and executions">
+          <Panel title="Approvals and executions" className="context-activity">
             {!requests.length && (
               <Notice>No approvals or executions are visible.</Notice>
             )}
@@ -400,7 +400,10 @@ export function Contexts({
               );
             })}
           </Panel>
-          <Panel title="Recent authorization decisions">
+          <Panel
+            title="Recent authorization decisions"
+            className="context-activity"
+          >
             <p>
               Recent signed decision metadata visible within your session scope.
             </p>
@@ -427,8 +430,8 @@ export function Contexts({
             ))}
           </Panel>
           {owner && (
-            <Panel title="Operator principals">
-              <form onSubmit={assignPrincipal}>
+            <Panel title="Operator principals" className="context-principals">
+              <form className="form-stack" onSubmit={assignPrincipal}>
                 <label>
                   Principal identity
                   <input

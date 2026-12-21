@@ -28,6 +28,30 @@ Open the printed numeric loopback URL and enter the one-use code. If the code ex
 
 For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. Restart the HTTP process when its trusted asset snapshot changes.
 
+## Private Windows redesign review
+
+Use Windows x86-64 with the Microsoft Visual C++ v14 x64 runtime and Universal CRT, Python 3.13 or later and a local browser. The local owner-review archive and the authenticated hosted artifacts have distinct identities. The command below targets the first verified owner-review build in the review directory beside the checkout.
+
+```powershell
+$archive = (Resolve-Path -LiteralPath '../writwell-ui-review/WW-UI-01/local-windows/writwell-0.1.0-dev.0-ca05b60a75eb-windows-x86_64.zip').Path
+$commit = 'ca05b60a75eb37eb899aa859278957f3305ae36f'
+$sha = 'adb7f7e84a4ec28f9f175f8aa05d92c1f91e0419d136bae078a60e669708148e'
+$review = Join-Path $env:TEMP ('writwell-ui-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $review -ErrorAction Stop | Out-Null
+$installed = python scripts/candidate.py verify $archive --commit $commit --sha256 $sha --extract $review
+if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
+$preview = Join-Path $installed 'examples/preview.py'
+python $preview doctor --synthetic --archive $archive --commit $commit --sha256 $sha
+if ($LASTEXITCODE -ne 0) { throw 'Preview doctor failed' }
+python $preview tour --synthetic --archive $archive --commit $commit --sha256 $sha --report-dir (Join-Path $review 'tour-report')
+```
+
+Run from the Writwell checkout. The tour launches the packaged gateway, synthetic MCP server and authenticated workstation together. Open the exact numeric loopback URL it prints, and enter the one-use **Workstation code** shown in the same terminal. Follow the prompts for the allowed and denied writes, explicit approval, restart and offline analysis. Later phases print fresh URLs and codes. Keep the terminal output local. [Guided tour steps](release/preview/evaluator-session.md#run-the-workstation-tour)
+
+Sign out, then press Enter at the last terminal prompt to stop the processes and remove the disposable runtime state. Ctrl+C can interrupt the tour. Check the generated report for the actual cleanup state. A run launched with `--keep` requires the guarded `python $preview cleanup <run-name>` command with the exact printed run name. The installation and redacted report remain in `$review`. [Retain, resume and cleanup](release/preview/toolkit.md#retain-resume-and-clean-up)
+
+For source development, run `pnpm.cmd --dir frontend exec vite build --watch` from the checkout and rebuild the CLI with `cargo build --locked -p writwell-cli`. With a configured synthetic gateway attached to its MCP client, run `target\debug\writwell.exe workstation serve --config <gateway.json> --assets frontend/dist --port 0`. Use its printed address and restart the HTTP process after changing the trusted asset snapshot.
+
 ## Navigation and appearance
 
 Use the Operations, Authority and Investigation groups to move between workspaces. Press Ctrl+K on Windows or Linux, or Cmd+K on macOS, to open the command palette. Use the arrow keys and Enter to move to a visible workspace. Escape closes the palette. The sidebar can collapse on desktop. On a compact screen, open it with Toggle navigation.
