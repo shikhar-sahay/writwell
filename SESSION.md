@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Task | WW-UI-01 operator workstation redesign |
-| Updated | 2026-12-20 IST |
+| Updated | 2026-12-22 IST |
 | Branch | main |
 
 ## WW-UI-01 operator workstation redesign
@@ -14,7 +14,8 @@ Entry was clean private main at `c8ab5f46f02fe1c2fff515832b34804e16e30bdd`. The 
 | --- | --- |
 | Source audit and baseline | Baseline six real Chromium scenarios passed. Local browser captures preserved separately. |
 | Workstation design and interaction | Implemented all authenticated routes and pairing, keyboard launcher, responsive panes, and three appearance choices. |
-| Local acceptance | Baseline and redesigned browser workflows reviewed. Final candidate and hosted status tracked below after package verification. |
+| Local acceptance | Seven source and seven extracted Windows Chromium scenarios and four smoke runs passed locally on `81fb732664e52e6f2280a02739a559f2a5c00644`. The guided tour passed with three upstream calls before and after offline analysis. |
+| Hosted stabilization | [Run 50875978978](https://github.com/shikhar-sahay/writwell/actions/runs/50875978978) exposed an example selection race and a crash fixture readiness timeout. Both paths have focused corrections. The replacement matrix and archive verification are pending. |
 | Distribution | Owner review only. Frozen M11 records and authorization HOLD remain unchanged. |
 
 ## WT-01 technical mastery

@@ -280,8 +280,21 @@ test("authenticated browser workflows use the real gateway and offline engines",
       await expect(page.getByText(/no counterexample within bounds|exhaustive for declared finite model/).first()).toBeVisible();
       const panel = page.locator("section.panel").filter({has:page.getByRole("heading",{name:"Verification result"})});
       console.log("Restrictive scenario: " + (await panel.locator("dl").innerText()).replaceAll("\n"," "));
-      await page.getByRole("button",{name:"Load insecure example"}).click();
-      await page.getByRole("button",{name:"Run bounded check"}).click();
+      let releaseExample;
+      const exampleReady = new Promise((resolve) => { releaseExample = resolve; });
+      await page.route("**/api/v1/verification/example", async (route) => {
+        await exampleReady;
+        await route.continue();
+      }, { times: 1 });
+      const run = page.getByRole("button",{name:"Run bounded check"});
+      try {
+        await page.getByRole("button",{name:"Load insecure example"}).click();
+        await expect(run).toBeDisabled();
+        await expect(page.getByText("Loading verification example…")).toBeVisible();
+      } finally {
+        releaseExample();
+      }
+      await run.click();
       await expect(page.getByRole("heading",{name:"Counterexample",exact:true})).toBeVisible();
       await expect(page.getByText("Violating state",{exact:true})).toBeVisible();
       await expect(page.locator(".counter-steps .violation").getByText("export.txt",{exact:true})).toBeVisible();

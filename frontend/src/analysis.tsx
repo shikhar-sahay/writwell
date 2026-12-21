@@ -321,6 +321,7 @@ function Verification({ session }: WorkspaceProps) {
   const [transitions, setTransitions] = useState("");
   const [error, setError] = useState("");
   const [scenarioInfo, setScenarioInfo] = useState("");
+  const [loadingExample, setLoadingExample] = useState(false);
   const [invariant, setInvariant] = useState("budget_safety");
   const [counterexample, setCounterexample] = useState("");
   const controller = useJob(session);
@@ -328,7 +329,14 @@ function Verification({ session }: WorkspaceProps) {
     controller.job?.status === "completed"
       ? object(controller.job.result)
       : undefined;
+  const canAnalyze =
+    !loadingExample &&
+    Boolean(scenario.trim()) &&
+    !controller.pending &&
+    !controller.submitting;
   async function load(safe: boolean) {
+    setLoadingExample(true);
+    setScenarioInfo("");
     setError("");
     try {
       const example = await api("/verification/example");
@@ -347,10 +355,13 @@ function Verification({ session }: WorkspaceProps) {
       setError(
         error instanceof Error ? error.message : "The example is unavailable.",
       );
+    } finally {
+      setLoadingExample(false);
     }
   }
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!canAnalyze) return;
     setError("");
     let bounds = null;
     if (depth || states || transitions) {
@@ -382,6 +393,7 @@ function Verification({ session }: WorkspaceProps) {
           <button
             className="button secondary"
             type="button"
+            disabled={loadingExample}
             onClick={() => load(false)}
           >
             Load insecure example
@@ -389,11 +401,13 @@ function Verification({ session }: WorkspaceProps) {
           <button
             className="button secondary"
             type="button"
+            disabled={loadingExample}
             onClick={() => load(true)}
           >
             Load restrictive example
           </button>
         </div>
+        {loadingExample && <Notice>Loading verification example…</Notice>}
         {scenarioInfo && <Notice>{scenarioInfo}</Notice>}
         <form className="form-stack" onSubmit={submit}>
           <Editor
@@ -497,21 +511,13 @@ function Verification({ session }: WorkspaceProps) {
             </label>
           </div>
           <div className="actions">
-            <button
-              className="button"
-              type="submit"
-              disabled={
-                !scenario.trim() || controller.pending || controller.submitting
-              }
-            >
+            <button className="button" type="submit" disabled={!canAnalyze}>
               Run bounded check
             </button>
             <button
               className="button secondary"
               type="button"
-              disabled={
-                !scenario.trim() || controller.pending || controller.submitting
-              }
+              disabled={!canAnalyze}
               onClick={() =>
                 controller.run({ kind: "validate_scenario", scenario })
               }
