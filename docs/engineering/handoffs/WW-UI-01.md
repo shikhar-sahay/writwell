@@ -50,7 +50,7 @@ The evidence explorer paged through 110 real receipts from 36 isolated tool invo
 | Initial JavaScript, gzip | 85.34 kB | 87.67 kB |
 | Initial CSS, gzip | 3.69 kB | 5.73 kB |
 | Lazy Evidence chunk, gzip | 3.42 kB | 3.53 kB |
-| Lazy analysis chunk, gzip | 3.88 kB | 4.02 kB |
+| Lazy analysis chunk, gzip | 3.88 kB | 4.10 kB |
 
 The added CSS covers the second appearance, responsive layout, reviewer controls and the launcher. Nine loopback reloads per build in Chromium 148 produced median live Overview availability of 72.2 ms before and 74.5 ms after, and median first contentful paint of 40 ms on both builds. This is a small local synthetic comparison. Early layout shift reached 0.0581 on some redesign loads as live content appeared, versus at most 0.00001 before. Raw samples are in the local `loopback-performance.json`.
 
@@ -88,3 +88,24 @@ For extracted Chromium the same browser command used `WRITWELL_BINARY` set to th
 [Run 50875978978](https://github.com/shikhar-sahay/writwell/actions/runs/50875978978) on `81fb732664e52e6f2280a02739a559f2a5c00644` passed ten jobs. The Windows MCP crash fixture timed out waiting for its checkpoint. The Windows package passed verification, four smoke runs and runtime integration before Chromium timed out looking for the insecure counterexample. Source and packaged Chromium and the crash fixture all passed locally on that revision.
 
 Verification had a race between replacing an example asynchronously and immediately submitting the previous scenario. The corrected frontend announces the load and gates both Run and Validate until the new example arrives. A browser regression holds the real example response, asserts that Run is disabled, then lets the response through and observes the expected real counterexample. The crash test now waits for the preceding gateway to exit and confirms the new gateway's non-dispatching discovery response before timing the same checkpoint. Its timeout, recovery expectations and independent effect assertions are preserved. Rust, MCP runtime behavior and API semantics are unchanged.
+
+The delayed-response regression failed against the extracted earlier Windows archive because Run was enabled while the scenario response was held. The fixed source passed all seven browser cases. On the corrected local Windows archive the doctor and interactive tour passed through browser approval, recovery, offline verification and workspace cleanup. The [replacement hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/50879890803) targets `5b5b078ca21b37a34090541318177f0de82cde85`.
+
+The corrected local Windows ZIP is `writwell-0.1.0-dev.0-5b5b078ca21b-windows-x86_64.zip`, 9,170,179 bytes, SHA-256 `e68d71b480c764fc692e18e31f8d717a10c3d4896b0a8eb95586709bfc574dea`. The manifest SHA-256 is `e8fdeb3e1697a277262e56b58f4c675adc336299cc6d0d98dfc8de680ef5dac3`. The archive and its independent verification record are in `owner-candidate-windows` under the local review directory.
+
+## Final hosted acceptance
+
+All 12 jobs in [run 50879890803](https://github.com/shikhar-sahay/writwell/actions/runs/50879890803) passed on `5b5b078ca21b37a34090541318177f0de82cde85`. This includes Rust, source and packaged Chromium, native packaging and MCP interoperability on Windows and Ubuntu, and the existing frontend, documentation, tooling and advisory jobs. Ubuntu performed private container acceptance on image `sha256:e227c6bdd6213c51bec51d5398bebf78104ac1b8296b0dd27cb8deee3ac31e2b`, running as UID/GID 65532. Both native package jobs ran clean extracted smoke, four repeated runs, seven Chromium scenarios and independent Python interoperability.
+
+The configured verifier rechecked the inner archive, embedded source, inventory, native architecture, notices and manifest. The outer GitHub wrapper digest was checked against authenticated metadata before inspecting its contents. The [WW-UI-01 registry](../../release/preview/ww-ui-01-verified.json) records the packages separately from frozen M11.
+
+| Platform | Artifact ID | Archive bytes | Archive SHA-256 | Manifest SHA-256 |
+| --- | ---: | ---: | --- | --- |
+| Windows x86-64 | 17473752559 | 9,167,602 | `e98fe419f7f3cd02ee0135ef32bd9426113179ea410c1aba76dcf0eca1c7a3b0` | `a88efd52a4f3d7296c117c18ef1c270886c0e0b90468fa9b00f03fcca947b960` |
+| Ubuntu 24.04 x86-64 | 17470814767 | 9,808,745 | `b2f69a11639b03df6bcf0f54d28ce97845e4ca5121433cf6f9dd921206c370f3` | `5382ea69ab3a9237c478293863e15aae6fde97bb7148ce6cbe25e14b334bfa88` |
+
+A fresh local extraction of the downloaded Windows archive passed doctor and the packaged smoke. Verified wrapper digests and expiry are recorded under `accepted-hosted` in the local review directory. CI provenance is recorded. Signed build attestations and independent native rebuild equivalence remain unestablished. The frozen M11 archived bytes were rehashed and matched the original Windows and Ubuntu digests.
+
+The implementation history is `a47f67f` for the redesigned shell and workspaces, `ca05b60` for private candidate identity and design documentation, `81fb732` for the populated administrative refinement, `e2ba1db` for the test readiness correction, and `5b5b078` for the verification example correction. The superseded first run was cancelled to release the CI concurrency slot. The second run’s two Windows failures are recorded above. The final documentation closeout uses the repository’s docs-only CI convention.
+
+The engineering candidates are private and ready for the owner’s visual and hands-on review. External evaluation and distribution remain on HOLD.

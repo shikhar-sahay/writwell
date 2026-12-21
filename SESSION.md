@@ -15,7 +15,8 @@ Entry was clean private main at `c8ab5f46f02fe1c2fff515832b34804e16e30bdd`. The 
 | Source audit and baseline | Baseline six real Chromium scenarios passed. Local browser captures preserved separately. |
 | Workstation design and interaction | Implemented all authenticated routes and pairing, keyboard launcher, responsive panes, and three appearance choices. |
 | Local acceptance | Seven source and seven extracted Windows Chromium scenarios and four smoke runs passed locally on `81fb732664e52e6f2280a02739a559f2a5c00644`. The guided tour passed with three upstream calls before and after offline analysis. |
-| Hosted stabilization | [Run 50875978978](https://github.com/shikhar-sahay/writwell/actions/runs/50875978978) exposed an example selection race and a crash fixture readiness timeout. Both paths have focused corrections. The replacement matrix and archive verification are pending. |
+| Hosted stabilization | [Run 50875978978](https://github.com/shikhar-sahay/writwell/actions/runs/50875978978) exposed an example selection race and a crash fixture readiness timeout. Both paths have focused corrections. The delayed-response test reproduced the old browser race and passed after correction. The corrected commit `5b5b078ca21b37a34090541318177f0de82cde85` passed the local guided tour. [Replacement hosted matrix](https://github.com/shikhar-sahay/writwell/actions/runs/50879890803) |
+| Hosted acceptance | All 12 jobs passed on `5b5b078ca21b37a34090541318177f0de82cde85`. Independently verified Windows and Ubuntu engineering archives are recorded in the [WW-UI-01 candidate registry](docs/release/preview/ww-ui-01-verified.json). |
 | Distribution | Owner review only. Frozen M11 records and authorization HOLD remain unchanged. |
 
 ## WT-01 technical mastery

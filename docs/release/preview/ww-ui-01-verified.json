@@ -1,0 +1,55 @@
+{
+  "candidates": [
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-5b5b078ca21b-windows-x86_64.zip",
+      "archive_sha256": "e98fe419f7f3cd02ee0135ef32bd9426113179ea410c1aba76dcf0eca1c7a3b0",
+      "build_identity": "writwell-0.1.0-dev.0-5b5b078ca21b-windows-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 50879890803,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "ui01-windows-5b5b078ca21b",
+      "manifest_sha256": "a88efd52a4f3d7296c117c18ef1c270886c0e0b90468fa9b00f03fcca947b960",
+      "native_prerequisite": "msvc-v14-x64",
+      "platform": "windows",
+      "protocol": "2026-07-28",
+      "source_commit": "5b5b078ca21b37a34090541318177f0de82cde85",
+      "supersedes": null,
+      "verification": {
+        "checked_at": "2026-12-21T19:40:47Z",
+        "status": "archive-verified"
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "archive": "writwell-0.1.0-dev.0-5b5b078ca21b-linux-x86_64.tar.gz",
+      "archive_sha256": "b2f69a11639b03df6bcf0f54d28ce97845e4ca5121433cf6f9dd921206c370f3",
+      "build_identity": "writwell-0.1.0-dev.0-5b5b078ca21b-linux-x86_64",
+      "ci": {
+        "attempt": 1,
+        "repository": "shikhar-sahay/writwell",
+        "run_id": 50879890803,
+        "workflow": ".github/workflows/ci.yml"
+      },
+      "contents_version": "writwell.candidate/v1",
+      "engineering_status": "engineering-only",
+      "id": "ui01-ubuntu-5b5b078ca21b",
+      "manifest_sha256": "5382ea69ab3a9237c478293863e15aae6fde97bb7148ce6cbe25e14b334bfa88",
+      "native_prerequisite": "glibc-2.39",
+      "platform": "ubuntu-24.04",
+      "protocol": "2026-07-28",
+      "source_commit": "5b5b078ca21b37a34090541318177f0de82cde85",
+      "supersedes": null,
+      "verification": {
+        "checked_at": "2026-12-21T19:30:21Z",
+        "status": "archive-verified"
+      }
+    }
+  ],
+  "format": "writwell.candidate-registry/v1"
+}

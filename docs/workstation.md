@@ -30,12 +30,12 @@ For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. 
 
 ## Private Windows redesign review
 
-Use Windows x86-64 with the Microsoft Visual C++ v14 x64 runtime and Universal CRT, Python 3.13 or later and a local browser. The local owner-review archive and the authenticated hosted artifacts have distinct identities. The command below targets the second verified owner-review build in the review directory beside the checkout.
+Use Windows x86-64 with the Microsoft Visual C++ v14 x64 runtime and Universal CRT, Python 3.13 or later and a local browser. The local owner-review archive and the authenticated hosted artifacts have distinct identities. The command below targets the verified hosted Windows archive preserved in the review directory beside the checkout. The [candidate registry](release/preview/ww-ui-01-verified.json) records its identity.
 
 ```powershell
-$archive = (Resolve-Path -LiteralPath '../writwell-ui-review/WW-UI-01/local-windows-final/writwell-0.1.0-dev.0-81fb732664e5-windows-x86_64.zip').Path
-$commit = '81fb732664e52e6f2280a02739a559f2a5c00644'
-$sha = '55f4e8cd439eac710dbd19fd79551465ac9f4cb99ec56ebb8abcf4139cb823c3'
+$archive = (Resolve-Path -LiteralPath '../writwell-ui-review/WW-UI-01/accepted-hosted/windows/writwell-0.1.0-dev.0-5b5b078ca21b-windows-x86_64.zip').Path
+$commit = '5b5b078ca21b37a34090541318177f0de82cde85'
+$sha = 'e98fe419f7f3cd02ee0135ef32bd9426113179ea410c1aba76dcf0eca1c7a3b0'
 $review = Join-Path $env:TEMP ('writwell-ui-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $review -ErrorAction Stop | Out-Null
 $installed = python scripts/candidate.py verify $archive --commit $commit --sha256 $sha --extract $review
