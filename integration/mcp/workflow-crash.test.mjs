@@ -27,14 +27,19 @@ test("workflow crash boundaries preserve conservative accounting and observed ou
         });
       assert.equal(operator(fixture, ["approvals", "approve", id], { input: `APPROVE ${id}\n` }).status, 0);
     }
-    await connected.client.close();
+    await connected.close();
 
     const peer = raw(t, fixture, window);
+    peer.send(request("checkpoint-gateway-ready", "tools/list"));
+    const ready = await peer.next();
+    assert.equal(ready.id, "checkpoint-gateway-ready");
+    assert.ok(ready.result, `Gateway unavailable at ${window}: ${JSON.stringify(ready.error)}`);
+    assert.deepEqual(counts(), [0, 0]);
     const submission = (id) => request(id, "tools/call", {
       name: "write_note", arguments: { path: resource, value: payload },
     });
     peer.send(submission("before-kill"));
-    await waitFor(() => fixture.exists("checkpoint"));
+    await waitFor(() => fixture.exists("checkpoint"), undefined, `Gateway did not reach the ${window} checkpoint`);
     assert.deepEqual(counts(), [0, invoked]);
     assert.equal(fixture.exists(resource), invoked === 1);
     assert.equal(peer.child.kill("SIGKILL"), true);
