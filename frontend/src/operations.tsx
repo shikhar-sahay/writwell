@@ -1,3 +1,4 @@
+import type { AppearancePreferences } from "./appearance";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import {
   api,
@@ -164,7 +165,8 @@ export function Overview({
     <Page
       eyebrow="Runtime operations"
       title="Overview"
-      description="Monitor the gateway, current authorization session, and committed security activity."
+      description="Gateway status, pending authority reviews and recent committed activity."
+      layout="overview-workspace"
       actions={
         <button type="button" className="button secondary" onClick={refresh}>
           Refresh
@@ -180,36 +182,49 @@ export function Overview({
         </Notice>
       ) : (
         <>
-          <div className="signal-grid">
-            <Metric
-              label="Session"
-              value={<Badge value={session.status} />}
-              detail={
-                <Link href={`/sessions/${text(session.session, "")}`}>
-                  {text(session.session)}
-                </Link>
-              }
-            />
-            <Metric
-              label="Budget used"
-              value={
-                used !== undefined && budget !== undefined
-                  ? `${used} / ${budget}`
-                  : "Unavailable"
-              }
-              detail="Durable reservations"
-            />
-            <Metric
-              label="Pending approvals"
-              value={display(session.pending)}
-              detail={<Link href="/approvals">Review approvals</Link>}
-            />
-            <Metric
-              label="Evidence sequence"
-              value={display(head)}
-              detail={<Link href="/evidence">Inspect chain</Link>}
+          <div className="runtime-brief">
+            <div className="runtime-current">
+              <span className="muted">Gateway</span>
+              <Badge value={runtime.connection} />
+              <Link
+                href={`/sessions/${text(session.session, "")}`}
+                className="mono"
+              >
+                {text(session.session)}
+              </Link>
+            </div>
+            <Details
+              items={[
+                [
+                  "Reservations",
+                  used !== undefined && budget !== undefined
+                    ? `${used} / ${budget}`
+                    : "Unavailable",
+                ],
+                [
+                  "Pending approvals",
+                  <Link key="approval" href="/approvals">
+                    {display(session.pending)} pending
+                  </Link>,
+                ],
+                [
+                  "Evidence head",
+                  <Link key="head" href="/evidence" className="mono">
+                    {head === undefined ? "Unavailable" : `#${head}`}
+                  </Link>,
+                ],
+              ]}
             />
           </div>
+          <Panel
+            title="Recent committed activity"
+            className="overview-activity"
+            aside={<Link href="/evidence">All receipts</Link>}
+          >
+            <ResourceState state={activity}>
+              {(data) => <Activity rows={records(data.receipts).reverse()} />}
+            </ResourceState>
+          </Panel>
           <div className="columns">
             <Panel
               title="Runtime health"
@@ -386,35 +401,9 @@ export function Overview({
               />
             </Panel>
           )}
-          <Panel
-            title="Recent committed activity"
-            aside={<Link href="/evidence">All receipts</Link>}
-          >
-            <ResourceState state={activity}>
-              {(data) => <Activity rows={records(data.receipts).reverse()} />}
-            </ResourceState>
-          </Panel>
         </>
       )}
     </Page>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  detail,
-}: {
-  label: string;
-  value: ReactNode;
-  detail: ReactNode;
-}) {
-  return (
-    <section className="metric">
-      <p>{label}</p>
-      <div className="metric-value">{value}</div>
-      <div className="metric-detail">{detail}</div>
-    </section>
   );
 }
 
@@ -457,7 +446,7 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
         title="Live Sessions"
         description="Inspect the authorization session owned by the configured gateway, including its terminal history."
       >
-        <Panel title="Authorization sessions">
+        <Panel title="Authorization sessions" className="indexed-list">
           <div className="filters">
             <label>
               Search sessions
@@ -532,8 +521,61 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
     <Page
       eyebrow="Live sessions / Detail"
       title={id}
+      layout="record-workspace"
       actions={<Link href="/sessions">All sessions</Link>}
     >
+      <div className="session-rails">
+        <Panel
+          title="Signed timeline"
+          aside={<Link href="/evidence">Open evidence</Link>}
+        >
+          <ResourceState state={events}>
+            {(data) => (
+              <>
+                <Activity rows={records(data.receipts)} />
+                <Pager
+                  first={() => setAfter(0)}
+                  next={numeric(data.next)}
+                  advance={setAfter}
+                />
+              </>
+            )}
+          </ResourceState>
+        </Panel>
+        <Panel title="Persistent request ledger">
+          <ResourceState state={requests}>
+            {(data) => (
+              <Table
+                name="Persistent request ledger"
+                rows={records(data.entries)}
+                identity={ident}
+                columns={[
+                  {
+                    heading: "Request",
+                    render: (row) => (
+                      <Link
+                        className="mono"
+                        href={`/sessions/${id}/requests/${ident(row)}`}
+                      >
+                        {ident(row)}
+                      </Link>
+                    ),
+                  },
+                  {
+                    heading: "State",
+                    render: (row) => <Badge value={row.phase} />,
+                  },
+                  { heading: "Reason", render: (row) => human(row.reason) },
+                  {
+                    heading: "Updated",
+                    render: (row) => <RecordTime row={row} />,
+                  },
+                ]}
+              />
+            )}
+          </ResourceState>
+        </Panel>
+      </div>
       <ResourceState state={state}>
         {(data) => {
           const info = object(data.session);
@@ -541,6 +583,7 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
             <>
               <Panel
                 title="Security context"
+                className="inspector"
                 aside={<Badge value={info.status} />}
               >
                 <Details
@@ -610,56 +653,6 @@ export function Sessions({ path, epoch, session, changed }: WorkspaceProps) {
           );
         }}
       </ResourceState>
-      <Panel
-        title="Signed timeline"
-        aside={<Link href="/evidence">Open evidence</Link>}
-      >
-        <ResourceState state={events}>
-          {(data) => (
-            <>
-              <Activity rows={records(data.receipts)} />
-              <Pager
-                first={() => setAfter(0)}
-                next={numeric(data.next)}
-                advance={setAfter}
-              />
-            </>
-          )}
-        </ResourceState>
-      </Panel>
-      <Panel title="Persistent request ledger">
-        <ResourceState state={requests}>
-          {(data) => (
-            <Table
-              name="Persistent request ledger"
-              rows={records(data.entries)}
-              identity={ident}
-              columns={[
-                {
-                  heading: "Request",
-                  render: (row) => (
-                    <Link
-                      className="mono"
-                      href={`/sessions/${id}/requests/${ident(row)}`}
-                    >
-                      {ident(row)}
-                    </Link>
-                  ),
-                },
-                {
-                  heading: "State",
-                  render: (row) => <Badge value={row.phase} />,
-                },
-                { heading: "Reason", render: (row) => human(row.reason) },
-                {
-                  heading: "Updated",
-                  render: (row) => <RecordTime row={row} />,
-                },
-              ]}
-            />
-          )}
-        </ResourceState>
-      </Panel>
     </Page>
   );
 }
@@ -773,7 +766,7 @@ export function Approvals({ path, epoch, session, changed }: WorkspaceProps) {
         title="Approvals"
         description="Review exact, time-bound operations before granting one use of authority."
       >
-        <Panel title="Approval inbox">
+        <Panel title="Approval inbox" className="inbox-panel">
           <div className="filters">
             <label>
               Approval state
@@ -854,6 +847,7 @@ export function Approvals({ path, epoch, session, changed }: WorkspaceProps) {
   return (
     <Page
       eyebrow="Approvals / Review"
+      layout="approval-workspace"
       title="Review approval"
       description="Inspect the exact request binding and its current eligibility."
       actions={<Link href="/approvals">Back to approvals</Link>}
@@ -869,70 +863,74 @@ export function Approvals({ path, epoch, session, changed }: WorkspaceProps) {
               <Badge value={data.approval} />
             </div>
             <RequestView data={data} />
-            <Panel title="Operator decision">
-              <Details
-                items={[
-                  ["Applicable rule", human(data.approval_rule)],
-                  ["Expires", time(data.approval_expires)],
-                  [
-                    "Argument names",
-                    Array.isArray(data.argument_names)
-                      ? data.argument_names.map((name) => text(name)).join(", ")
-                      : "Unavailable",
-                  ],
-                ]}
-              />
-              <Notice>
-                Raw argument values are omitted. Approval authorizes one exact
-                resubmission. It does not send a request upstream.
-              </Notice>
-              {!state.error && (
-                <div className="panel-actions">
-                  {data.approval === "pending" && (
-                    <>
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={() => setReview({ action: "approve", data })}
-                      >
-                        Approve request
-                      </button>
+            <div className="approval-inspector">
+              <Panel title="Operator decision" className="inspector">
+                <Details
+                  items={[
+                    ["Applicable rule", human(data.approval_rule)],
+                    ["Expires", time(data.approval_expires)],
+                    [
+                      "Argument names",
+                      Array.isArray(data.argument_names)
+                        ? data.argument_names
+                            .map((name) => text(name))
+                            .join(", ")
+                        : "Unavailable",
+                    ],
+                  ]}
+                />
+                <Notice>
+                  Raw argument values are omitted. Approval authorizes one exact
+                  resubmission. It does not send a request upstream.
+                </Notice>
+                {!state.error && (
+                  <div className="panel-actions">
+                    {data.approval === "pending" && (
+                      <>
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() => setReview({ action: "approve", data })}
+                        >
+                          Approve request
+                        </button>
+                        <button
+                          type="button"
+                          className="button danger"
+                          onClick={() => setReview({ action: "deny", data })}
+                        >
+                          Deny request
+                        </button>
+                      </>
+                    )}
+                    {data.approval === "approved" && (
                       <button
                         type="button"
                         className="button danger"
-                        onClick={() => setReview({ action: "deny", data })}
+                        onClick={() => setReview({ action: "revoke", data })}
                       >
-                        Deny request
+                        Revoke approval
                       </button>
-                    </>
-                  )}
-                  {data.approval === "approved" && (
-                    <button
-                      type="button"
-                      className="button danger"
-                      onClick={() => setReview({ action: "revoke", data })}
-                    >
-                      Revoke approval
-                    </button>
-                  )}
-                </div>
-              )}
-            </Panel>
-            <Panel title="Approval history">
-              <Table
-                name="Approval history"
-                rows={records(data.events)}
-                identity={(row) => text(row.state)}
-                columns={[
-                  {
-                    heading: "Transition",
-                    render: (row) => <Badge value={row.state} />,
-                  },
-                  { heading: "Actor", render: (row) => text(row.actor) },
-                  { heading: "At", render: (row) => time(row.at) },
-                ]}
-              />
-            </Panel>
+                    )}
+                  </div>
+                )}
+              </Panel>
+              <Panel title="Approval history" className="inspector">
+                <Table
+                  name="Approval history"
+                  rows={records(data.events)}
+                  identity={(row) => text(row.state)}
+                  columns={[
+                    {
+                      heading: "Transition",
+                      render: (row) => <Badge value={row.state} />,
+                    },
+                    { heading: "Actor", render: (row) => text(row.actor) },
+                    { heading: "At", render: (row) => time(row.at) },
+                  ]}
+                />
+              </Panel>
+            </div>
             {review && action && (
               <Confirmation
                 title={`${action.slice(0, 1).toUpperCase()}${action.slice(1)} request`}
@@ -1061,7 +1059,8 @@ export function Contracts({ path, epoch, session }: WorkspaceProps) {
     <Page
       eyebrow="Policy"
       title={validate ? "Validate contract" : "Contracts"}
-      description="Inspect the session’s compiled execution contract and validate proposed changes as drafts."
+      description="Read the policy bound to the session or validate a proposed YAML draft."
+      layout={validate ? "policy-draft" : "policy-workspace"}
       actions={
         <>
           <Link href="/contracts/inspect">Active contract</Link>
@@ -1073,7 +1072,7 @@ export function Contracts({ path, epoch, session }: WorkspaceProps) {
     >
       {validate ? (
         <>
-          <Panel title="Proposed YAML">
+          <Panel title="Proposed YAML" className="editor-pane">
             <form className="form-stack" onSubmit={submit}>
               <Editor
                 label="Contract source"
@@ -1169,6 +1168,7 @@ export function Contracts({ path, epoch, session }: WorkspaceProps) {
               </Panel>
               <Panel
                 title="Original YAML source"
+                className="editor-pane"
                 aside={<Digest value={data.digest} />}
               >
                 <JsonSource source={text(data.source)} />
@@ -1309,11 +1309,14 @@ export function Settings({
   expires,
   compact,
   changeSidebar,
-}: WorkspaceProps & {
-  expires: string;
-  compact: boolean;
-  changeSidebar: (value: boolean) => void;
-}) {
+  appearance,
+  setAppearance,
+}: WorkspaceProps &
+  AppearancePreferences & {
+    expires: string;
+    compact: boolean;
+    changeSidebar: (value: boolean) => void;
+  }) {
   const state = useResource("/settings", epoch);
   const [copyStatus, setCopyStatus] = useState("");
   return (
@@ -1322,6 +1325,36 @@ export function Settings({
       title="Settings"
       description="Inspect your operator session, evidence trust, and supported runtime capabilities."
     >
+      <Panel title="Appearance" className="preferences">
+        <fieldset className="appearance-options">
+          <legend>Color appearance</legend>
+          {(["dark", "light", "system"] as const).map((choice) => (
+            <label key={choice} className={`appearance-choice ${choice}`}>
+              <input
+                type="radio"
+                name="appearance"
+                value={choice}
+                checked={appearance === choice}
+                onChange={() => setAppearance(choice)}
+              />
+              <span className="appearance-swatch" aria-hidden="true">
+                <span />
+              </span>
+              <span className="sentence">{choice}</span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="panel-actions">
+          <label className="inline-control">
+            <input
+              type="checkbox"
+              checked={compact}
+              onChange={(event) => changeSidebar(event.target.checked)}
+            />
+            Use compact sidebar
+          </label>
+        </div>
+      </Panel>
       <ResourceState state={state}>
         {(data) => {
           const runtime = object(data.runtime);
@@ -1377,22 +1410,7 @@ export function Settings({
                   </div>
                 )}
               </Panel>
-              <Panel title="Appearance">
-                <div className="panel-actions">
-                  <label className="inline-control">
-                    <input
-                      type="checkbox"
-                      checked={compact}
-                      onChange={(event) => changeSidebar(event.target.checked)}
-                    />
-                    Use compact sidebar
-                  </label>
-                </div>
-                <Notice>
-                  Dark theme. Motion follows your system preference.
-                </Notice>
-              </Panel>
-              <Panel title="Diagnostics">
+              <Panel title="Diagnostics" className="diagnostics-panel">
                 <button
                   className="button secondary"
                   type="button"

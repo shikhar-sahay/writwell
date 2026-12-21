@@ -96,7 +96,7 @@ export function Contexts({
     ).length;
     const target =
       kind === "session" && children.length
-        ? "Affected workflows " + children.join(", ") + ". "
+        ? `Affected workflows ${children.join(", ")}. `
         : "";
     return (
       target +
@@ -174,7 +174,11 @@ export function Contexts({
   }
 
   return (
-    <Page eyebrow="Gateway authority" title="Authorization contexts">
+    <Page
+      eyebrow="Gateway authority"
+      title="Authorization contexts"
+      layout="authority-workspace"
+    >
       {state.loading && !state.data && (
         <Notice>Loading committed context state…</Notice>
       )}

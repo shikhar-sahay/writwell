@@ -1,4 +1,11 @@
-import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import monogram from "../../assets/brand/monogram-dark.svg";
 import {
   api,
@@ -21,23 +28,11 @@ import { Badge, Link, Notice } from "./ui";
 import { Workflow } from "./workflow";
 import { Management } from "./management";
 import { Contexts } from "./contexts";
+import { type AppearancePreferences, useAppearance } from "./appearance";
+import { CommandPalette, Icon, navigation, shortcut } from "./navigation";
 
 const Analysis = lazy(() => import("./analysis"));
 const Evidence = lazy(() => import("./evidence"));
-const navigation = [
-  ["/overview", "Overview", "◫"],
-  ["/contexts", "Authorization contexts", "▦"],
-  ["/sessions", "Live Sessions", "▤"],
-  ["/workflow", "Workflow", "↳"],
-  ["/management", "Management", "≋"],
-  ["/contracts", "Contracts", "◇"],
-  ["/approvals", "Approvals", "✓"],
-  ["/replay", "Replay Lab", "⇆"],
-  ["/verification", "Verification", "⊙"],
-  ["/evidence", "Evidence", "≡"],
-  ["/settings", "Settings", "⚙"],
-] as const;
-
 export function SignIn({
   connect,
 }: {
@@ -67,7 +62,7 @@ export function SignIn({
           <img src={monogram} width="38" height="38" alt="" />
           <span>writwell.</span>
         </div>
-        <div>
+        <div className="sign-intro">
           <p className="kicker">Operator workstation</p>
           <h1>
             Autonomy,
@@ -80,10 +75,13 @@ export function SignIn({
         </div>
         <div className="sign-footer">Define. Enforce. Verify.</div>
       </section>
-      <section className="sign-form">
+      <section className="sign-form" aria-label="Local pairing">
         <p className="kicker">Local access</p>
         <h2>Connect as operator</h2>
-        <p>Enter the one-use code shown in the workstation terminal.</p>
+        <p>
+          Get the one-use code from the terminal that started this workstation.
+          If it has expired, restart the workstation for a new code.
+        </p>
         <form onSubmit={submit}>
           <label>
             Workstation code
@@ -112,6 +110,7 @@ export function SignIn({
 }
 
 export function App() {
+  const preferences = useAppearance();
   const [session, setSession] = useState<Operator | null>(null);
   const [initial, setInitial] = useState(true);
   const [initialError, setInitialError] = useState("");
@@ -146,7 +145,11 @@ export function App() {
         Skip to main content
       </a>
       {session ? (
-        <Workspace session={session} signedOut={() => setSession(null)} />
+        <Workspace
+          session={session}
+          preferences={preferences}
+          signedOut={() => setSession(null)}
+        />
       ) : (
         <>
           {initialError && (
@@ -180,8 +183,10 @@ export function App() {
 function Workspace({
   session,
   signedOut,
+  preferences,
 }: {
   session: Operator;
+  preferences: AppearancePreferences;
   signedOut: () => void;
 }) {
   const [path, setPath] = useState(
@@ -206,6 +211,53 @@ function Workspace({
     }
   }
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (mobileOpen)
+      sidebar.current?.querySelector<HTMLAnchorElement>("nav a")?.focus();
+    function keyboard(event: KeyboardEvent) {
+      if (
+        event.key === "Tab" &&
+        mobileOpen &&
+        !document.querySelector("dialog[open]")
+      ) {
+        const links = sidebar.current?.querySelectorAll<HTMLAnchorElement>("a");
+        if (links?.length) {
+          const first = links[0];
+          const last = links[links.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        event.preventDefault();
+        setPalette(true);
+      }
+      if (
+        event.key === "Escape" &&
+        mobileOpen &&
+        !document.querySelector("dialog[open]")
+      ) {
+        setMobileOpen(false);
+        menu.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  }, [mobileOpen]);
   const [epoch, setEpoch] = useState(0);
   const [stale, setStale] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -217,6 +269,9 @@ function Workspace({
           ? "/overview"
           : window.location.pathname,
       );
+      if (sidebar.current?.classList.contains("mobile-open")) {
+        requestAnimationFrame(() => document.getElementById("main")?.focus());
+      }
       setMobileOpen(false);
       window.scrollTo(0, 0);
     }
@@ -252,83 +307,127 @@ function Workspace({
     );
     return () => window.clearTimeout(expiry);
   }, [session.expires_at, signedOut]);
-  const routes = session.scoped
-    ? navigation.filter(([href]) => href === "/contexts")
+  const groups = session.scoped
+    ? navigation
+        .map((group) => ({
+          ...group,
+          routes: group.routes.filter(({ href }) => href === "/contexts"),
+        }))
+        .filter(({ routes }) => routes.length)
     : navigation;
+  const routes = groups.flatMap((group) => group.routes);
   const visible = session.scoped
     ? routes[0]
-    : routes.find(([href]) => path === href || path.startsWith(`${href}/`));
+    : routes.find(({ href }) => path === href || path.startsWith(`${href}/`));
   const live = object(runtime.data?.latest);
   const pending = numeric(object(live.session).pending);
   const changed = () => setEpoch((value) => value + 1);
   const props = { path, epoch, session, changed };
   return (
     <div className={`workspace ${compact ? "compact-nav" : ""}`}>
-      <aside className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
-        <Link href="/overview" className="brand">
-          <img src={monogram} width="31" height="31" alt="" />
+      <aside
+        id="workstation-sidebar"
+        ref={sidebar}
+        className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}
+      >
+        <Link
+          href={session.scoped ? "/contexts" : "/overview"}
+          className="brand"
+        >
+          <img src={monogram} width="30" height="30" alt="" />
           <span>writwell.</span>
         </Link>
-        <div className="nav-rule" />
         <nav aria-label="Workstation navigation">
-          {routes.map(([href, label, glyph]) => (
-            <Link
-              key={href}
-              href={href}
-              className="nav-item"
-              current={visible?.[0] === href}
-            >
-              <span className="nav-symbol" aria-hidden="true">
-                {glyph}
-              </span>
-              <span className="nav-label">{label}</span>
-              {href === "/approvals" &&
-                pending !== undefined &&
-                pending > 0 && (
-                  <span className="pending-count">
-                    {pending}
-                    <span className="sr-only"> pending approvals</span>
-                  </span>
-                )}
-            </Link>
+          {groups.map((group) => (
+            <div className="nav-group" key={group.label}>
+              <h2>{group.label}</h2>
+              {group.routes.map(({ href, label, icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="nav-item"
+                  current={visible?.href === href}
+                  label={label}
+                >
+                  <Icon name={icon} />
+                  <span className="nav-label">{label}</span>
+                  {href === "/approvals" &&
+                    pending !== undefined &&
+                    pending > 0 && (
+                      <span className="pending-count" aria-hidden="true">
+                        {pending}
+                      </span>
+                    )}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="sidebar-footer">
-          <p>Define. Enforce. Verify.</p>
+          <span className="operator-label">
+            {session.scoped ? "Scoped operator" : "Local operator"}
+          </span>
           <button
-            className="text-button"
+            className="icon-button"
             type="button"
+            aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+            title={compact ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => changeSidebar(!compact)}
           >
-            {compact ? "Expand sidebar" : "Collapse sidebar"}
+            <Icon name="sidebar" />
           </button>
         </div>
       </aside>
+      {mobileOpen && (
+        <button
+          className="nav-scrim"
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => {
+            setMobileOpen(false);
+            menu.current?.focus();
+          }}
+        />
+      )}
       <div className="desktop">
         <header className="topbar">
           <button
-            className="button secondary mobile-toggle"
+            ref={menu}
+            className="icon-button mobile-toggle"
             type="button"
             aria-expanded={mobileOpen}
+            aria-controls="workstation-sidebar"
             aria-label="Toggle navigation"
             onClick={() => setMobileOpen(!mobileOpen)}
           >
-            Menu
+            <Icon name="menu" />
           </button>
           <div className="breadcrumb">
             <span>Workstation</span>
             <span aria-hidden="true">/</span>
-            <strong>{visible?.[1] ?? "Unknown route"}</strong>
+            <strong>{visible?.label ?? "Unknown route"}</strong>
           </div>
+          <button
+            className="command-trigger"
+            type="button"
+            aria-label="Open command palette"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => setPalette(true)}
+          >
+            <Icon name="search" />
+            <span>Go to…</span>
+            <kbd>{shortcut}</kbd>
+          </button>
           <div className="account">
             <Badge
               value={
-                runtime.error || stale
-                  ? "stale"
-                  : (runtime.data?.connection ?? "connecting")
+                session.scoped
+                  ? "scoped session"
+                  : runtime.error || stale
+                    ? "stale"
+                    : (runtime.data?.connection ?? "connecting")
               }
             />
-            <span className="operator-label">Local operator</span>
             <button
               className="text-button"
               type="button"
@@ -360,30 +459,31 @@ function Workspace({
             </Notice>
           )}
           <Suspense fallback={<Notice>Loading workspace…</Notice>}>
-            {visible?.[0] === "/overview" && (
+            {visible?.href === "/overview" && (
               <Overview
                 runtime={runtime.data}
                 epoch={epoch}
                 refresh={changed}
               />
             )}
-            {visible?.[0] === "/sessions" && <Sessions {...props} />}
-            {visible?.[0] === "/workflow" && <Workflow {...props} />}
-            {visible?.[0] === "/contexts" && (
+            {visible?.href === "/sessions" && <Sessions {...props} />}
+            {visible?.href === "/workflow" && <Workflow {...props} />}
+            {visible?.href === "/contexts" && (
               <Contexts {...props} signedOut={signedOut} />
             )}
-            {visible?.[0] === "/management" && <Management {...props} />}
-            {visible?.[0] === "/contracts" && <Contracts {...props} />}
-            {visible?.[0] === "/approvals" && <Approvals {...props} />}
-            {visible?.[0] === "/evidence" && <Evidence {...props} />}
-            {(visible?.[0] === "/replay" ||
-              visible?.[0] === "/verification") && <Analysis {...props} />}
-            {visible?.[0] === "/settings" && (
+            {visible?.href === "/management" && <Management {...props} />}
+            {visible?.href === "/contracts" && <Contracts {...props} />}
+            {visible?.href === "/approvals" && <Approvals {...props} />}
+            {visible?.href === "/evidence" && <Evidence {...props} />}
+            {(visible?.href === "/replay" ||
+              visible?.href === "/verification") && <Analysis {...props} />}
+            {visible?.href === "/settings" && (
               <Settings
                 {...props}
                 expires={time(session.expires_at)}
                 compact={compact}
                 changeSidebar={changeSidebar}
+                {...preferences}
               />
             )}
             {!visible && (
@@ -395,6 +495,9 @@ function Workspace({
           </Suspense>
         </main>
       </div>
+      {palette && (
+        <CommandPalette groups={groups} close={() => setPalette(false)} />
+      )}
     </div>
   );
 }

@@ -64,7 +64,11 @@ export function Workflow({ epoch, session, changed }: WorkspaceProps) {
     }
   }
   return (
-    <Page eyebrow="Runtime operations" title="Workflow">
+    <Page
+      eyebrow="Runtime operations"
+      title="Workflow"
+      layout="workflow-workspace"
+    >
       <ResourceState state={resource}>
         {(data) => {
           if (!workflowId)

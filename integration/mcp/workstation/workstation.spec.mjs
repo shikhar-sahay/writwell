@@ -744,3 +744,94 @@ test("workstation presents an admitted HTTP route and its real lifecycle", async
     for (const close of cleanup.reverse()) await close();
   }
 });
+test("workspace appearance, shortcuts and compact layouts use the live operator session", async ({ page, context }, info) => {
+  const cleanup = [];
+  const fixture = setup({ after: (fn) => cleanup.push(fn) });
+  try {
+    await connect(null, fixture);
+    const web = await workstation(fixture);
+    const remoteAssets = [];
+    page.on("request", (request) => {
+      if (!request.url().startsWith(web.origin + "/")) remoteAssets.push(request.url());
+    });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto(web.origin + "/overview");
+    const root = page.locator("html");
+    await expect(root).toHaveCSS("color-scheme", "dark");
+    await capture(page, info, "dark-sign-in");
+    await page.getByLabel("Workstation code").fill(web.code);
+    await page.getByRole("button", { name: "Connect workstation" }).click();
+    await expect(page.getByRole("heading", { name: "Runtime health" })).toBeVisible();
+    const trigger = page.getByRole("button", { name: "Open command palette" });
+    await trigger.focus();
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    const search = palette.getByRole("textbox", { name: "Search workspaces" });
+    await expect(search).toBeFocused();
+    await search.fill("nothing-matches");
+    await expect(palette.getByRole("status")).toHaveText("No matching workspaces.");
+    await search.fill("");
+    await page.keyboard.press("ArrowDown");
+    await expect(palette.getByRole("button", { name: "Live Sessions" })).toHaveAttribute("aria-current", "true");
+    await capture(page, info, "dark-command-palette");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await search.fill("settings");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.locator("main")).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await page.getByRole("radio", { name: "Light" }).check();
+    await expect(root).toHaveCSS("color-scheme", "light");
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await page.getByRole("radio", { name: "System" }).check();
+    await expect(root).toHaveCSS("background-color", "rgb(249, 249, 247)");
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await expect(root).toHaveCSS("background-color", "rgb(23, 24, 25)");
+    await expect(page.getByRole("radio", { name: "System" })).toBeChecked();
+
+    const pages = ["Overview", "Live Sessions", "Authorization contexts", "Workflow",
+      "Approvals", "Contracts", "Management", "Evidence", "Replay Lab", "Verification", "Settings"];
+    for (const theme of ["Dark", "Light"]) {
+      await dashboard(page, "Settings");
+      await page.getByRole("radio", { name: theme }).check();
+      for (const label of pages) {
+        const main = await dashboard(page, label);
+        await expect(main.getByRole("heading", { level: 1, name: label, exact: true })).toBeVisible();
+        await expect(main.getByText("Loading committed state…", { exact: true })).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await capture(page, info, theme.toLowerCase() + "-" + label.toLowerCase().replaceAll(" ", "-"));
+      }
+    }
+
+    await dashboard(page, "Overview");
+    for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 768], [820, 1180], [390, 844]]) {
+      await fits(page, width, height);
+      await capture(page, info, "light-overview-" + width);
+    }
+    const menu = page.getByRole("button", { name: "Toggle navigation" });
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await dashboard(page, "Evidence");
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await fits(page, 390, 844);
+    await capture(page, info, "light-evidence-390");
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { name: "Connect as operator" })).toBeVisible();
+    await capture(page, info, "light-sign-in-390");
+    expect((await context.request.get(web.origin + "/api/v1/runtime")).status()).toBe(401);
+    expect(remoteAssets).toEqual([]);
+  } finally {
+    for (const callback of cleanup.reverse()) await callback();
+  }
+});

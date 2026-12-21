@@ -65,7 +65,11 @@ export function Management({ epoch, session, changed }: WorkspaceProps) {
   const mutate = (revision: number, change: Change, confirmation?: string) =>
     post("change", { revision, change, confirmation });
   return (
-    <Page eyebrow="Trusted configuration" title="Management">
+    <Page
+      eyebrow="Trusted configuration"
+      title="Management"
+      layout="administration-workspace"
+    >
       <ResourceState state={state}>
         {(data) => {
           const registry = object(data.registry);

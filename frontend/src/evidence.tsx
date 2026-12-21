@@ -68,6 +68,7 @@ function Explorer({ epoch }: { epoch: number }) {
     <Page
       eyebrow="Security records"
       title="Evidence"
+      layout="evidence-workspace"
       description="Inspect the gateway’s signed history and verify coverage with independently retained trust inputs."
       actions={
         <Link href="/evidence/verify" className="button">
@@ -75,58 +76,7 @@ function Explorer({ epoch }: { epoch: number }) {
         </Link>
       }
     >
-      <Panel
-        title="Current chain"
-        aside={<Badge value={state.data?.connection} />}
-      >
-        {connected ? (
-          <>
-            <Details
-              items={[
-                [
-                  "Chain identity",
-                  <Digest key="Chain identity" value={chain.chain} />,
-                ],
-                ["Sequence", display(head.sequence)],
-                [
-                  "Head commitment",
-                  <Digest key="Head commitment" value={head.commitment} />,
-                ],
-                [
-                  "Signing key",
-                  <Digest key="Signing key" value={object(chain.key).key_id} />,
-                ],
-                ["Activation", human(object(chain.activation).activation)],
-                ["Trace capture", human(chain.capture)],
-              ]}
-            />
-            <Notice>
-              The live head is an operational observation. Independently retain
-              a checkpoint to establish later coverage.
-            </Notice>
-            <div className="panel-actions">
-              <a className="button secondary" href="/api/v1/evidence/key">
-                Export public key
-              </a>
-              <a
-                className="button secondary"
-                href="/api/v1/evidence/checkpoint"
-              >
-                Export checkpoint
-              </a>
-              <a className="button secondary" href="/api/v1/evidence/bundle">
-                Export evidence bundle
-              </a>
-            </div>
-          </>
-        ) : (
-          <Notice kind="pending">
-            Live evidence is unavailable. Independent verification can use
-            imported artifacts.
-          </Notice>
-        )}
-      </Panel>
-      <Panel title="Receipt explorer">
+      <Panel title="Receipt explorer" className="receipt-ledger">
         <form
           className="filters"
           onSubmit={(event) => {
@@ -265,6 +215,58 @@ function Explorer({ epoch }: { epoch: number }) {
           )}
         </ResourceState>
       </Panel>
+      <Panel
+        title="Current chain"
+        className="chain-inspector inspector"
+        aside={<Badge value={state.data?.connection} />}
+      >
+        {connected ? (
+          <>
+            <Details
+              items={[
+                [
+                  "Chain identity",
+                  <Digest key="Chain identity" value={chain.chain} />,
+                ],
+                ["Sequence", display(head.sequence)],
+                [
+                  "Head commitment",
+                  <Digest key="Head commitment" value={head.commitment} />,
+                ],
+                [
+                  "Signing key",
+                  <Digest key="Signing key" value={object(chain.key).key_id} />,
+                ],
+                ["Activation", human(object(chain.activation).activation)],
+                ["Trace capture", human(chain.capture)],
+              ]}
+            />
+            <Notice>
+              The live head is an operational observation. Independently retain
+              a checkpoint to establish later coverage.
+            </Notice>
+            <div className="panel-actions">
+              <a className="button secondary" href="/api/v1/evidence/key">
+                Export public key
+              </a>
+              <a
+                className="button secondary"
+                href="/api/v1/evidence/checkpoint"
+              >
+                Export checkpoint
+              </a>
+              <a className="button secondary" href="/api/v1/evidence/bundle">
+                Export evidence bundle
+              </a>
+            </div>
+          </>
+        ) : (
+          <Notice kind="pending">
+            Live evidence is unavailable. Independent verification can use
+            imported artifacts.
+          </Notice>
+        )}
+      </Panel>
     </Page>
   );
 }
@@ -284,6 +286,7 @@ function ReceiptDetail({
     <Page
       eyebrow="Evidence / Receipt"
       title={`Receipt ${sequence}`}
+      layout="receipt-workspace"
       description="Inspect the signed event and its chain links."
       actions={<Link href="/evidence">Back to evidence</Link>}
     >
@@ -297,6 +300,7 @@ function ReceiptDetail({
             <>
               <Panel
                 title="Receipt envelope"
+                className="inspector"
                 aside={<Badge value={event.kind} />}
               >
                 <Details
@@ -349,10 +353,38 @@ function ReceiptDetail({
                 </Notice>
               </Panel>
               <Panel title="Signed event payload">
-                <JsonView
-                  label="Canonical receipt event payload"
-                  value={event}
+                <Details
+                  items={[
+                    ["Event", human(event.kind)],
+                    ["Recorded", time(body.at)],
+                    [
+                      "Disposition",
+                      <Badge
+                        key="disposition"
+                        value={
+                          event.disposition ??
+                          event.state ??
+                          event.change ??
+                          event.activation
+                        }
+                      />,
+                    ],
+                    [
+                      "Request",
+                      text(
+                        request.id ?? event.request,
+                        "No request associated",
+                      ),
+                    ],
+                  ]}
                 />
+                <details className="raw">
+                  <summary>Canonical event JSON</summary>
+                  <JsonView
+                    label="Canonical receipt event payload"
+                    value={event}
+                  />
+                </details>
               </Panel>
             </>
           );
@@ -428,6 +460,7 @@ function VerifyEvidence({ session }: WorkspaceProps) {
     <Page
       eyebrow="Evidence / Independent verification"
       title="Verify evidence"
+      layout="offline-workspace"
       description="Supply the trusted key separately from the bundle. A retained checkpoint establishes coverage through its own sequence."
       actions={<Link href="/evidence">Back to evidence</Link>}
     >

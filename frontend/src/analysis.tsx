@@ -83,9 +83,10 @@ function Replay({ session, epoch }: WorkspaceProps) {
     <Page
       eyebrow="Policy analysis"
       title="Replay Lab"
+      layout="replay-workspace"
       description="Recompute recorded authorization decisions and compare alternative policy without executing any tool."
     >
-      <Panel title="Trace and trust">
+      <Panel title="Trace and trust" className="analysis-input">
         <div className="panel-actions">
           <button
             type="button"
@@ -172,7 +173,11 @@ export function ReplayResult({ result }: { result: RecordData }) {
   const divergence = numeric(result.first_divergence);
   return (
     <>
-      <Panel title="Replay result" aside={<Badge value={result.status} />}>
+      <Panel
+        title="Replay result"
+        className="inspector"
+        aside={<Badge value={result.status} />}
+      >
         <Details
           items={[
             ["Mode", human(result.mode)],
@@ -214,7 +219,23 @@ export function ReplayResult({ result }: { result: RecordData }) {
           </button>
         </div>
       </Panel>
-      <Panel title="Decision comparison">
+      <Panel title="Decision comparison" className="decision-comparison">
+        {divergence !== undefined && (
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => {
+                const index = rows.findIndex(
+                  (row) => row.sequence === divergence,
+                );
+                if (index >= 0) setOffset(Math.floor(index / 25) * 25);
+              }}
+            >
+              Show first divergence
+            </button>
+          </div>
+        )}
         <Table
           name="Decision comparison"
           rows={rows.slice(offset, offset + 25)}
@@ -353,9 +374,10 @@ function Verification({ session }: WorkspaceProps) {
     <Page
       eyebrow="Policy analysis"
       title="Verification"
+      layout="verification-workspace"
       description="Explore a finite authorization model and reproduce the shortest reported invariant violation."
     >
-      <Panel title="Verification scenario">
+      <Panel title="Verification scenario" className="analysis-input">
         <div className="panel-actions">
           <button
             className="button secondary"
@@ -503,12 +525,15 @@ function Verification({ session }: WorkspaceProps) {
       </Panel>
       {result && <VerificationResult result={result} />}
       {result && (
-        <Link href={`/verification/results/${text(controller.job?.id)}`}>
+        <Link
+          className="analysis-result-link"
+          href={`/verification/results/${text(controller.job?.id)}`}
+        >
           Open stored result
         </Link>
       )}
       {typeof artifact.identity === "string" && (
-        <Panel title="Counterexample">
+        <Panel title="Counterexample" className="counterexample-panel">
           <Counterexample artifact={artifact} />
           <div className="panel-actions">
             <button
@@ -597,7 +622,11 @@ function StoredResult({ id, epoch }: { id: string; epoch: number }) {
 
 export function VerificationResult({ result }: { result: RecordData }) {
   return (
-    <Panel title="Verification result" aside={<Badge value={result.status} />}>
+    <Panel
+      title="Verification result"
+      className="inspector"
+      aside={<Badge value={result.status} />}
+    >
       <Details
         items={[
           ["Result", human(result.status)],

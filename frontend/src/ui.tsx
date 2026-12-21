@@ -8,6 +8,20 @@ import {
 } from "react";
 import { display, formatted, human, type RecordData, text, time } from "./api";
 
+export function useModal() {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    const opener = document.activeElement;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+  return ref;
+}
+
 export function go(path: string) {
   if (window.location.pathname !== path) {
     window.history.pushState({}, "", path);
@@ -20,11 +34,13 @@ export function Link({
   children,
   className,
   current,
+  label,
 }: {
   href: string;
   children: ReactNode;
   className?: string;
   current?: boolean;
+  label?: string;
 }) {
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (
@@ -40,6 +56,8 @@ export function Link({
   }
   return (
     <a
+      aria-label={label}
+      title={label}
       aria-current={current ? "page" : undefined}
       href={href}
       onClick={follow}
@@ -55,12 +73,14 @@ export function Page({
   title,
   description,
   actions,
+  layout,
   children,
 }: {
   eyebrow: string;
   title: string;
   description?: string;
   actions?: ReactNode;
+  layout?: string;
   children: ReactNode;
 }) {
   return (
@@ -73,7 +93,7 @@ export function Page({
         </div>
         {actions && <div className="actions">{actions}</div>}
       </header>
-      <div className="page-content">{children}</div>
+      <div className={`page-content ${layout ?? ""}`}>{children}</div>
     </>
   );
 }
@@ -81,14 +101,16 @@ export function Page({
 export function Panel({
   title,
   aside,
+  className,
   children,
 }: {
   title: string;
   aside?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="panel">
+    <section className={`panel ${className ?? ""}`}>
       <header className="panel-heading">
         <h2>{title}</h2>
         {aside}
@@ -117,13 +139,13 @@ export function Notice({
 
 export function Badge({ value }: { value: unknown }) {
   const key = text(value, "unavailable");
-  const tone = /denied|invalid|failed|revoked/.test(key)
+  const tone = /^deny$|denied|invalid|failed|revoked|violated/.test(key)
     ? "bad"
     : /unknown|pending|inconclusive|incomplete|disconnected|expired|unanchored/.test(
           key,
         )
       ? "watch"
-      : /(^allow$|success|anchored|connected|matched|reproduced|active|consumed)/.test(
+      : /(^allow$|^valid$|^ready$|success|anchored|connected|matched|reproduced|active|consumed)/.test(
             key,
           )
         ? "good"
@@ -207,13 +229,15 @@ export function Table<T>({
   columns,
   identity,
   name,
+  empty = "No records match this view.",
 }: {
   rows: T[];
   columns: Column<T>[];
   identity: (row: T) => string;
   name: string;
+  empty?: string;
 }) {
-  if (rows.length === 0) return <Notice>No records match this view.</Notice>;
+  if (rows.length === 0) return <Notice>{empty}</Notice>;
   return (
     <div className="table-wrap">
       <table>
@@ -260,13 +284,10 @@ export function Confirmation({
   close: () => void;
   confirm: (phrase: string) => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal();
   const [phrase, setPhrase] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || phrase !== expected) return;
