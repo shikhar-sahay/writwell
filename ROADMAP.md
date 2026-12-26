@@ -29,7 +29,7 @@ M9 passed [engineering acceptance](SESSION.md#ww-m9-01-acceptance-matrix) on Win
 
 ## Workstation review
 
-[WW-UI-01](docs/engineering/handoffs/WW-UI-01.md) is the owner-authorized frontend presentation and interaction exception to the product freeze. Its private engineering artifacts are separate from the frozen M11 packages. External evaluation and distribution remain on HOLD.
+[WW-UI-01](docs/engineering/handoffs/WW-UI-01.md) is the owner-authorized frontend presentation and interaction exception to the product freeze. Its historical engineering artifacts are separate from the frozen M11 packages. [WW-OWNER-01](docs/engineering/handoffs/WW-OWNER-01.md) prepares the owner to launch, demonstrate and navigate the same product from source. External evaluation and distribution remain on HOLD.
 
 ## Owner technical learning
 

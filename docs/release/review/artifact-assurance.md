@@ -30,7 +30,7 @@ Original Windows PE imports include VCRUNTIME140.dll and Universal CRT API sets.
 
 ## Provenance
 
-This is a private user-owned repository. GitHub documents Enterprise Cloud eligibility for private repository attestations. The authenticated read of the attestation endpoint for the original Windows subject returned HTTP 404. The accessible API exposed no enterprise entitlement or signed attestation to verify. Ordinary GitHub artifact digests and verified job history support integrity and association with the commit. Signed origin provenance remains unavailable in this review. Preserve the current commitments and select a trusted distribution or signed provenance model before distributing. [GitHub eligibility and verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+The repository was private during this review. GitHub documents Enterprise Cloud eligibility for private repository attestations. The authenticated read of the attestation endpoint for the original Windows subject returned HTTP 404. The accessible API exposed no enterprise entitlement or signed attestation to verify. Ordinary GitHub artifact digests and verified job history support integrity and association with the commit. Signed origin provenance remains unavailable in this review. Preserve these commitments and select a trusted distribution or signed provenance model before distributing. [Current artifact visibility](../preview/artifact-visibility.md) · [GitHub eligibility and verification](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
 ## Future provenance policy
 

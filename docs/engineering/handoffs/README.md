@@ -20,6 +20,7 @@ Archive a handoff after completing a significant task or before transferring unf
 ## Workstation design
 
 - [WW-UI-01 workstation redesign and private acceptance](WW-UI-01.md)
+- [WW-OWNER-01 source launcher, synthetic tour and owner readiness](WW-OWNER-01.md)
 
 ## Owner technical learning
 

@@ -4,7 +4,7 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 
 ## Getting started
 
-- [Run the synthetic gateway demonstration](../README.md#run-the-real-gateway-demonstration) from a private checkout.
+- [Start the source launcher](workstation.md#local-source-launcher) and [run the synthetic gateway demonstration](workstation.md#guided-documents-demonstration) from a trusted checkout.
 - [Start the local workstation](workstation.md#launch) with a configured gateway.
 - [Install a verified private candidate](release/install.md) on Windows x86-64 or Ubuntu 24.04 x86-64. [M11 package records](release/preview/ww-m11-01-verified.json)
 
@@ -78,5 +78,5 @@ Start with the [project overview and quick start](../README.md#quick-start). Wri
 - [Initial release feature scope](release/initial-scope.md) records capability classifications and deployment boundaries.
 
 - [Technical readiness](release/readiness.md) and the [release assurance review](release/review/README.md) document the current release boundary.
-- [Packaging and provenance](release/packaging.md), [candidate verification](release/preview/candidates.md), and the [M9 candidate registry](release/preview/ww-m9-01-verified.json) identify verified private engineering archives.
+- [Packaging and provenance](release/packaging.md), [candidate verification](release/preview/candidates.md), and [Actions artifact visibility](release/preview/artifact-visibility.md) describe engineering archives and the current public CI policy.
 - [Private preview overview](release/preview/README.md) links the [synthetic toolkit](release/preview/toolkit.md), [evaluator rehearsal](release/preview/evaluator-start.md), [diagnostics](release/preview/diagnostics.md), and [local issue triage](release/preview/triage.md). The [owner authorization record](release/preview/authorization.md) remains **HOLD**.

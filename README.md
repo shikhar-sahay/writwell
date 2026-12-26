@@ -5,8 +5,6 @@
   <p>An MCP gateway that governs agent tool calls, signs authorization and execution records, and supports offline replay and verification.</p>
 </div>
 
-[![M9 engineering acceptance verified](docs/images/badges/m9-verified.svg)](docs/engineering/handoffs/WW-M9-01.md) [![MCP 2026-07-28 stdio tools](docs/images/badges/mcp-stdio.svg)](docs/compatibility/mcp-matrix.md)
-
 [Quick start](#quick-start) · [Architecture](#how-writwell-works) · [Documentation](#documentation) · [Project status](#project-status)
 
 Agents can ask tools to read files, write records, or call services. Writwell gives operators a place to decide which of those actions may run. Before forwarding a call, the gateway checks the exact server, tool, action, and resource. Those rules live in an [Agent Execution Contract (AEC)](docs/specifications/execution-contract.md).
@@ -37,40 +35,31 @@ The gateway owns dispatch. The workstation sends authorized operator actions to 
 
 ## Quick start
 
-### Build from source
+From the root of a trusted checkout, use Python 3.13+, the pinned Rust toolchain and native build tools, Node.js 22.17+ in the 22 series, and pnpm 10.12.4. [Toolchains and prerequisites](CONTRIBUTING.md#toolchains)
 
-Use a local checkout with the pinned Rust toolchain and host build prerequisites. From the repository root, build the CLI and validate an example contract. [Toolchains and prerequisites](CONTRIBUTING.md#toolchains)
+**Windows x86-64 · PowerShell**
 
-```sh
-cargo build --locked -p writwell-cli
-cargo run --locked -p writwell-cli -- contract validate contracts/examples/local-read.yaml
+```powershell
+.\scripts\dev.ps1 start --build
 ```
 
-The binary is `target/debug/writwell` on Linux and `target\debug\writwell.exe` on Windows. Use that path in the following examples if `writwell` is outside your PATH.
+**Ubuntu 24.04 x86-64**
+
+```sh
+python3.13 scripts/dev.py start --build
+```
+
+Open the printed loopback URL and enter the terminal’s one-use code. Press Enter or Ctrl+C in the launcher to stop. Omit `--build` to reuse the same built outputs on later launches. Each launch starts with fresh synthetic state.
+
+![Authenticated workstation showing a permitted synthetic request, a denied request, and the committed evidence head](docs/images/workstation/owner-overview.png)
 
 ### Run the real gateway demonstration
 
-Use Node.js 24.23.0 and pnpm 10.12.4 for the MCP fixture. Run these commands from the checkout after building the CLI. [Full test suite and PowerShell notes](CONTRIBUTING.md#quality-gates)
-
-```sh
-cargo build --locked -p writwell-runtime --example m3_checkpoint --features test-checkpoints
-pnpm --dir integration/mcp install --frozen-lockfile
-node --test --test-name-pattern "real signed evidence verifies offline" integration/mcp/demo.test.mjs
+```powershell
+.\scripts\dev.ps1 demo
 ```
 
-The [synthetic policy](integration/mcp/fixtures/contract.yaml) allows a write to `allowed.txt`, denies `denied.txt`, and requires approval for `approval.txt`. The fixture starts the real gateway and a counting upstream, checks that the denied call produces zero upstream calls, and approves the pending request through the operator channel. The client resubmits the exact request to use the grant. The same run observes crash recovery and verifies the resulting evidence offline.
-
-### Start the operator workstation
-
-Build the workstation with Node.js 22.17.0 and pnpm 10.12.4. Use a trusted `gateway.json` with durable state and operator credentials already initialized. Configure your MCP client to launch `writwell gateway serve --config gateway.json` before opening the workstation for live operations. [Gateway setup](docs/specifications/gateway-configuration.md#durable-security) · [Workstation guide](docs/workstation.md#launch)
-
-```sh
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
-writwell workstation serve --config gateway.json --assets frontend/dist
-```
-
-Open the printed loopback URL and enter the one-use code from the terminal.
+Follow a permitted write, a denial, an exact-request approval and a restart. The local upstream counts actual effects. The walkthrough includes anchored evidence, replay and bounded verification. On Ubuntu run `python3.13 scripts/dev.py demo`. Use `smoke` for unattended checks and `scope` for the separate workflow revocation fixture. [Guided documents demonstration](docs/workstation.md#guided-documents-demonstration)
 
 ### Inspect signed evidence
 
@@ -101,8 +90,8 @@ If a call is interrupted after dispatch may have begun, its outcome can remain u
 
 ## Project status
 
-Engineering acceptance through M11 and the [WW-UI-01 workstation redesign](docs/engineering/handoffs/WW-UI-01.md) is complete. Owner hands-on acceptance of the redesign remains pending. The [initial release feature scope](docs/release/initial-scope.md) is frozen. Writwell supports stdio and Streamable HTTP for the **MCP 2026-07-28 tools subset**. See the [HTTP deployment guide](docs/release/http-deployment.md) for transport behavior and the [operational guide](docs/specifications/operational-maintenance.md) for local diagnostics and restart-only HTTPS maintenance. Verified **Windows x86-64** and **Ubuntu 24.04 x86-64** packages are private engineering artifacts. Package digests and CI records are available in the repository. Provenance is CI-recorded. Signed build attestations were unavailable, and independent native build reproducibility remains unestablished. [M11 acceptance](docs/engineering/handoffs/WW-M11-01.md) · [Private installation guide](docs/release/install.md) · [Package verification](docs/release/preview/candidates.md)
+Engineering acceptance through M11 and the workstation redesign is complete. The [initial release feature scope](docs/release/initial-scope.md) is frozen. Writwell supports stdio and Streamable HTTP for the **MCP 2026-07-28 tools subset**. [MCP compatibility](docs/compatibility/mcp-matrix.md) · [Owner operability handoff](docs/engineering/handoffs/WW-OWNER-01.md)
 
-The source repository is intentionally public. This does not authorize distribution of engineering packages or an external evaluation campaign. The private preview remains **HOLD**. Product release and external evaluation require [explicit owner authorization](docs/release/preview/authorization.md).
+The source repository is public and has no declared project license. The private preview remains **HOLD**. Product release, package distribution and external evaluation require explicit owner authorization. Historical Actions artifacts predate the current no-upload workflow. [Authorization record](docs/release/preview/authorization.md) · [Artifact visibility](docs/release/preview/artifact-visibility.md)
 
 **Define. Enforce. Verify.**

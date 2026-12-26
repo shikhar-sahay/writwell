@@ -5,7 +5,8 @@ Use the active task and accepted decisions in the [engineering handbook](AGENTS.
 ## Toolchains
 
 - Rust 1.100.1 is the pinned toolchain and minimum supported version. Install rustup with the MSVC host tools on Windows or a native toolchain on Linux. The repository requests rustfmt and Clippy through rustup.
-- Node.js 22.17.0 and pnpm 10.12.4 are the project baselines. CI uses the same versions. Install pnpm with `npm install --global pnpm@10.12.4` if needed. PowerShell can use `pnpm.cmd` if execution policy blocks the PowerShell shim.
+- Node.js 22.17.0 and pnpm 10.12.4 are the frontend baselines. Full MCP interoperability uses Node.js 24.23.0. Install pnpm with `npm install --global pnpm@10.12.4` if needed. PowerShell can use `pnpm.cmd` if execution policy blocks the PowerShell shim.
+- The source launcher and package tooling use Python 3.13+. Follow the [local workstation startup guide](docs/workstation.md#local-source-launcher) to build once and run fresh synthetic state.
 
 ## Quality gates
 

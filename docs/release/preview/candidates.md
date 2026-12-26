@@ -20,7 +20,7 @@ Supply `--registry <trusted-file>` before the command to use a different registr
 | `preview02-<platform>-<commit-prefix>` | `dc5f16ef98437d2f08d112de2ab568b99ec32dca` | Preview toolkit plus diagnostics and local triage | Prior engineering verification |
 | `preview03-<platform>-764d2ca17bd7` | `764d2ca17bd7ff376c9006f703d82974c5577ab0` | Preview toolkit and browser-compatible workstation startup | Current engineering recommendation |
 
-Read the [historical registry](candidates.json) for exact archive and manifest digests, CI identities, supported platforms and recorded verification dates. CI builds add one new record to a separate `<archive>.registry.json` alongside the package inside the existing private artifact. This avoids embedding the hash of an archive inside that archive. Retain any independently verified registry snapshot needed for future comparisons. The command never updates a registry remotely. The optional `record` command creates a new file and records archive verification. Hosted job status and provenance evidence still require independent checking.
+Read the [historical registry](candidates.json) for exact archive and manifest digests, CI identities, supported platforms and recorded verification dates. The optional `record` command verifies the archive and writes a separate `<archive>.registry.json`; the archive stays unchanged. Current CI creates and checks engineering packages on the runner and logs their verified identities without uploading the files. Retain any independently verified registry snapshot needed for future comparisons. Hosted job status and provenance require separate checks. [Actions artifact visibility](artifact-visibility.md)
 
 Supersession links are ordered, same-platform references that record an engineering reason. A successor can supersede preview tooling while the older reviewed binary stays frozen. Retain rejected and superseded records and their original digests. The schema accepts those engineering dispositions. It has no distribution-approval field. The [owner decision record](authorization.md) owns cohort authorization.
 
@@ -30,7 +30,7 @@ Supersession links are ordered, same-platform references that record an engineer
 | --- | --- |
 | Integrity | Content SHA-256 matches the expected digest. |
 | Manifest | Schema, exact path set, native format and architecture, embedded commit, per-file hashes and referenced notice files passed checks. |
-| CI provenance | Registry records the claimed repository, workflow, run and attempt, or has no CI record. Independently cross-check the private workflow and expected inner digest. |
+| CI provenance | Registry records the claimed repository, workflow, run and attempt, or has no CI record. Independently cross-check the workflow and expected inner digest. |
 | Signed attestation | Unavailable for the verified packages. The offline verifier has no trusted signed claims to validate here. |
 | Independent rebuild | Unestablished. The separate comparison reports exact differences without altering either archive. |
 | Distribution | Requires separate owner consent for the exact candidate and scope. |

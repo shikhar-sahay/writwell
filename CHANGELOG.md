@@ -1,5 +1,11 @@
 # Changelog
 
+## WW-OWNER-01 Owner operability
+
+- Add a source launcher for the isolated workstation, live documents tour, redacted smoke report and managed workflow revocation demonstration.
+- Clarify first-run workstation states and publish a source walkthrough using existing synthetic fixtures.
+- Keep Windows and Ubuntu package acceptance in CI and remove archive and browser-trace publication from the public workflow.
+
 ## WW-UI-01 Workstation presentation
 
 - Redesign the local workstation around grouped navigation, a keyboard command palette, committed activity, and approval and evidence inspectors.

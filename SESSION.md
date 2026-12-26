@@ -2,9 +2,21 @@
 
 | Field | Value |
 | --- | --- |
-| Task | WW-UI-01 operator workstation redesign |
-| Updated | 2026-12-22 IST |
+| Task | WW-OWNER-01 product operability and owner readiness |
+| Updated | 2026-12-26 |
 | Branch | main |
+
+## WW-OWNER-01 product operability and owner readiness
+
+Fast-forwarded the clean checkout from `01a6bf45525acdefee141d62ed5500797becdff9` to `a7e4269e1d09c2613bd040343e30f0d50e561e07`. Local and authenticated public main matched before implementation. Release, package distribution and external evaluation remain HOLD. The M11 and WW-UI-01 archive identities remain frozen.
+
+| Area | Evidence |
+| --- | --- |
+| Local operation | Windows launcher built the CLI and workstation, started a fresh fixture, reached HTTP readiness and removed the workspace on shutdown. Reuse starts from the existing build outputs. |
+| Guided scenario | Windows smoke matched nine baseline decisions, verified 21 signed receipts, reproduced a two-step counterexample and held the upstream witness at three across offline analysis. The managed case confirmed workflow-scoped revocation with zero effects on the refused call and a real permitted operation in the unaffected scope. |
+| Workstation and learning | Targeted first-run changes, [owner operating guide](docs/workstation.md#local-source-launcher) and [source walkthrough](docs/learning/owner-walkthrough.md). Owner hands-on review is pending. |
+| Public source | [Artifact visibility](docs/release/preview/artifact-visibility.md) records historical exposure and the change to ephemeral packaging and browser runs without uploaded archives or traces. No project license has been declared. |
+| Delivery | [WW-OWNER-01 handoff](docs/engineering/handoffs/WW-OWNER-01.md) records final test and package evidence. |
 
 ## WW-UI-01 operator workstation redesign
 

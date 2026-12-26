@@ -4,6 +4,41 @@ M10 shows configured stdio and HTTP routes and last observations under Runtime h
 
 **Autonomy, duly authorized.** Use the same local gateway and maintained contract you operate through the CLI.
 
+## Local source launcher
+
+Use a trusted checkout, Python 3.13+, the pinned Rust toolchain, Node.js 22.17 or later in the 22 series, and pnpm 10.12.4. Windows requires the native Rust build prerequisites. Ubuntu 24.04 x86-64 uses the same Python implementation. [Toolchains](../CONTRIBUTING.md#toolchains)
+
+```powershell
+.\scripts\dev.ps1 doctor
+.\scripts\dev.ps1 start --build
+```
+
+Doctor checks whether existing outputs can be reused, so a first-time checkout reports missing build outputs. The explicit `--build` performs a locked CLI build, a frozen frontend dependency installation and a production frontend build. Run `.\scripts\dev.ps1` on subsequent launches to reuse those outputs. After changing source or switching revisions, use `--build` to refresh them. From Ubuntu run `python3.13 scripts/dev.py start --build`, then `python3.13 scripts/dev.py start` for reuse.
+
+Open the printed numeric loopback address and paste the one-use workstation code from the same terminal. The launcher creates a fresh synthetic environment and performs discovery without invoking tools. Keep the terminal private. Press Enter or Ctrl+C in the launcher to stop its children and remove its synthetic workspace. Every new launch starts fresh. If an abrupt shutdown leaves a synthetic run behind, use `.\scripts\dev.ps1 clean <exact-run-name>` from an interactive terminal. The command checks the owner marker, refuses an active workspace and asks for typed confirmation. Linux uses `python3.13 scripts/dev.py clean <exact-run-name>`.
+
+### Guided documents demonstration
+
+Allow 10–15 minutes for the tour and discussion. The live tour limits each prompt to two minutes and the entire run to seven minutes. It uses a deterministic MCP client and a counting local document writer. All resources are synthetic.
+
+```powershell
+.\scripts\dev.ps1 demo
+.\scripts\dev.ps1 smoke
+pnpm.cmd --dir integration/mcp install --frozen-lockfile
+.\scripts\dev.ps1 scope
+```
+
+Use `demo --build` on a fresh checkout. Linux uses `python3.13 scripts/dev.py demo`, `python3.13 scripts/dev.py smoke`, and `python3.13 scripts/dev.py scope`. The demo and smoke print a redacted JSON report. Pass `--report-dir <new-directory>` to write JSON and Markdown. Use separate commands for interactive and automated runs. The scope command uses the pinned MCP integration fixture. The full interoperability CI uses Node.js 24.23.0. [Integration prerequisites](../CONTRIBUTING.md#quality-gates)
+
+1. Pair using the terminal code and open **Contracts** to read the active rules. In **Overview** look for the live session. Press Enter at the first prompt. The client writes `allowed.txt`, rejects `denied.txt` and blocks a transfer to `public-drop` after a confidential action. The independent write count stays at one across the two refusals.
+2. Open **Approvals** and inspect the request for `approval.txt`. Compare the resource, request commitment, revision and expiry. Choose **Approve request**, type the shown phrase and confirm. Approval leaves the upstream count at one. Return to the terminal and allow the exact resubmission. The write count becomes two.
+3. Continue at the restart prompt. Use the new address and code and inspect **Live Sessions → Persistent request ledger**. The interrupted synthetic write leaves one unknown outcome and a third observed effect. Its charge survives restart. The next request exceeds the contract budget and adds no effect.
+4. Pair at the final printed address. In **Evidence → Verify evidence**, import `evidence.json`, `public.json` and `checkpoint.json` separately from the printed analysis directory. Use the public key and checkpoint retained by the runner independently of the evidence bundle. Inspect the anchored coverage. In **Replay Lab**, use the captured contract `demo.yaml` for baseline replay or `alternative.yaml` for comparison. In **Verification**, load the provided synthetic example or reproduce the generated counterexample. The runner checks that offline steps leave the witness count unchanged.
+5. Sign out and press Enter. Check that the redacted report says cleanup was removed.
+
+For the separate managed-context fixture, `scope` prints the committed workflow revocation, the refusal status, independent counts before and after the refusal, a successful operation in the unaffected scope, the committed owner budget, and counts before and after offline analysis. This fixture exercises the existing authority model with three contexts. It does not reuse the live tour's state.
+
+**Manual acceptance.** Pair and navigate without help, find the active contract, explain the difference between approval and execution, locate the checkpoint result, interpret the bounded result and confirm the launcher stops. The automated checks establish the observed behavior. Clarity and independent operation are yours to assess. Continue with the [source walkthrough](learning/owner-walkthrough.md).
 ## Launch
 
 Use the [candidate install guide](release/install.md) for an extracted binary and its bundled workstation. Source builds follow below.
@@ -30,27 +65,7 @@ For development, `pnpm --dir frontend exec vite build --watch` rebuilds the UI. 
 
 ## Private Windows redesign review
 
-Use Windows x86-64 with the Microsoft Visual C++ v14 x64 runtime and Universal CRT, Python 3.13 or later and a local browser. The local owner-review archive and the authenticated hosted artifacts have distinct identities. The command below targets the verified hosted Windows archive preserved in the review directory beside the checkout. The [candidate registry](release/preview/ww-ui-01-verified.json) records its identity.
-
-```powershell
-$archive = (Resolve-Path -LiteralPath '../writwell-ui-review/WW-UI-01/accepted-hosted/windows/writwell-0.1.0-dev.0-5b5b078ca21b-windows-x86_64.zip').Path
-$commit = '5b5b078ca21b37a34090541318177f0de82cde85'
-$sha = 'e98fe419f7f3cd02ee0135ef32bd9426113179ea410c1aba76dcf0eca1c7a3b0'
-$review = Join-Path $env:TEMP ('writwell-ui-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $review -ErrorAction Stop | Out-Null
-$installed = python scripts/candidate.py verify $archive --commit $commit --sha256 $sha --extract $review
-if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
-$preview = Join-Path $installed 'examples/preview.py'
-python $preview doctor --synthetic --archive $archive --commit $commit --sha256 $sha
-if ($LASTEXITCODE -ne 0) { throw 'Preview doctor failed' }
-python $preview tour --synthetic --archive $archive --commit $commit --sha256 $sha --report-dir (Join-Path $review 'tour-report')
-```
-
-Run from the Writwell checkout. The tour launches the packaged gateway, synthetic MCP server and authenticated workstation together. Open the exact numeric loopback URL it prints, and enter the one-use **Workstation code** shown in the same terminal. Follow the prompts for the allowed and denied writes, explicit approval, restart and offline analysis. Later phases print fresh URLs and codes. Keep the terminal output local. [Guided tour steps](release/preview/evaluator-session.md#run-the-workstation-tour)
-
-Sign out, then press Enter at the last terminal prompt to stop the processes and remove the disposable runtime state. Ctrl+C can interrupt the tour. Check the generated report for the actual cleanup state. A run launched with `--keep` requires the guarded `python $preview cleanup <run-name>` command with the exact printed run name. The installation and redacted report remain in `$review`. [Retain, resume and cleanup](release/preview/toolkit.md#retain-resume-and-clean-up)
-
-For source development, run `pnpm.cmd --dir frontend exec vite build --watch` from the checkout and rebuild the CLI with `cargo build --locked -p writwell-cli`. With a configured synthetic gateway attached to its MCP client, run `target\debug\writwell.exe workstation serve --config <gateway.json> --assets frontend/dist --port 0`. Use its printed address and restart the HTTP process after changing the trusted asset snapshot.
+Use the [archive installation guide](release/install.md) with an archive already obtained through an approved channel. The [WW-UI-01 handoff](engineering/handoffs/WW-UI-01.md) records historical identities. GitHub artifact retention and public source visibility are separate from [owner distribution authorization](release/preview/authorization.md).
 
 ## Navigation and appearance
 

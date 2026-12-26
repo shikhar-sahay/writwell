@@ -4,6 +4,8 @@ Study the frozen M11 implementation at `f661e41df739d17ca876fdd0ff0af87cea8ee1cb
 
 Start with [WT-01 Session 1](WT-01.md#session-1--what-writwell-actually-is). Use the [repository map](repository-map.md) as a reading guide and keep personal notes outside version control.
 
+The [owner walkthrough](owner-walkthrough.md) connects the current synthetic launcher and demonstration to each architecture stage. The archived M11 study reference remains useful for historical comparisons.
+
 ## Four learning phases
 
 | Suggested week | Study | Demonstrate before progressing |
