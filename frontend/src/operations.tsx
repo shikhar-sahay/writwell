@@ -177,8 +177,10 @@ export function Overview({
         <Notice>Connecting to the gateway…</Notice>
       ) : runtime.connection !== "connected" ? (
         <Notice kind="pending">
-          Gateway disconnected. Imported evidence and analysis remain available.
-          Live values are unavailable.
+          Gateway disconnected. Check the terminal running your local gateway.
+          Live values are unavailable.{" "}
+          <Link href="/evidence/verify">Verify saved evidence</Link> or{" "}
+          <Link href="/replay">open offline replay</Link>.
         </Notice>
       ) : (
         <>
@@ -221,9 +223,15 @@ export function Overview({
             className="overview-activity"
             aside={<Link href="/evidence">All receipts</Link>}
           >
-            <ResourceState state={activity}>
-              {(data) => <Activity rows={records(data.receipts).reverse()} />}
-            </ResourceState>
+            {head === undefined ? (
+              <Notice>
+                There are no signed receipts available for this session.
+              </Notice>
+            ) : (
+              <ResourceState state={activity}>
+                {(data) => <Activity rows={records(data.receipts).reverse()} />}
+              </ResourceState>
+            )}
           </Panel>
           <div className="columns">
             <Panel
@@ -796,6 +804,11 @@ export function Approvals({ path, epoch, session, changed }: WorkspaceProps) {
               <>
                 <Table
                   name="Approval inbox"
+                  empty={
+                    filter
+                      ? "No approvals match this filter."
+                      : "No approval requests yet. Requests that require review appear here."
+                  }
                   rows={records(data.entries)}
                   identity={ident}
                   columns={[
@@ -1059,7 +1072,11 @@ export function Contracts({ path, epoch, session }: WorkspaceProps) {
     <Page
       eyebrow="Policy"
       title={validate ? "Validate contract" : "Contracts"}
-      description="Read the policy bound to the session or validate a proposed YAML draft."
+      description={
+        validate
+          ? "Compile and compare a YAML draft. Validation leaves the live contract unchanged."
+          : "Read the rules and original YAML bound to the current session."
+      }
       layout={validate ? "policy-draft" : "policy-workspace"}
       actions={
         <>

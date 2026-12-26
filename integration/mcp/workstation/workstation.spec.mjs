@@ -109,7 +109,7 @@ test("authenticated browser workflows use the real gateway and offline engines",
     expect((await context.request.post(web.origin + "/api/v1/jobs",{headers:{...headers,Origin:"http://untrusted.invalid"},data:{}})).status()).toBe(403);
 
     await dashboard(page,"Approvals");
-    await expect(page.getByText("No records match this view.").first()).toBeVisible();
+    await expect(page.getByText("No approval requests yet. Requests that require review appear here.")).toBeVisible();
     await capture(page, info, "00-empty-approvals");
     await dashboard(page,"Overview");
     await test.step("observe allowed and denied operations", async () => {
@@ -808,6 +808,10 @@ test("workspace appearance, shortcuts and compact layouts use the live operator 
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(root).toHaveCSS("background-color", "rgb(23, 24, 25)");
     await expect(page.getByRole("radio", { name: "System" })).toBeChecked();
+
+    await dashboard(page, "Contracts");
+    await page.getByRole("link", { name: "Validate contract", exact: true }).click();
+    await expect(page.getByText("Compile and compare a YAML draft. Validation leaves the live contract unchanged.")).toBeVisible();
 
     const pages = ["Overview", "Live Sessions", "Authorization contexts", "Workflow",
       "Approvals", "Contracts", "Management", "Evidence", "Replay Lab", "Verification", "Settings"];

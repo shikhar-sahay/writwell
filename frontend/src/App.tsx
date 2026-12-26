@@ -79,8 +79,9 @@ export function SignIn({
         <p className="kicker">Local access</p>
         <h2>Connect as operator</h2>
         <p>
-          Get the one-use code from the terminal that started this workstation.
-          If it has expired, restart the workstation for a new code.
+          Paste the one-use code from the terminal that started this
+          workstation. The code expires in two minutes. Restart the launcher if
+          the code has expired.
         </p>
         <form onSubmit={submit}>
           <label>
