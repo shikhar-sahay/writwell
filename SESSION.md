@@ -16,7 +16,7 @@ Fast-forwarded the clean checkout from `01a6bf45525acdefee141d62ed5500797becdff9
 | Guided scenario | Windows smoke matched nine baseline decisions, verified 21 signed receipts, reproduced a two-step counterexample and held the upstream witness at three across offline analysis. The managed case confirmed workflow-scoped revocation with zero effects on the refused call and a real permitted operation in the unaffected scope. |
 | Workstation and learning | Targeted first-run changes, [owner operating guide](docs/workstation.md#local-source-launcher) and [source walkthrough](docs/learning/owner-walkthrough.md). Owner hands-on review is pending. |
 | Public source | [Artifact visibility](docs/release/preview/artifact-visibility.md) records historical exposure and the change to ephemeral packaging and browser runs without uploaded archives or traces. No project license has been declared. |
-| Delivery | [WW-OWNER-01 handoff](docs/engineering/handoffs/WW-OWNER-01.md) records final test and package evidence. |
+| Delivery | Exact implementation `84654e97e187339c07296332521f224e7c2c246f` passed all 12 [hosted jobs](https://github.com/shikhar-sahay/writwell/actions/runs/51922418528), with zero uploaded artifacts. The [handoff](docs/engineering/handoffs/WW-OWNER-01.md) and [candidate snapshot](docs/release/preview/ww-owner-01-engineering.json) record the Windows and Ubuntu package evidence. Owner hands-on acceptance is pending. |
 
 The initial [hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/51922085593) found a newly published advisory for the MCP integration fixture’s transitive Hono dependency. The integration workspace now pins the patched 4.13.26 release. Both local npm advisory checks returned zero findings.
 
