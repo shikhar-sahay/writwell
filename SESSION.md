@@ -18,6 +18,8 @@ Fast-forwarded the clean checkout from `01a6bf45525acdefee141d62ed5500797becdff9
 | Public source | [Artifact visibility](docs/release/preview/artifact-visibility.md) records historical exposure and the change to ephemeral packaging and browser runs without uploaded archives or traces. No project license has been declared. |
 | Delivery | [WW-OWNER-01 handoff](docs/engineering/handoffs/WW-OWNER-01.md) records final test and package evidence. |
 
+The initial [hosted run](https://github.com/shikhar-sahay/writwell/actions/runs/51922085593) found a newly published advisory for the MCP integration fixture’s transitive Hono dependency. The integration workspace now pins the patched 4.13.26 release. Both local npm advisory checks returned zero findings.
+
 ## WW-UI-01 operator workstation redesign
 
 Entry was clean private main at `c8ab5f46f02fe1c2fff515832b34804e16e30bdd`. The owner authorized the presentation, interaction and frontend testing exception. M11 runtime behavior and external HOLD stay in scope as constraints. See the [audit and handoff](docs/engineering/handoffs/WW-UI-01.md).

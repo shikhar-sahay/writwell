@@ -15,5 +15,10 @@
   },
   "devDependencies": {
     "@playwright/test": "1.60.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "hono": "4.13.26"
+    }
   }
 }

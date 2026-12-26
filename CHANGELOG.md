@@ -5,6 +5,7 @@
 - Add a source launcher for the isolated workstation, live documents tour, redacted smoke report and managed workflow revocation demonstration.
 - Clarify first-run workstation states and publish a source walkthrough using existing synthetic fixtures.
 - Keep Windows and Ubuntu package acceptance in CI and remove archive and browser-trace publication from the public workflow.
+- Pin the MCP test workspace’s transitive Hono dependency to the patched release for [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m).
 
 ## WW-UI-01 Workstation presentation
 
