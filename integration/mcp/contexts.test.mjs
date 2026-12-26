@@ -89,7 +89,12 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   amend({action:"revoke_login",id:auditor});
   control(["list"],"auditor",1);
   amend({action:"set_workflow",id:"workflow-a-next",status:"revoked"},"reviewer");
-  assert.equal((await call("revoked","write_note",{path:"allowed.txt",value:"revoked"},"session-a")).error.code,-32032);
+  const beforeRevocation = allCounts();
+  const revokedCall = await call("revoked","write_note",{path:"allowed.txt",value:"revoked"},"session-a");
+  assert.equal(revokedCall.error.code,-32032);
+  const afterRevocation = allCounts();
+  assert.deepEqual(afterRevocation, beforeRevocation);
+  assert.equal(fixture.exists("allowed.txt"), false);
   const spoof = request("context-id", "tools/call", {
     name:"write_note", arguments:{path:"allowed.txt",value:"spoofed"}, session:"session-a",
   });
@@ -139,6 +144,7 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   const verified=checked(fixture,["evidence","verify","--bundle",local("bundle.json"),"--trusted-key",local("key.json"),
     "--checkpoint",local("checkpoint.json"),"--json"]);
   assert.equal(verified.coverage,"valid_checkpoint_anchored");
+  const beforeOffline = allCounts();
   const analysis=["--bundle",local("bundle.json"),"--trusted-key",local("key.json"),
     "--checkpoint",local("checkpoint.json"),"--json"];
   const baseline=checked(fixture,["replay","baseline",...analysis,"--contract",local("contract.yaml")]);
@@ -238,6 +244,14 @@ test("one gateway isolates three contexts, scoped grants and shared budget", { t
   assert.equal(mixed.contexts.evaluations.at(-1).evaluated_policy,secondPolicy);
   assert.equal(mixed.contexts.evaluations.length,baseline.contexts.evaluations.length+2);
   assert.deepEqual(allCounts(),[1,2,1]);
+  const total = counts => counts.reduce((sum, count) => sum + count, 0);
+  t.diagnostic(JSON.stringify({scope_witness:{
+    workflow:durable.workflows.find(row=>row.id==="workflow-a-next").workflow.status,
+    revoked_call:revokedCall.error.code,
+    upstream_before:total(beforeRevocation), upstream_after:total(afterRevocation),
+    unaffected_operation:responses.get("final-winner").result.structuredContent.written==="allowed.txt",
+    committed_budget:durable.owner.used, offline_before:total(beforeOffline), offline_after:total(allCounts()),
+  }}));
   t.diagnostic(JSON.stringify({mixed_policies:2,mixed_evaluations:mixed.contexts.evaluations.length,
     observed_usage:sequential.contexts.final_owner_usage,hypothetical_usage:sequential.contexts.hypothetical_final_owner_usage}));
   t.diagnostic(JSON.stringify({contexts:3,workflows:3,shared:durable.owner.used,anchored:verified.receipt_count,upstreams:allCounts(),baseline:baseline.contexts.evaluations.length,divergence:counterfactual.first_divergence,model:{states:safe.reached_states,transitions:safe.attempted_transitions,counterexample:unsafe.counterexample.steps,status:limited.status}}));

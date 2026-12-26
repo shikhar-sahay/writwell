@@ -11,21 +11,23 @@ from preview_package import Blocked, COMMIT, HEX, VERSION, require
 STATUSES = {"pass", "warning", "blocked", "unsupported", "failed", "interrupted"}
 CHECKS = {
     "platform", "architecture", "python", "integrity", "native_runtime", "binary", "loopback",
-    "temporary_state", "browser", "analysis", "configuration", "gateway_discovery", "workstation_auth",
+    "temporary_state", "browser", "analysis", "configuration", "gateway_discovery", "workstation_ready",
+    "workstation_auth",
     "allowed", "denied", "clearance", "approval", "substitution", "restart", "budget", "recovery",
     "evidence", "wrong_key", "changed_evidence", "checkpoint", "baseline", "counterfactual",
     "restrictive", "counterexample", "inconclusive", "offline_isolation", "cleanup", "workspace",
 }
 COUNTS = {
     "files", "before", "after", "receipts", "decisions", "divergence", "states", "transitions",
-    "depth", "upstream", "budget_used", "unknown", "step_count", "response_code",
+    "depth", "upstream", "budget_used", "unknown", "step_count", "response_code", "gateway_ms", "workstation_ms",
 }
 ENUMS = {
     "coverage": {"valid_checkpoint_anchored", "valid_prefix_incomplete_checkpoint"},
     "result": {"invalid", "matched", "counterexample_found", "inconclusive_resource_limit",
                "exhaustive_for_declared_finite_model", "no_counterexample_within_bounds", "recovered_unknown"},
 }
-FLAGS = {"preserved_facts", "hypothetical", "reproduced", "distinct_key", "distinct_credential"}
+FLAGS = {"preserved_facts", "hypothetical", "reproduced", "distinct_key", "distinct_credential",
+         "explicit_deny", "insufficient_clearance", "budget_exhausted"}
 CATEGORIES = {
     "platform", "architecture", "python", "manifest_limit", "manifest_duplicate", "unsafe_file",
     "expected_digest", "archive_limit", "archive_digest", "archive_manifest", "archive_format",
@@ -49,6 +51,7 @@ HINTS = {
     "temporary_state": "Use a writable, private operating-system temporary directory.",
     "browser": "Use a trusted local browser for the interactive tour.",
     "configuration": "Check the package and use a fresh synthetic run directory.",
+    "workstation_ready": "Check that local script execution and IPv4 loopback are available.",
     "workspace": "Stop the local preview processes and inspect the tracked workspace.",
     "cleanup": "Leave the blocked workspace in place for local inspection.",
 }

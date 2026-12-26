@@ -1,5 +1,6 @@
 """Create or check an isolated package installation using Python's standard library."""
 import argparse
+import hashlib
 import json
 import queue
 import subprocess
@@ -78,7 +79,7 @@ def run(root, *args, expected=0):
     return command.stdout
 
 
-def provision(root, *, preview=False, command=run):
+def provision(root, *, preview=False, command=run, pin_fixture=False):
     root.mkdir(parents=True, exist_ok=False)
     contract = CONTRACT
     if preview:
@@ -111,6 +112,16 @@ def provision(root, *, preview=False, command=run):
             **config["bindings"][0], "name": "export_note", "action": "export",
             "flow": {"kind": "transfer", "classification": "public", "destination": "public-drop"},
         })
+    if pin_fixture:
+        def digest(path):
+            with Path(path).open("rb") as stream:
+                return hashlib.file_digest(stream, "sha256").hexdigest()
+
+        upstream = config["upstreams"][0]
+        upstream["integrity"] = {
+            "kind": "script", "sha256": digest(upstream["executable"]),
+            "argument": 0, "entrypoint_sha256": digest(upstream["args"][0]), "inputs": [],
+        }
     config_path = root / "gateway.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     command(root, "gateway", "validate", "--config", config_path)

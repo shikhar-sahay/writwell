@@ -44,10 +44,10 @@ class Budget:
 
 
 @contextlib.contextmanager
-def process(args, cwd):
+def process(args, cwd, *, binary=None):
     allowed = {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"}
     environment = {name: value for name, value in os.environ.items() if name.upper() in allowed}
-    child = subprocess.Popen([demo.binary(), *map(str, args)], cwd=cwd, stdin=subprocess.PIPE,
+    child = subprocess.Popen([binary or demo.binary(), *map(str, args)], cwd=cwd, stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=environment)
     try:
         yield child
@@ -91,8 +91,8 @@ def receive(messages, budget, limit):
     return data
 
 
-def execute(budget, cwd, *args, expected=0, confirmation=None):
-    with process(args, cwd) as child:
+def execute(budget, cwd, *args, expected=0, confirmation=None, binary=None):
+    with process(args, cwd, binary=binary) as child:
         output = reader(child.stdout, lambda: child.stdout.read(OUTPUT + 1), 1)
         if confirmation:
             child.stdin.write(confirmation)
@@ -138,8 +138,8 @@ class Gateway:
 
 
 @contextlib.contextmanager
-def gateway(budget, root):
-    with process(("gateway", "serve", "--config", root / "gateway.json"), root) as child:
+def gateway(budget, root, *, binary=None):
+    with process(("gateway", "serve", "--config", root / "gateway.json"), root, binary=binary) as child:
         client = Gateway(child, budget)
         listed = client.request("tools/list")
         require({item["name"] for item in listed["result"]["tools"]} == {"write_note", "export_note"},
@@ -148,8 +148,11 @@ def gateway(budget, root):
 
 
 @contextlib.contextmanager
-def workstation(budget, root):
-    with process(("workstation", "serve", "--config", root / "gateway.json", "--port", "0", "--lifetime", "stdin"), root) as child:
+def workstation(budget, root, *, binary=None, assets=None):
+    args = ("workstation", "serve", "--config", root / "gateway.json", "--port", "0", "--lifetime", "stdin")
+    if assets is not None:
+        args += ("--assets", assets)
+    with process(args, root, binary=binary) as child:
         lines = reader(child.stdout, lambda: child.stdout.readline(FRAME + 1), 8)
         origin = port = code = None
         for _ in range(8):
@@ -223,8 +226,10 @@ def pause(budget, message):
 
 
 class Evaluation:
-    def __init__(self, root, report, interactive=False):
+    def __init__(self, root, report, interactive=False, *, binary=None, assets=None, scenario=None):
         self.root, self.report, self.interactive = root, report, interactive
+        self.binary, self.assets = binary, assets
+        self.scenario = scenario or demo.APP / "examples/sensitive-transfer.json"
         self.budget = Budget(420 if interactive else 150)
         self.stage = "configuration"
 
@@ -240,7 +245,7 @@ class Evaluation:
             self.report.write_snapshot(self.report.snapshot)
 
     def command(self, cwd, *args, **options):
-        return execute(self.budget, cwd, *args, **options)
+        return execute(self.budget, cwd, *args, binary=self.binary, **options)
 
     def result(self, *args, **options):
         return json.loads(self.command(self.root, *args, **options))
@@ -292,7 +297,7 @@ class Evaluation:
 
     def recover(self):
         self.stage = "restart"
-        with gateway(self.budget, self.root) as client:
+        with gateway(self.budget, self.root, binary=self.binary) as client:
             status = self.operator("status")
             require(status["consumed"] == 2 and invocation_count(self.root) == 2, "unexpected_outcome")
             self.done(upstream=2, budget_used=status["consumed"])
@@ -306,7 +311,7 @@ class Evaluation:
             client.child.kill()
             client.child.wait(timeout=self.budget.remaining())
         require((self.root / "interrupt.txt").read_text(encoding="utf-8") == PAYLOAD, "unexpected_outcome")
-        with gateway(self.budget, self.root) as client:
+        with gateway(self.budget, self.root, binary=self.binary) as client:
             status = self.operator("status")
             require(status["unknown"] == 1 and status["consumed"] == 3 and invocation_count(self.root) == 3,
                     "unexpected_outcome")
@@ -329,7 +334,10 @@ class Evaluation:
         trust = ("--bundle", "evidence.json", "--trusted-key", "public.json", "--checkpoint", "checkpoint.json", "--json")
         valid = self.result("evidence", "verify", *trust)
         require(valid["coverage"] == "valid_checkpoint_anchored", "unexpected_outcome")
-        self.done(receipts=valid["receipt_count"], coverage=valid["coverage"])
+        self.done(receipts=valid["receipt_count"], coverage=valid["coverage"],
+                  explicit_deny="explicit_deny" in reasons,
+                  insufficient_clearance="insufficient_clearance" in reasons,
+                  budget_exhausted="budget_exhausted" in reasons)
 
         self.stage = "checkpoint"
         prefix = self.result("evidence", "verify", "--bundle", "prefix.json", *trust[2:], expected=4)
@@ -338,7 +346,7 @@ class Evaluation:
 
         self.stage = "wrong_key"
         alternate = self.root / "separate-fixture"
-        demo.provision(alternate, command=self.command)
+        demo.provision(alternate, command=self.command, pin_fixture=self.binary is not None)
         self.command(alternate, "evidence", "key", "--config", "gateway.json", "--out", "wrong-public.json")
         other_key = alternate / "wrong-public.json"
         key_distinct = json.loads(other_key.read_bytes())["public_key"] != json.loads(
@@ -385,7 +393,7 @@ class Evaluation:
         self.done(divergence=divergence, preserved_facts=preserved, hypothetical=hypothetical)
 
     def verification(self):
-        original = demo.APP / "examples/sensitive-transfer.json"
+        original = self.scenario
         safe = json.loads(original.read_bytes())
         safe["contract"] = safe["contract"].replace("public-drop: confidential", "public-drop: public")
         (self.root / "restrictive.json").write_text(json.dumps(safe), encoding="utf-8")
@@ -410,10 +418,10 @@ class Evaluation:
         self.done(states=limited["explored_states"], transitions=limited["explored_transitions"], result=limited["status"])
 
     def run(self):
-        demo.provision(self.root, preview=True, command=self.command)
+        demo.provision(self.root, preview=True, command=self.command, pin_fixture=self.binary is not None)
         self.done()
         self.stage = "gateway_discovery"
-        with gateway(self.budget, self.root) as attached, workstation(self.budget, self.root) as endpoint:
+        with gateway(self.budget, self.root, binary=self.binary) as attached, workstation(self.budget, self.root, binary=self.binary, assets=self.assets) as endpoint:
             self.done()
             self.stage = "workstation_auth"
             if self.interactive:
@@ -433,14 +441,14 @@ class Evaluation:
         self.recover()
         if self.interactive:
             self.stage = "workstation_auth"
-            with gateway(self.budget, self.root), workstation(self.budget, self.root) as endpoint:
+            with gateway(self.budget, self.root, binary=self.binary), workstation(self.budget, self.root, binary=self.binary, assets=self.assets) as endpoint:
                 origin, _, code = endpoint
                 print(f"Local browser only: {origin}\nOne-use code: {code}", file=sys.stderr)
                 pause(self.budget, "Sign in and inspect the recovered unknown execution. Press Enter to verify offline.")
                 self.done()
         self.offline()
         if self.interactive:
-            with gateway(self.budget, self.root), workstation(self.budget, self.root) as endpoint:
+            with gateway(self.budget, self.root, binary=self.binary), workstation(self.budget, self.root, binary=self.binary, assets=self.assets) as endpoint:
                 origin, _, code = endpoint
                 print(f"Local browser only: {origin}\nOne-use code: {code}", file=sys.stderr, flush=True)
                 print(f"Local analysis files: {self.root}", file=sys.stderr, flush=True)
